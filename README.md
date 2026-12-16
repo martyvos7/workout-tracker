@@ -33,7 +33,7 @@ cp .env.example .env.local    # then paste the API URL and publishable key print
 npm run dev                   # http://localhost:3000
 ```
 
-`npx supabase status` prints the local URL and keys again. Local email confirmation is off by default, so you can sign up with any email and password (8+ characters).
+`npx supabase status` prints the local URL and keys again. Accounts use a **username and password only** (no email, no confirmation): sign-up calls the `sign_up_with_username` database function, which creates an already-confirmed Supabase Auth user with a synthetic, never-emailed address `<username>@users.workout-tracker.invalid`, then the app signs in with the normal password flow.
 
 ### Environment variables
 
@@ -65,7 +65,7 @@ npx supabase test db
 ## Deploying to Vercel
 
 1. Create a Supabase project, then run `npx supabase link --project-ref <ref>` and `npx supabase db push`.
-2. In Supabase → Authentication → URL Configuration set **Site URL** to your production URL (e.g. `https://your-app.vercel.app`) and add redirect URLs for `https://your-app.vercel.app/**` and preview deployments (`https://*-your-team.vercel.app/**`).
+2. No Auth URL configuration is needed for username accounts (nothing is emailed). Leave Supabase's email provider enabled, since the password flow uses it under the hood.
 3. Import the Git repository in Vercel (framework preset: Next.js) or run `vercel` from the repo.
 4. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the Production and Preview environments.
 5. Deploy. Vercel serves over HTTPS, which the service worker and install prompt require.

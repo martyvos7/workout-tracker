@@ -5,21 +5,24 @@ import { z } from "zod";
 import { Button, Field, inputCls, Segmented } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { sb } from "@/lib/supabase";
+import { normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
 
 const schema = z.object({
-  email: z.string().trim().email("Enter a valid email"),
-  password: z.string().min(8, "Use at least 8 characters"),
+  username: z
+    .string()
+    .transform(normalizeUsername)
+    .pipe(z.string().regex(USERNAME_RE, "Username: 3–24 letters, numbers, dot, dash or underscore")),
+  password: z.string().min(8, "Use at least 8 characters").max(72, "Use at most 72 characters"),
 });
 
 export default function LoginPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loading && user) router.replace("/");
@@ -28,19 +31,16 @@ export default function LoginPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setInfo(null);
-    const parsed = schema.safeParse({ email, password });
+    const parsed = schema.safeParse({ username, password });
     if (!parsed.success) return setError(parsed.error.issues[0].message);
     setBusy(true);
     try {
-      if (mode === "signin") {
-        const { error } = await sb().auth.signInWithPassword(parsed.data);
+      if (mode === "signup") {
+        const { error } = await sb().rpc("sign_up_with_username", { p_username: parsed.data.username, p_password: parsed.data.password });
         if (error) throw error;
-      } else {
-        const { data, error } = await sb().auth.signUp({ ...parsed.data, options: { emailRedirectTo: window.location.origin } });
-        if (error) throw error;
-        if (!data.session) setInfo("Check your email to confirm your account, then sign in.");
       }
+      const { error } = await sb().auth.signInWithPassword({ email: usernameToEmail(parsed.data.username), password: parsed.data.password });
+      if (error) throw new Error(/invalid login/i.test(error.message) ? "Wrong username or password." : error.message);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -67,8 +67,19 @@ export default function LoginPage() {
             { value: "signup", label: "Create account" },
           ]}
         />
-        <Field label="Email">
-          <input className={inputCls} type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Field label="Username">
+          <input
+            className={inputCls}
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+            maxLength={24}
+          />
         </Field>
         <Field label="Password">
           <input className={inputCls} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
@@ -76,11 +87,6 @@ export default function LoginPage() {
         {error && (
           <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
             {error}
-          </p>
-        )}
-        {info && (
-          <p role="status" className="rounded-2xl bg-accent/10 px-4 py-3 text-sm text-accent">
-            {info}
           </p>
         )}
         <Button type="submit" variant="primary" size="lg" disabled={busy}>

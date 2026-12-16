@@ -1,4 +1,5 @@
 "use client";
+import { displayLogin } from "@/lib/username";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -92,7 +93,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" subtitle={saved ? "Saved" : user.email} />
+      <PageHeader title="Settings" subtitle={saved ? "Saved" : `Signed in as ${displayLogin(user.email)}`} />
       {err && (
         <p role="alert" className="mb-3 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
           {err}
