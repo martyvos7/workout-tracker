@@ -7,7 +7,7 @@ create extension if not exists "pgcrypto";
 -- Utility: updated_at trigger
 -- ---------------------------------------------------------------------------
 create or replace function public.set_updated_at() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   new.updated_at = now();
   return new;
@@ -285,3 +285,4 @@ begin
 end $$;
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
