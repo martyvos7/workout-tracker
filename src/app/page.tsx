@@ -67,7 +67,7 @@ export default function TodayPage() {
       const id = await startSession({
         userId: user.id,
         profile,
-        name: day ? day.name : "Unscheduled workout",
+        name: day ? day.name : "Wing it",
         splitId: day?.split_id ?? null,
         dayId: day?.id ?? null,
         planned: day?.planned ?? [],
@@ -109,30 +109,43 @@ export default function TodayPage() {
             <Button variant="primary" size="lg" className="mt-4 w-full" disabled={!!starting} onClick={() => start(next!)}>
               {starting === next.id ? "Starting…" : "Start workout"}
             </Button>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <Button onClick={() => setPicker(true)} disabled={!!starting}>
-                Choose day
-              </Button>
-              <Button onClick={() => start(null)} disabled={!!starting}>
-                {starting === "free" ? "Starting…" : "Unscheduled"}
-              </Button>
-            </div>
+            <Button className="mt-2 w-full" onClick={() => setPicker(true)} disabled={!!starting}>
+              Choose a different day
+            </Button>
           </Card>
         ) : (
           <EmptyState
             title="Build your first plan"
-            body="Create a training split with workout days and exercises, or just start an unscheduled workout."
+            body="Create a training split with workout days and exercises, or just wing it."
             action={
               <div className="flex w-full flex-col gap-2">
                 <LinkButton href="/plan" variant="primary">
                   Create a plan
                 </LinkButton>
                 <Button onClick={() => start(null)} disabled={!!starting}>
-                  Start unscheduled workout
+                  {starting === "free" ? "Starting…" : "Wing it"}
                 </Button>
               </div>
             }
           />
+        )}
+        {!active && next && (
+          <button
+            onClick={() => start(null)}
+            disabled={!!starting}
+            className="flex min-h-20 w-full items-center gap-4 rounded-3xl border border-line bg-surface px-5 text-left active:scale-[0.99] disabled:opacity-60"
+          >
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-2xl" aria-hidden>
+              ⚡
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold">{starting === "free" ? "Starting…" : "Wing it"}</span>
+              <span className="block text-sm text-muted">Empty workout. Add exercises as you go.</span>
+            </span>
+            <span className="text-2xl text-muted" aria-hidden>
+              ›
+            </span>
+          </button>
         )}
         {startError && (
           <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
