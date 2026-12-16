@@ -2,7 +2,7 @@
  * - Precaches the app shell (every route's HTML plus the JS/CSS it references) so the app reopens offline.
  * - Never caches cross-origin requests (Supabase API/auth), so private data is not stored by the SW.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `wt-shell-${VERSION}`;
 const ROUTES = [
   "/",
@@ -14,6 +14,8 @@ const ROUTES = [
   "/progress",
   "/history",
   "/history/session",
+  "/friends",
+  "/friends/view",
   "/settings",
   "/workout",
   "/login",
