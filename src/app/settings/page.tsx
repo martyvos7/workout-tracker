@@ -206,7 +206,7 @@ export default function SettingsPage() {
           <p className="text-xs text-muted">Deleting your account permanently removes your plans, exercises and workout history. Export first if you want a copy.</p>
         </Section>
 
-        <p className="pb-4 text-center text-xs text-muted">Workout Tracker v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
+        <p className="pb-4 text-center text-xs text-muted">Overload by martyn v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
       </div>
     </>
   );
@@ -265,7 +265,7 @@ function InstallSection() {
                 setPrompt(null);
               }}
             >
-              Install Workout Tracker
+              Install Overload
             </Button>
           )}
           <div className={`text-sm ${ios ? "" : "text-muted"}`}>

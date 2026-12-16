@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Workout Tracker",
-    short_name: "Workouts",
+    name: "Overload by martyn",
+    short_name: "Overload",
     description: "Log sets fast and see your next-session target.",
     id: "/",
     start_url: "/",
