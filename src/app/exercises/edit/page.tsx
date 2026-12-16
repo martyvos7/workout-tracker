@@ -41,7 +41,7 @@ function BuiltIn({ ex, units }: { ex: Exercise; units: Units }) {
         <Row k="Muscles" v={ex.muscle_groups.join(", ") || "—"} />
         <Row k="Equipment" v={ex.equipment} />
         <Row k="Movement" v={ex.movement_type} />
-        {ex.default_increment_kg && <Row k="Default increment" v={fmtWeight(ex.default_increment_kg, units)} />}
+        {ex.default_increment_kg && !ex.reps_only && <Row k="Default increment" v={fmtWeight(ex.default_increment_kg, units)} />}
         {ex.reps_only ? <Row k="Bodyweight" v="Reps only" /> : ex.is_bodyweight && <Row k="Bodyweight" v="Log added load (negative for assistance)" />}
         {ex.instructions && <p className="text-sm text-muted">{ex.instructions}</p>}
       </Card>
@@ -92,7 +92,7 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
       reps_only: bodyweight && repsOnly,
       instructions: instructions.trim() || null,
       default_rest_seconds: rest.trim() === "" ? null : Math.round(Number(rest)),
-      default_increment_kg: inc.trim() === "" ? null : fromDisplay(Number(inc.replace(",", ".")), units),
+      default_increment_kg: (bodyweight && repsOnly) || inc.trim() === "" ? null : fromDisplay(Number(inc.replace(",", ".")), units),
     };
     const parsed = exerciseSchema.safeParse(values);
     if (!parsed.success) return setErr(parsed.error.issues[0].message);
@@ -168,11 +168,13 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
             <input type="checkbox" className="size-6 accent-[var(--accent)]" checked={repsOnly} onChange={(e) => setRepsOnly(e.target.checked)} />
           </label>
         )}
-        <div>
-          <Field label={`Increment (${units})`}>
-            <input className={inputCls} inputMode="decimal" value={inc} onChange={(e) => setInc(e.target.value)} placeholder={units === "kg" ? "e.g. 2.5" : "e.g. 5"} />
-          </Field>
-        </div>
+        {!(bodyweight && repsOnly) && (
+          <div>
+            <Field label={`Increment (${units})`}>
+              <input className={inputCls} inputMode="decimal" value={inc} onChange={(e) => setInc(e.target.value)} placeholder={units === "kg" ? "e.g. 2.5" : "e.g. 5"} />
+            </Field>
+          </div>
+        )}
         <Field label="Instructions (optional)">
           <textarea className={`${inputCls} min-h-24 py-3`} value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={2000} placeholder="Seat height, grip, cues…" />
         </Field>

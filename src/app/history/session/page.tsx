@@ -214,8 +214,8 @@ function Detail() {
                             <ConfirmButton size="sm" label="Delete" confirmLabel="Confirm" onConfirm={() => deleteSet(e.id, st.id)} />
                           </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Stepper
+                        <div className={cx("grid gap-2", ex?.reps_only ? "grid-cols-1" : "grid-cols-2")}>
+                          {!ex?.reps_only && <Stepper
                             label={`Set ${i + 1} weight (${units})`}
                             value={toDisplay(st.weight_kg, units)}
                             step={displayStep(e.increment_kg, units)}
@@ -223,7 +223,7 @@ function Detail() {
                             max={units === "kg" ? 1000 : 2200}
                             suffix={units}
                             onChange={(v) => updateSet(e.id, st.id, { weight_kg: fromDisplay(v, units) })}
-                          />
+                          />}
                           <Stepper label={`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix="reps" onChange={(v) => updateSet(e.id, st.id, { reps: v })} />
                         </div>
                       </li>

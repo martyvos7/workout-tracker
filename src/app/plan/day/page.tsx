@@ -124,7 +124,8 @@ function DayView() {
                       {ex?.archived_at && <span className="ml-1 text-xs font-normal text-muted">(archived)</span>}
                     </span>
                     <span className="truncate text-sm text-muted">
-                      {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`} · {modeLabel(p.progression_mode)} · +{fmtWeight(p.increment_kg, units)}
+                      {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`} · {modeLabel(p.progression_mode)}
+                      {!ex?.reps_only && ` · +${fmtWeight(p.increment_kg, units)}`}
                     </span>
                   </button>
                   <span className="pr-2 text-muted" aria-hidden>
@@ -152,6 +153,7 @@ function DayView() {
           <PrescriptionForm
             key={editing.id}
             p={editing}
+            repsOnly={!!exById.get(editing.exercise_id)?.reps_only}
             units={units}
             onSave={async (patch) => {
               await updatePlanned(editing.id, patch);
@@ -174,7 +176,7 @@ function modeLabel(m: ProgressionMode) {
   return m === "double" ? "Double progression" : m === "fixed" ? "Fixed reps" : "Manual";
 }
 
-function PrescriptionForm({ p, units, onSave, onRemove }: { p: PlannedExercise; units: Units; onSave: (patch: Partial<PlannedExercise>) => Promise<void>; onRemove: () => void }) {
+function PrescriptionForm({ p, units, repsOnly, onSave, onRemove }: { p: PlannedExercise; units: Units; repsOnly: boolean; onSave: (patch: Partial<PlannedExercise>) => Promise<void>; onRemove: () => void }) {
   const [v, setV] = useState({
     target_sets: p.target_sets,
     min_reps: p.min_reps,
@@ -248,16 +250,20 @@ function PrescriptionForm({ p, units, onSave, onRemove }: { p: PlannedExercise; 
           </Labeled>
         </div>
       )}
-      <Labeled label={`Weight increment (${units})`}>
-        <Stepper label={`Weight increment in ${units}`} value={v.increment} step={units === "kg" ? 0.25 : 0.5} min={0.25} max={units === "kg" ? 50 : 110} suffix={units} onChange={(n) => set("increment", n)} />
-      </Labeled>
-      <div className="flex flex-wrap gap-2">
-        {(units === "kg" ? [1, 1.25, 2.5, 5] : [2.5, 5, 10]).map((n) => (
-          <Button key={n} size="sm" onClick={() => set("increment", n)} aria-pressed={v.increment === n}>
-            {n} {units}
-          </Button>
-        ))}
-      </div>
+      {!repsOnly && (
+        <>
+          <Labeled label={`Weight increment (${units})`}>
+            <Stepper label={`Weight increment in ${units}`} value={v.increment} step={units === "kg" ? 0.25 : 0.5} min={0.25} max={units === "kg" ? 50 : 110} suffix={units} onChange={(n) => set("increment", n)} />
+          </Labeled>
+          <div className="flex flex-wrap gap-2">
+            {(units === "kg" ? [1, 1.25, 2.5, 5] : [2.5, 5, 10]).map((n) => (
+              <Button key={n} size="sm" onClick={() => set("increment", n)} aria-pressed={v.increment === n}>
+                {n} {units}
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
       {err && (
         <p role="alert" className="text-sm text-danger">
           {err}
@@ -267,7 +273,7 @@ function PrescriptionForm({ p, units, onSave, onRemove }: { p: PlannedExercise; 
         {busy ? "Saving…" : "Save targets"}
       </Button>
       <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
-      <p className="text-xs text-muted">Removing it from the plan keeps all past history for this exercise. Step size for the +/- buttons is about {displayStep(fromDisplay(v.increment, units), units)} {units}.</p>
+      <p className="text-xs text-muted">Removing it from the plan keeps all past history for this exercise.{!repsOnly && ` Step size for the +/- buttons is about ${displayStep(fromDisplay(v.increment, units), units)} ${units}.`}</p>
     </div>
   );
 }
