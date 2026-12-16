@@ -44,3 +44,22 @@ export async function removeFriendship(id: string): Promise<void> {
 export async function friendWorkouts(friendId: string, limit = 20): Promise<FriendWorkout[]> {
   return must(await sb().rpc("friend_workouts", { p_friend: friendId, p_limit: limit })) ?? [];
 }
+
+export interface Poke {
+  id: string;
+  from_username: string | null;
+  created_at: string;
+}
+
+/** Send a "1 more rep!" poke to a friend. */
+export async function pokeFriend(friendId: string): Promise<void> {
+  must(await sb().rpc("poke_friend", { p_friend: friendId }));
+}
+
+export async function myUnseenPokes(): Promise<Poke[]> {
+  return must(await sb().rpc("my_unseen_pokes")) ?? [];
+}
+
+export async function markPokesSeen(): Promise<void> {
+  must(await sb().rpc("mark_pokes_seen"));
+}

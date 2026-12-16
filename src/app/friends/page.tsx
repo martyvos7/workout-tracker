@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Card, ConfirmButton, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
+import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { type Friendship, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest } from "@/lib/friends";
+import { type Friendship, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, pokeFriend } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 
 const RESULT_TEXT: Record<string, (u: string) => string> = {
@@ -122,6 +122,7 @@ export default function FriendsPage() {
                         ›
                       </span>
                     </Link>
+                    <PokeButton friendId={f.friend_id} name={label(f)} />
                     <ConfirmButton size="sm" label="Remove" confirmLabel="Confirm" onConfirm={() => act(() => removeFriendship(f.id))} />
                   </Card>
                 ))}
@@ -154,5 +155,35 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function PokeButton({ friendId, name }: { friendId: string; name: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const [err, setErr] = useState("");
+  const poke = async () => {
+    setState("busy");
+    try {
+      await pokeFriend(friendId);
+      setState("done");
+    } catch (e) {
+      setErr((e as Error).message);
+      setState("error");
+    }
+    setTimeout(() => setState("idle"), 2500);
+  };
+  return (
+    <button
+      onClick={poke}
+      disabled={state === "busy"}
+      aria-label={`Poke ${name}: 1 more rep!`}
+      title={state === "error" ? err : undefined}
+      className={cx(
+        "min-h-11 shrink-0 rounded-full px-3 text-sm font-bold active:scale-95 disabled:opacity-60",
+        state === "done" ? "bg-accent/15 text-accent" : state === "error" ? "bg-danger/15 text-danger" : "bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-white",
+      )}
+    >
+      {state === "done" ? "Poked 💪" : state === "error" ? (/just poked/i.test(err) ? "Just poked!" : "Try again") : "1 more rep!"}
+    </button>
   );
 }

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { DailyNote } from "./DailyNote";
+import { PokeNote } from "./PokeNote";
 import { SyncBadge } from "./SyncBadge";
 import { cx, Spinner } from "./ui";
 
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
       <main className={cx("flex-1 px-4", isWorkout ? "pb-8" : "pb-28")}>{children}</main>
       <DailyNote />
+      <PokeNote />
       {!isWorkout && <SyncBadge />}
       {!isWorkout && (
         <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">
