@@ -51,6 +51,13 @@ export interface ChatMessage {
   body: string;
   created_at: string;
   read_at: string | null;
+  hearted_by_me: boolean;
+  hearted_by_them: boolean;
+}
+
+/** Toggle my heart on a chat message; returns whether it's now hearted. */
+export async function toggleMessageHeart(id: string): Promise<boolean> {
+  return must(await sb().rpc("toggle_message_heart", { p_id: id }));
 }
 
 export async function sendChatMessage(friendId: string, body: string): Promise<string> {

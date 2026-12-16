@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { cx, ErrorState, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getChat, markChatRead, sendChatMessage, type ChatMessage } from "@/lib/friends";
+import { getChat, markChatRead, sendChatMessage, toggleMessageHeart, type ChatMessage } from "@/lib/friends";
 
 export default function ChatPage() {
   return (
@@ -34,6 +34,31 @@ function Chat() {
   const [sendErr, setSendErr] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const lastCount = useRef(0);
+  const lastTap = useRef<{ id: string; t: number }>({ id: "", t: 0 });
+  const [popId, setPopId] = useState<string | null>(null);
+
+  // Double-tap a bubble to heart / un-heart it. Optimistic; reverts if the server refuses.
+  const heart = async (m: ChatMessage) => {
+    const flip = (on: boolean) => setMsgs((cur) => cur?.map((x) => (x.id === m.id ? { ...x, hearted_by_me: on } : x)) ?? cur);
+    const next = !m.hearted_by_me;
+    flip(next);
+    if (next) {
+      setPopId(m.id);
+      setTimeout(() => setPopId((p) => (p === m.id ? null : p)), 700);
+    }
+    try {
+      await toggleMessageHeart(m.id);
+    } catch {
+      flip(!next);
+    }
+  };
+  const onTap = (m: ChatMessage) => {
+    const now = Date.now();
+    if (lastTap.current.id === m.id && now - lastTap.current.t < 350) {
+      lastTap.current = { id: "", t: 0 };
+      void heart(m);
+    } else lastTap.current = { id: m.id, t: now };
+  };
 
   const load = useCallback(async () => {
     if (!id || !navigator.onLine) return;
@@ -112,14 +137,35 @@ function Chat() {
             return (
               <div key={m.id} className="flex flex-col">
                 {showTime && <p className="my-2 text-center text-xs text-muted">{timeLabel(m.created_at)}</p>}
-                <p
-                  className={cx(
-                    "max-w-[80%] whitespace-pre-wrap break-words rounded-3xl px-4 py-2.5 text-[15px] leading-snug",
-                    m.mine ? "self-end rounded-br-lg bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-white" : "self-start rounded-bl-lg bg-surface-2",
+                <div className={cx("relative max-w-[80%]", m.mine ? "self-end" : "self-start", (m.hearted_by_me || m.hearted_by_them) && "mb-3")}>
+                  <p
+                    onClick={() => onTap(m)}
+                    style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
+                    aria-label={`${m.body}. Double-tap to ${m.hearted_by_me ? "remove heart" : "heart"}.`}
+                    className={cx(
+                      "cursor-pointer whitespace-pre-wrap break-words rounded-3xl px-4 py-2.5 text-[15px] leading-snug",
+                      m.mine ? "rounded-br-lg bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-white" : "rounded-bl-lg bg-surface-2",
+                    )}
+                  >
+                    {m.body}
+                  </p>
+                  {popId === m.id && (
+                    <span aria-hidden className="pointer-events-none absolute inset-0 grid animate-[heartpop_.7s_ease-out_forwards] place-items-center text-4xl">
+                      ❤️
+                    </span>
                   )}
-                >
-                  {m.body}
-                </p>
+                  {(m.hearted_by_me || m.hearted_by_them) && (
+                    <span
+                      aria-label={m.hearted_by_me && m.hearted_by_them ? "Hearted by you both" : m.hearted_by_me ? "You hearted this" : "They hearted this"}
+                      className={cx(
+                        "absolute -bottom-3 flex items-center rounded-full border-2 border-bg bg-surface px-1.5 py-0.5 text-xs leading-none",
+                        m.mine ? "left-2" : "right-2",
+                      )}
+                    >
+                      ❤️{m.hearted_by_me && m.hearted_by_them && <span className="ml-0.5 text-[10px] font-bold text-muted">2</span>}
+                    </span>
+                  )}
+                </div>
               </div>
             );
           })
