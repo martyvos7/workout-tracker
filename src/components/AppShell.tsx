@@ -12,7 +12,6 @@ const tabs = [
   { href: "/plan", label: "Plan", icon: IconPlan },
   { href: "/progress", label: "Progress", icon: IconChart },
   { href: "/history", label: "History", icon: IconHistory },
-  { href: "/friends", label: "Friends", icon: IconFriends },
   { href: "/settings", label: "Settings", icon: IconSettings },
 ];
 
@@ -54,13 +53,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {!isWorkout && <SyncBadge />}
       {!isWorkout && (
         <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">
-          <ul className="mx-auto grid max-w-2xl grid-cols-6">
+          <ul className="mx-auto grid max-w-2xl grid-cols-5">
             {tabs.map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
               if (LOCKED_TABS.includes(t.href)) {
                 return (
                   <li key={t.href}>
-                    <span aria-disabled="true" className="flex min-h-16 cursor-not-allowed flex-col items-center justify-center gap-1 text-[10px] font-semibold text-muted opacity-30">
+                    <span aria-disabled="true" className="flex min-h-16 cursor-not-allowed flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted opacity-30">
                       <t.icon />
                       {t.label}
                     </span>
@@ -72,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={t.href}
                     aria-current={active ? "page" : undefined}
-                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-[10px] font-semibold", active ? "text-accent" : "text-muted")}
+                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold", active ? "text-accent" : "text-muted")}
                   >
                     <t.icon />
                     {t.label}
@@ -115,16 +114,6 @@ function IconHistory() {
     <svg {...svg}>
       <circle cx="12" cy="12" r="8" />
       <path d="M12 8v4l3 2" />
-    </svg>
-  );
-}
-function IconFriends() {
-  return (
-    <svg {...svg}>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20c.5-3.6 3.2-6 6.5-6s6 2.4 6.5 6" />
-      <circle cx="17" cy="9" r="2.5" />
-      <path d="M16.5 14.2c2.7.2 4.6 2.3 5 5.3" />
     </svg>
   );
 }

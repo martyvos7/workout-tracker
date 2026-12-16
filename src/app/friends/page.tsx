@@ -59,7 +59,7 @@ export default function FriendsPage() {
 
   return (
     <>
-      <PageHeader title="Friends" subtitle="See what your friends train" />
+      <PageHeader title="Friends" subtitle="See what your friends train" back="/" />
       <div className="flex flex-col gap-4">
         <Card>
           <form onSubmit={send} className="flex flex-col gap-3">

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { FriendsButton } from "@/components/FriendsButton";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
 import { fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
@@ -86,7 +87,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <PageHeader title="Today" subtitle={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} />
+      <PageHeader title="Today" subtitle={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} action={<FriendsButton />} />
       <StaleBanner show={stale} />
       <div className="flex flex-col gap-4">
         {active ? (
