@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Exercise } from "@/lib/types";
 import { inputCls } from "./ui";
 
 export function ExercisePicker({ exercises, onPick, excludeIds = [] }: { exercises: Exercise[]; onPick: (e: Exercise) => void; excludeIds?: string[] }) {
   const [q, setQ] = useState("");
+  const box = useRef<HTMLDivElement>(null);
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return exercises
@@ -14,8 +15,27 @@ export function ExercisePicker({ exercises, onPick, excludeIds = [] }: { exercis
       .sort((a, b) => Number(b.is_custom) - Number(a.is_custom) || a.name.localeCompare(b.name));
   }, [q, exercises]);
   return (
-    <div className="flex flex-col gap-3">
-      <input className={inputCls} placeholder="Search exercises or muscles" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" autoFocus />
+    <div ref={box} className="flex flex-col gap-3">
+      {/* Search stays pinned at the top of the sheet so results show right under it while typing. */}
+      <div className="sticky -top-4 z-10 -mx-4 bg-surface px-4 pb-2 pt-1">
+        <input
+          className={inputCls}
+          placeholder="Search exercises or muscles"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            // Jump back to the top of the results as you type.
+            box.current?.closest('[role="dialog"]')?.scrollTo({ top: 0 });
+          }}
+          aria-label="Search exercises"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+        />
+      </div>
       <ul className="flex flex-col gap-1.5">
         {list.map((e) => (
           <li key={e.id}>

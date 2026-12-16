@@ -130,14 +130,36 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   );
 }
 
-/** Bottom sheet dialog: thumb-friendly, closes on backdrop or Escape. */
+/**
+ * Track the *visual* viewport (the part not covered by the on-screen keyboard).
+ * iOS Safari doesn't resize fixed elements when the keyboard opens, so sheets size themselves to this.
+ */
+function useVisualViewport(active: boolean) {
+  const [vv, setVv] = useState<{ height: number; top: number; keyboard: boolean } | null>(null);
+  useEffect(() => {
+    if (!active || typeof window === "undefined" || !window.visualViewport) return;
+    const v = window.visualViewport;
+    const update = () => setVv({ height: v.height, top: v.offsetTop, keyboard: v.height < window.innerHeight * 0.85 });
+    update();
+    v.addEventListener("resize", update);
+    v.addEventListener("scroll", update);
+    return () => {
+      v.removeEventListener("resize", update);
+      v.removeEventListener("scroll", update);
+    };
+  }, [active]);
+  return vv;
+}
+
+/** Bottom sheet dialog: thumb-friendly, closes on backdrop or Escape, stays above the keyboard. */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const vv = useVisualViewport(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
-    ref.current?.focus();
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -146,8 +168,11 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     };
   }, [open, onClose]);
   if (!open) return null;
+  // Overlay covers exactly the visible area; with the keyboard up the sheet fills it so results stay visible.
+  const overlayStyle: React.CSSProperties = vv ? { top: vv.top, height: vv.height, bottom: "auto" } : {};
+  const sheetStyle: React.CSSProperties = vv ? (vv.keyboard ? { height: vv.height - 8, maxHeight: vv.height - 8 } : { maxHeight: vv.height * 0.88 }) : {};
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div className="fixed inset-x-0 top-0 bottom-0 z-50 flex items-end justify-center" style={overlayStyle}>
       <button aria-label="Close" className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div
         ref={ref}
@@ -155,7 +180,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="pb-safe relative max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-surface p-4 focus:outline-none"
+        style={sheetStyle}
+        className={cx("relative max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-surface p-4 focus:outline-none", !vv?.keyboard && "pb-safe")}
       >
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" aria-hidden />
         <div className="mb-3 flex items-center justify-between gap-2">
