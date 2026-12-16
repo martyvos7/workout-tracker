@@ -1,4 +1,5 @@
 "use client";
+import { searchExercises } from "@/lib/search";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Card, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
@@ -13,12 +14,11 @@ export default function ExercisesPage() {
   const [filter, setFilter] = useState<"all" | "custom" | "archived">("all");
 
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return (data ?? [])
+    const base = (data ?? [])
       .filter((e) => (filter === "archived" ? !!e.archived_at : !e.archived_at))
       .filter((e) => filter !== "custom" || e.is_custom)
-      .filter((e) => !needle || e.name.toLowerCase().includes(needle) || e.muscle_groups.some((m) => m.toLowerCase().includes(needle)) || e.equipment.toLowerCase().includes(needle))
       .sort((a, b) => a.name.localeCompare(b.name));
+    return searchExercises(base, q);
   }, [data, q, filter]);
 
   if (loading && !data) return <Spinner />;

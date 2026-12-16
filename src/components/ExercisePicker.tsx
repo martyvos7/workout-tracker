@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { searchExercises } from "@/lib/search";
 import type { Exercise } from "@/lib/types";
 import { inputCls } from "./ui";
 
@@ -8,11 +9,8 @@ export function ExercisePicker({ exercises, onPick, excludeIds = [] }: { exercis
   const [q, setQ] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return exercises
-      .filter((e) => !e.archived_at)
-      .filter((e) => !needle || e.name.toLowerCase().includes(needle) || e.muscle_groups.some((m) => m.includes(needle)) || e.equipment.includes(needle))
-      .sort((a, b) => Number(b.is_custom) - Number(a.is_custom) || a.name.localeCompare(b.name));
+    const base = exercises.filter((e) => !e.archived_at).sort((a, b) => Number(b.is_custom) - Number(a.is_custom) || a.name.localeCompare(b.name));
+    return searchExercises(base, q);
   }, [q, exercises]);
   return (
     <div ref={box} className="flex flex-col gap-3">
