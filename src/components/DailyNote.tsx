@@ -8,7 +8,7 @@ const RECIPIENT = "scar";
 
 function todayKey() {
   const d = new Date();
-  return `wt-tequiero-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  return `wt-tequiero-r2-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 }
 
 export function DailyNote() {
