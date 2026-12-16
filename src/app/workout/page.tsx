@@ -13,7 +13,7 @@ import { durationMin, fmtDate, relativeDays } from "@/lib/dates";
 import { detectPRs, type PR } from "@/lib/records";
 import { workingSets } from "@/lib/recommend";
 import type { Exercise, SetRow, SetType, Units } from "@/lib/types";
-import { displayStep, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
+import { displayStep, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
 import {
   buildItem,
@@ -634,7 +634,7 @@ function FinishPreview({ s, units }: { s: LocalSession; units: Units }) {
       <div className="grid grid-cols-3 gap-2 text-center">
         <Mini label="Exercises" value={String(t.exercises)} />
         <Mini label="Sets" value={String(t.sets)} />
-        <Mini label="Volume" value={fmtWeight(t.volume, units)} />
+        <Mini label="Volume" value={fmtVolume(t.volume, units)} />
       </div>
       {unfinished > 0 && <p className="text-sm text-warn">{unfinished} exercise{unfinished > 1 ? "s have" : " has"} no completed sets and will be marked skipped.</p>}
       {t.sets === 0 && <p className="text-sm text-muted">You haven&apos;t completed any sets yet.</p>}
@@ -664,7 +664,7 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
       <div className="grid grid-cols-3 gap-2 text-center">
         <Mini label="Exercises" value={String(t.exercises)} />
         <Mini label="Sets" value={String(t.sets)} />
-        <Mini label="Volume" value={fmtWeight(t.volume, units)} />
+        <Mini label="Volume" value={fmtVolume(t.volume, units)} />
       </div>
       {prCount > 0 && (
         <Card className="border-accent/40 bg-accent/10">

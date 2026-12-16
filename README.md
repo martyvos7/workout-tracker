@@ -54,6 +54,13 @@ Only public values are used. **Never** add the service-role/secret key to this a
 
 All weights are stored in kilograms (`numeric`) and converted for display, so switching kg/lb never changes stored values. Sets, session exercises and sessions use client-generated UUIDs so offline writes can be retried safely (idempotent upserts).
 
+### Demo data for testing
+
+`supabase/seed/demo-data.sql` creates (or resets) a separate **demo** account with ~10 weeks of Push/Pull/Legs history: progressions, warm-ups, an off day, notes and a custom exercise. It only ever touches the demo account's data.
+
+- Log in with username `demo`, password `demo1234`.
+- Re-run it any time to reset: paste it into the Supabase SQL editor, or `psql "$DB_URL" -f supabase/seed/demo-data.sql` locally.
+
 ### RLS tests
 
 ```bash

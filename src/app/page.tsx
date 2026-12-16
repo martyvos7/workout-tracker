@@ -6,7 +6,7 @@ import { Button, Card, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Sp
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
 import { durationMin, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
-import { fmtWeight } from "@/lib/units";
+import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { getActiveId, loadLocal, startSession } from "@/lib/workout";
 
@@ -155,7 +155,7 @@ export default function TodayPage() {
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               <Stat label="Exercises" value={String(last.exercise_count)} />
               <Stat label="Sets" value={String(last.set_count)} />
-              <Stat label="Volume" value={fmtWeight(last.volume_kg, profile.preferred_units)} />
+              <Stat label="Volume" value={fmtVolume(last.volume_kg, profile.preferred_units)} />
             </div>
           </Card>
         )}

@@ -4,7 +4,7 @@ import { Card, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBan
 import { useAuth } from "@/lib/auth";
 import { getSessions } from "@/lib/data";
 import { durationMin, fmtDateLong, relativeDays } from "@/lib/dates";
-import { fmtWeight } from "@/lib/units";
+import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 
 export default function HistoryPage() {
@@ -49,7 +49,7 @@ export default function HistoryPage() {
                       {!inProgress && <span>{durationMin(s.started_at, s.completed_at)} min</span>}
                       <span>{s.exercise_count} exercises</span>
                       <span>{s.set_count} sets</span>
-                      <span>{fmtWeight(s.volume_kg, units)}</span>
+                      <span>{fmtVolume(s.volume_kg, units)}</span>
                     </div>
                   </Card>
                 </Link>

@@ -9,7 +9,7 @@ import { durationMin, fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
 import { enqueue } from "@/lib/sync";
 import type { Exercise, SetRow, SetType, Units } from "@/lib/types";
-import { displayStep, fmtSet, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
+import { displayStep, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
 
 export default function SessionDetailPage() {
@@ -167,7 +167,7 @@ function Detail() {
           <p className="text-xs text-muted">Sets</p>
         </div>
         <div className="rounded-2xl bg-surface-2 py-3">
-          <p className="text-lg font-bold">{fmtWeight(volume, units)}</p>
+          <p className="text-lg font-bold">{fmtVolume(volume, units)}</p>
           <p className="text-xs text-muted">Working volume</p>
         </div>
       </div>

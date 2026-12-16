@@ -41,3 +41,8 @@ export function displayStep(incrementKg: number, units: Units): number {
   const options = [1, 2.5, 5, 10];
   return options.reduce((best, o) => (Math.abs(o - lb) < Math.abs(best - lb) ? o : best), 5);
 }
+
+/** Total volume, rounded with thousands separators: 11857.5 kg -> "11,858 kg". */
+export function fmtVolume(kg: number, units: Units): string {
+  return `${Math.round(toDisplay(kg, units)).toLocaleString()} ${units}`;
+}
