@@ -1,7 +1,7 @@
 "use client";
 import { displayLogin } from "@/lib/username";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { Stepper } from "@/components/Stepper";
 import { Button, Card, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
@@ -23,11 +23,6 @@ const profileSchema = z
     theme: z.enum(["dark", "light", "system"]),
   })
   .partial();
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 export default function SettingsPage() {
   const { profile, updateProfile, user, signOut } = useAuth();
@@ -137,7 +132,6 @@ export default function SettingsPage() {
           </p>
         </Section>
 
-        <InstallSection />
 
         <Section title="Sync">
           <p className="text-xs text-muted">
@@ -184,55 +178,3 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function InstallSection() {
-  const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [standalone, setStandalone] = useState(false);
-  const [ios, setIos] = useState(false);
-  useEffect(() => {
-    setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
-    setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setPrompt(e as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => setStandalone(true);
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
-  }, []);
-
-  return (
-    <Section title="Install the app">
-      {standalone ? (
-        <p className="text-sm text-accent">Installed: you&apos;re using the home-screen app.</p>
-      ) : (
-        <>
-          {prompt && (
-            <Button
-              variant="primary"
-              onClick={async () => {
-                await prompt.prompt();
-                await prompt.userChoice;
-                setPrompt(null);
-              }}
-            >
-              Install Overload
-            </Button>
-          )}
-          <div className={`text-sm ${ios ? "" : "text-muted"}`}>
-            <p className="font-semibold">iPhone / iPad (Safari)</p>
-            <p>Tap the Share button, then &quot;Add to Home Screen&quot;, then &quot;Add&quot;.</p>
-          </div>
-          <div className="text-sm text-muted">
-            <p className="font-semibold text-ink">Android (Chrome)</p>
-            <p>Tap the ⋮ menu, then &quot;Install app&quot; (or &quot;Add to Home screen&quot;).</p>
-          </div>
-          <p className="text-xs text-muted">Once installed, the app opens full screen and can reopen without a connection. Sets logged offline sync when you&apos;re back online.</p>
-        </>
-      )}
-    </Section>
-  );
-}
