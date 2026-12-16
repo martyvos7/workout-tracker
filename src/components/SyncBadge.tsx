@@ -29,14 +29,15 @@ export function SyncBadge({ inline = false }: { inline?: boolean }) {
     tone = "bg-accent/15 text-accent";
   }
   if (!label) return inline ? <span className="text-xs text-muted" /> : null;
+  const Tag = inline ? "span" : "div";
   return (
-    <div
+    <Tag
       role="status"
       aria-live="polite"
       className={cx(inline ? "" : "pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom)+4.75rem)] left-1/2 z-40 -translate-x-1/2 shadow-lg", "rounded-full px-3 py-1 text-xs font-semibold", tone)}
       title={st.lastError ?? undefined}
     >
       {label}
-    </div>
+    </Tag>
   );
 }

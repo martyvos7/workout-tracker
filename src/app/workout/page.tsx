@@ -283,12 +283,12 @@ function Workout() {
           </Link>
           <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold">{s.session.name}</p>
-            <p className="flex items-center gap-2 text-xs text-muted">
+            <div className="flex items-center gap-2 text-xs text-muted">
               <span>
                 {durationMin(s.session.started_at, null)} min · {doneSets} sets
               </span>
               <SyncBadge inline />
-            </p>
+            </div>
           </div>
           <Button variant="primary" size="sm" onClick={() => setSheet("finish")}>
             Finish
