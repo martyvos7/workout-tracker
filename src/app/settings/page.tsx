@@ -125,9 +125,6 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Defaults for new exercises">
-          <Row label="Rest timer">
-            <Stepper label="Default rest seconds" value={profile.default_rest_seconds} step={15} min={0} max={1800} decimals={0} suffix="seconds" onChange={(v) => save({ default_rest_seconds: v })} />
-          </Row>
           <Row label={`Weight increment (${units})`}>
             <Stepper
               label={`Default increment in ${units}`}

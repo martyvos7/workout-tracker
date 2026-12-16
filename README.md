@@ -3,7 +3,7 @@
 A phone-first, installable progressive-overload training log. Before and during each exercise it shows what you did last time and suggests a sensible target for today. Logging a set takes a couple of taps.
 
 - **Today**: next scheduled workout, start/resume, unscheduled workouts, last session summary.
-- **Workout logging**: one exercise at a time, previous sets, today's target with a "Why?" explanation, big weight/rep steppers, rest timer, notes, skip/add/reorder exercises, finish summary with personal records.
+- **Workout logging**: one exercise at a time, previous sets, today's target with a "Why?" explanation, big weight/rep steppers, notes, skip/add/reorder exercises, finish summary with personal records.
 - **Plan**: any number of splits → ordered workout days → ordered exercises with rep range, sets, progression mode, increment and rest.
 - **Progress**: strength / estimated 1RM / volume charts per exercise, PRs, consistency, weekly sets per muscle group.
 - **History**: past sessions, edit logged sets.

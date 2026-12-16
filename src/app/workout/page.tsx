@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
-import { RestTimer } from "@/components/RestTimer";
 import { Stepper } from "@/components/Stepper";
 import { SyncBadge } from "@/components/SyncBadge";
 import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, LinkButton, Sheet, Spinner, inputCls } from "@/components/ui";
@@ -54,7 +53,6 @@ function Workout() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
   const [sheet, setSheet] = useState<null | "add" | "finish" | "menu" | "notes">(null);
   const [summary, setSummary] = useState<null | { prs: Record<string, PR[]> }>(null);
   const lastTap = useRef<Record<string, number>>({});
@@ -110,7 +108,7 @@ function Workout() {
   const idx = Math.min(s.currentIndex, Math.max(0, s.items.length - 1));
   const item = s.items[idx];
 
-  const commitSet = (itemId: string, setId: string, patch: Partial<SetRow>, opts?: { startRest?: boolean }) => {
+  const commitSet = (itemId: string, setId: string, patch: Partial<SetRow>) => {
     const next = mutate((d) => {
       const it = d.items.find((i) => i.se.id === itemId);
       const st = it?.sets.find((x) => x.id === setId);
@@ -135,11 +133,6 @@ function Workout() {
       if (st.is_completed || st.completed_at) await persistSet(user.id, cur, st);
       else await saveLocal(user.id, cur);
     });
-    if (opts?.startRest) {
-      const it = s.items.find((i) => i.se.id === itemId);
-      const secs = it?.se.rest_seconds ?? profile.default_rest_seconds;
-      if (secs > 0) setRest({ endsAt: Date.now() + secs * 1000, total: secs });
-    }
   };
 
   const toggleComplete = (it: LocalItem, st: SetRow) => {
@@ -151,7 +144,7 @@ function Workout() {
       return;
     }
     if (st.reps <= 0) return;
-    commitSet(it.se.id, st.id, { is_completed: true, completed_at: new Date().toISOString() }, { startRest: true });
+    commitSet(it.se.id, st.id, { is_completed: true, completed_at: new Date().toISOString() });
   };
 
   const updateItem = (itemId: string, patch: Partial<LocalItem["se"]>) => {
@@ -268,7 +261,6 @@ function Workout() {
     sRef.current = next;
     setS(next);
     setSheet(null);
-    setRest(null);
     setSummary({ prs });
   };
 
@@ -282,7 +274,7 @@ function Workout() {
   const doneSets = s.items.reduce((a, it) => a + it.sets.filter((x) => x.is_completed).length, 0);
 
   return (
-    <div className={rest ? "pb-28" : ""}>
+    <div>
       {/* Header */}
       <header className="pt-safe sticky top-0 z-30 -mx-4 border-b border-line/60 bg-bg/95 px-4 backdrop-blur">
         <div className="flex min-h-16 items-center gap-2">
@@ -364,14 +356,6 @@ function Workout() {
         + Add exercise
       </Button>
 
-      {rest && (
-        <RestTimer
-          endsAt={rest.endsAt}
-          total={rest.total}
-          onAdjust={(d) => setRest((r) => (r ? { endsAt: Math.max(Date.now(), r.endsAt + d * 1000), total: Math.max(0, r.total + d) } : r))}
-          onSkip={() => setRest(null)}
-        />
-      )}
 
       <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title="Add exercise">
         <ExercisePicker exercises={exercises} onPick={addExercise} excludeIds={s.items.map((i) => i.exercise.id)} />
@@ -397,7 +381,6 @@ function Workout() {
             >
               {item.se.status === "skipped" ? "Unskip exercise" : "Skip exercise"}
             </Button>
-            <RestSetting value={item.se.rest_seconds} onChange={(v) => updateItem(item.se.id, { rest_seconds: v })} />
             {!item.sets.some((x) => x.completed_at) && <ConfirmButton label="Remove from this workout" onConfirm={removeExercise} />}
           </div>
         )}
@@ -424,14 +407,6 @@ function Workout() {
   );
 }
 
-function RestSetting({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return (
-    <div className="rounded-2xl bg-surface-2 p-3">
-      <p className="mb-2 text-sm font-medium text-muted">Rest timer for this exercise</p>
-      <Stepper label="Rest seconds" value={value} step={15} min={0} max={900} decimals={0} suffix="seconds" onChange={onChange} />
-    </div>
-  );
-}
 
 function ExerciseCard({
   it,

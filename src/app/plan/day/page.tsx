@@ -124,7 +124,7 @@ function DayView() {
                       {ex?.archived_at && <span className="ml-1 text-xs font-normal text-muted">(archived)</span>}
                     </span>
                     <span className="truncate text-sm text-muted">
-                      {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`} · {modeLabel(p.progression_mode)} · +{fmtWeight(p.increment_kg, units)} · {p.rest_seconds}s rest
+                      {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`} · {modeLabel(p.progression_mode)} · +{fmtWeight(p.increment_kg, units)}
                     </span>
                   </button>
                   <span className="pr-2 text-muted" aria-hidden>
@@ -258,9 +258,6 @@ function PrescriptionForm({ p, units, onSave, onRemove }: { p: PlannedExercise; 
           </Button>
         ))}
       </div>
-      <Labeled label="Rest timer (seconds)">
-        <Stepper label="Rest seconds" value={v.rest_seconds} step={15} min={0} max={1800} decimals={0} suffix="sec" onChange={(n) => set("rest_seconds", n)} />
-      </Labeled>
       {err && (
         <p role="alert" className="text-sm text-danger">
           {err}

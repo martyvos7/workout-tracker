@@ -157,10 +157,7 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
           </span>
           <input type="checkbox" className="size-6 accent-[var(--accent)]" checked={bodyweight} onChange={(e) => setBodyweight(e.target.checked)} />
         </label>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Default rest (sec)">
-            <input className={inputCls} inputMode="numeric" value={rest} onChange={(e) => setRest(e.target.value)} placeholder="e.g. 120" />
-          </Field>
+        <div>
           <Field label={`Increment (${units})`}>
             <input className={inputCls} inputMode="decimal" value={inc} onChange={(e) => setInc(e.target.value)} placeholder={units === "kg" ? "e.g. 2.5" : "e.g. 5"} />
           </Field>
