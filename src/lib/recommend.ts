@@ -42,6 +42,8 @@ export interface ExerciseTraits {
   muscle_groups?: string[];
   equipment?: string;
   is_bodyweight?: boolean;
+  /** Bodyweight-only: never suggest load, progress by reps. */
+  reps_only?: boolean;
 }
 
 export interface RecommendInput {
@@ -199,7 +201,9 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
     return snap("manual", "Manual mode", "No automatic recommendation. Use your own target.", "Progression is set to manual for this exercise.", (entries[0]?.working ?? []).slice(0, p.target_sets));
   }
   if (!entries.length) {
-    return snap("new", "No history yet", "No previous data. Choose a comfortable starting weight and log your sets.", "There are no completed working sets for this exercise yet.", []);
+    return input.exercise?.reps_only
+      ? snap("new", "No history yet", "No previous data. Do as many clean reps as you can on each set.", "There are no completed working sets for this exercise yet.", [])
+      : snap("new", "No history yet", "No previous data. Choose a comfortable starting weight and log your sets.", "There are no completed working sets for this exercise yet.", []);
   }
 
   const last = entries[0];
@@ -331,6 +335,23 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
       );
     }
     // Otherwise no jump lands inside the range yet: keep pushing reps.
+  }
+
+  const repsOnly = !!input.exercise?.reps_only;
+  if (repsOnly) {
+    const repTargets = addReps(base.map((s) => ({ ...s, weight_kg: 0 })), enoughSets ? Math.max(1, Math.round(p.target_sets * style.repsPerSet)) : 0, 999);
+    const strong = prescribed.every((s) => s.reps >= Math.max(ceiling, 15));
+    return snap(
+      "build",
+      "Add reps",
+      `Bodyweight. Aim for ${repsPhrase(repTargets)}.`,
+      !enoughSets
+        ? `Only ${lastSets.length} of ${p.target_sets} sets were completed last time. Get all sets in first.`
+        : strong
+          ? `Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Bodyweight work progresses by reps. You're strong here; the weighted version is a good next step.`
+          : `Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Bodyweight work progresses by reps: beat last time, weakest sets first.`,
+      repTargets,
+    );
   }
 
   if (bodyweightish && allAtCeiling) {

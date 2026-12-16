@@ -443,9 +443,15 @@ function ExerciseCard({
           <h2 className={cx("text-2xl font-bold leading-tight tracking-tight", it.se.status === "skipped" && "line-through opacity-60")}>{it.exercise.name}</h2>
           <p className="text-sm text-muted">
             {it.se.progression_mode === "manual" ? `${it.se.target_sets} sets` : `${it.se.target_sets} × ${it.se.min_reps === it.se.max_reps ? it.se.min_reps : `${it.se.min_reps}–${it.se.max_reps}`}`}
-            {" · +"}
-            {fmtWeight(it.se.increment_kg, units)} steps
-            {it.exercise.is_bodyweight && " · weight = added load (negative = assistance)"}
+            {it.exercise.reps_only ? (
+              " · bodyweight, reps only"
+            ) : (
+              <>
+                {" · +"}
+                {fmtWeight(it.se.increment_kg, units)} steps
+                {it.exercise.is_bodyweight && " · weight = added load (negative = assistance)"}
+              </>
+            )}
           </p>
         </div>
         <button onClick={onMenu} aria-label="Exercise options" className="grid size-11 place-items-center rounded-full border border-line text-xl text-muted">
@@ -513,7 +519,7 @@ function ExerciseCard({
                 <div className="flex items-center gap-1">
                   {target && st.set_type === "working" && (
                     <span className="num text-xs text-muted">
-                      target {fmtNumber(toDisplay(target.weight_kg, units))} × {target.reps}
+                      target {it.exercise.reps_only ? `${target.reps} reps` : `${fmtNumber(toDisplay(target.weight_kg, units))} × ${target.reps}`}
                     </span>
                   )}
                   {!st.is_completed && (
@@ -523,8 +529,8 @@ function ExerciseCard({
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-[1fr_1fr_auto] items-stretch gap-2">
-                <Stepper
+              <div className={cx("grid items-stretch gap-2", it.exercise.reps_only ? "grid-cols-[1fr_auto]" : "grid-cols-[1fr_1fr_auto]")}>
+                {!it.exercise.reps_only && <Stepper
                   label={`Set ${i + 1} weight (${units})`}
                   value={toDisplay(st.weight_kg, units)}
                   step={step}
@@ -533,7 +539,7 @@ function ExerciseCard({
                   suffix={units}
                   done={st.is_completed}
                   onChange={(v) => onSet(st, { weight_kg: fromDisplay(v, units) })}
-                />
+                />}
                 <Stepper label={`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix="reps" done={st.is_completed} onChange={(v) => onSet(st, { reps: v })} />
                 <button
                   onClick={() => onToggle(st)}

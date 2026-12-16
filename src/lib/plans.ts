@@ -23,6 +23,7 @@ export const exerciseSchema = z.object({
   equipment: z.string().trim().min(1).max(40),
   movement_type: z.enum(["compound", "isolation", "other"]),
   is_bodyweight: z.boolean(),
+  reps_only: z.boolean(),
   instructions: z.string().max(2000).nullable(),
   default_rest_seconds: z.number().int().min(0).max(1800).nullable(),
   default_increment_kg: z.number().positive().max(50).nullable(),

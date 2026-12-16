@@ -42,7 +42,7 @@ function BuiltIn({ ex, units }: { ex: Exercise; units: Units }) {
         <Row k="Equipment" v={ex.equipment} />
         <Row k="Movement" v={ex.movement_type} />
         {ex.default_increment_kg && <Row k="Default increment" v={fmtWeight(ex.default_increment_kg, units)} />}
-        {ex.is_bodyweight && <Row k="Bodyweight" v="Log added load (negative for assistance)" />}
+        {ex.reps_only ? <Row k="Bodyweight" v="Reps only" /> : ex.is_bodyweight && <Row k="Bodyweight" v="Log added load (negative for assistance)" />}
         {ex.instructions && <p className="text-sm text-muted">{ex.instructions}</p>}
       </Card>
       <p className="mt-3 text-sm text-muted">Built-in exercises can&apos;t be edited. Create a custom exercise for your own variation (e.g. a specific machine).</p>
@@ -69,6 +69,7 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
   const [equipment, setEquipment] = useState(ex?.equipment ?? "barbell");
   const [movement, setMovement] = useState<Exercise["movement_type"]>(ex?.movement_type ?? "compound");
   const [bodyweight, setBodyweight] = useState(ex?.is_bodyweight ?? false);
+  const [repsOnly, setRepsOnly] = useState(ex?.reps_only ?? false);
   const [instructions, setInstructions] = useState(ex?.instructions ?? "");
   const [rest, setRest] = useState(ex?.default_rest_seconds != null ? String(ex.default_rest_seconds) : "");
   const [inc, setInc] = useState(ex?.default_increment_kg != null ? String(toDisplay(ex.default_increment_kg, units)) : "");
@@ -88,6 +89,7 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
       equipment,
       movement_type: movement,
       is_bodyweight: bodyweight,
+      reps_only: bodyweight && repsOnly,
       instructions: instructions.trim() || null,
       default_rest_seconds: rest.trim() === "" ? null : Math.round(Number(rest)),
       default_increment_kg: inc.trim() === "" ? null : fromDisplay(Number(inc.replace(",", ".")), units),
@@ -157,6 +159,15 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
           </span>
           <input type="checkbox" className="size-6 accent-[var(--accent)]" checked={bodyweight} onChange={(e) => setBodyweight(e.target.checked)} />
         </label>
+        {bodyweight && (
+          <label className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 px-4">
+            <span>
+              <span className="block font-medium">Reps only</span>
+              <span className="block text-xs text-muted">No weight field; progress by adding reps.</span>
+            </span>
+            <input type="checkbox" className="size-6 accent-[var(--accent)]" checked={repsOnly} onChange={(e) => setRepsOnly(e.target.checked)} />
+          </label>
+        )}
         <div>
           <Field label={`Increment (${units})`}>
             <input className={inputCls} inputMode="decimal" value={inc} onChange={(e) => setInc(e.target.value)} placeholder={units === "kg" ? "e.g. 2.5" : "e.g. 5"} />

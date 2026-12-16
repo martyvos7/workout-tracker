@@ -186,3 +186,13 @@ test("bodyweight: reps first, then added load", () => {
   assert.equal(go([entry(0, [12, 12, 12])], P, bw, "standard").state, "build");
   assert.equal(go([entry(0, [14, 14, 14])], P, bw, "standard").state, "increase");
 });
+
+test("bodyweight reps-only: never adds load, keeps adding reps", () => {
+  const bw = { movement_type: "compound" as const, muscle_groups: ["back"], is_bodyweight: true, reps_only: true };
+  for (const reps of [[8, 7, 6], [14, 14, 14], [25, 25, 25]]) {
+    const r = go([entry(0, reps)], P, bw, "push");
+    assert.equal(r.state, "build");
+    assert.ok(r.targets.every((t) => t.weight_kg === 0));
+    assert.ok(r.targets.reduce((a, t) => a + t.reps, 0) > reps.reduce((a, b) => a + b, 0));
+  }
+});

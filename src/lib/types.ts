@@ -27,6 +27,8 @@ export interface Exercise {
   movement_type: "compound" | "isolation" | "other";
   is_custom: boolean;
   is_bodyweight: boolean;
+  /** Bodyweight-only: log reps, no weight; progresses by reps. */
+  reps_only: boolean;
   instructions: string | null;
   default_rest_seconds: number | null;
   default_increment_kg: number | null;

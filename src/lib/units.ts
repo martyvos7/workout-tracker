@@ -30,6 +30,7 @@ export function fmtWeight(kg: number, units: Units, withUnit = true): string {
 }
 
 export function fmtSet(weightKg: number, reps: number, units: Units): string {
+  if (weightKg === 0) return `BW × ${reps}`;
   return `${fmtWeight(weightKg, units)} × ${reps}`;
 }
 
