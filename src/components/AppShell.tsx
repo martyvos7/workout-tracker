@@ -17,7 +17,7 @@ const tabs = [
 
 // TEMPORARY (martyn, tester lockdown): tabs listed here show greyed out and can't be tapped.
 // Set to [] to unlock everything again.
-const LOCKED_TABS: string[] = ["/progress", "/history"];
+const LOCKED_TABS: string[] = [];
 
 const PUBLIC = ["/login"];
 const BARE = ["/preview"];
