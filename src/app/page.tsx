@@ -1,69 +1,218 @@
-import Image from "next/image";
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button, Card, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
+import { durationMin, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
+import { fmtWeight } from "@/lib/units";
+import { useLoad } from "@/lib/useLoad";
+import { getActiveId, loadLocal, startSession } from "@/lib/workout";
 
-export default function Home() {
+type Day = PlanTree["splits"][number]["days"][number];
+
+export default function TodayPage() {
+  const { user, profile } = useAuth();
+  const router = useRouter();
+  const [picker, setPicker] = useState(false);
+  const [starting, setStarting] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  const { data, error, loading, stale, reload } = useLoad(async () => {
+    const [plan, sessions, exercises] = await Promise.all([getPlanTree(), getSessions(30), getExercises()]);
+    // Active workout: prefer the local copy (works offline), else ask the server.
+    let active: { id: string; name: string; started_at: string } | null = null;
+    const localId = await getActiveId(user!.id);
+    if (localId) {
+      const l = await loadLocal(user!.id, localId);
+      if (l && l.session.status === "in_progress") active = { id: l.session.id, name: l.session.name, started_at: l.session.started_at };
+    }
+    if (!active) {
+      const remote = await cached("in-progress", fetchInProgress).catch(() => ({ data: null, stale: true }));
+      if (remote.data) active = remote.data;
+    }
+    return { data: { plan: plan.data, sessions: sessions.data, exercises: exercises.data, active }, stale: plan.stale || sessions.stale };
+  }, [user?.id]);
+
+  if (loading && !data) return <Spinner />;
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  if (!data || !profile) return null;
+
+  const { plan, sessions, active, exercises } = data;
+  const splits = plan.splits.filter((s) => !s.archived_at);
+  const allDays: (Day & { splitName: string })[] = splits.flatMap((s) => s.days.filter((d) => !d.archived_at).map((d) => ({ ...d, splitName: s.name })));
+  const completed = sessions.filter((s) => s.status === "completed");
+  const last = completed[0];
+
+  // Next scheduled day = the one after the last completed day in its split (wrapping). Any day can still be chosen.
+  let next: (Day & { splitName: string }) | undefined;
+  if (last?.workout_day_id) {
+    const split = splits.find((s) => s.days.some((d) => d.id === last.workout_day_id));
+    if (split) {
+      const days = split.days.filter((d) => !d.archived_at);
+      const i = days.findIndex((d) => d.id === last.workout_day_id);
+      const d = days[(i + 1) % days.length];
+      if (d) next = { ...d, splitName: split.name };
+    }
+  }
+  next ??= allDays[0];
+
+  async function start(day: (Day & { splitName: string }) | null) {
+    if (!user || !profile) return;
+    setStarting(day?.id ?? "free");
+    setStartError(null);
+    try {
+      const id = await startSession({
+        userId: user.id,
+        profile,
+        name: day ? day.name : "Unscheduled workout",
+        splitId: day?.split_id ?? null,
+        dayId: day?.id ?? null,
+        planned: day?.planned ?? [],
+        exercises,
+      });
+      router.push(`/workout?id=${id}`);
+    } catch (e) {
+      setStartError((e as Error).message);
+      setStarting(null);
+    }
+  }
+
+  const weeks = new Map<string, number>();
+  completed.forEach((s) => weeks.set(weekStart(s.started_at), (weeks.get(weekStart(s.started_at)) ?? 0) + 1));
+  const thisWeek = weeks.get(weekStart(new Date().toISOString())) ?? 0;
+  const last28 = completed.filter((s) => Date.now() - new Date(s.started_at).getTime() < 28 * 86400000).length;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      <PageHeader title="Today" subtitle={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} />
+      <StaleBanner show={stale} />
+      <div className="flex flex-col gap-4">
+        {active ? (
+          <Card className="border-accent/40 bg-accent/10">
+            <p className="text-sm font-semibold text-accent">Workout in progress</p>
+            <p className="mt-1 text-2xl font-bold">{active.name}</p>
+            <p className="text-sm text-muted">Started {durationMin(active.started_at, null)} min ago</p>
+            <LinkButton href={`/workout?id=${active.id}`} variant="primary" size="lg" className="mt-4 w-full">
+              Resume workout
+            </LinkButton>
+          </Card>
+        ) : next ? (
+          <Card>
+            <p className="text-sm font-semibold text-muted">{last ? "Up next" : "Start here"} · {next.splitName}</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight">{next.name}</p>
+            <p className="mt-1 text-sm text-muted">
+              {next.planned.length} exercise{next.planned.length === 1 ? "" : "s"}
+              {next.planned.length > 0 && <> · {next.planned.slice(0, 3).map((p) => exercises.find((e) => e.id === p.exercise_id)?.name).filter(Boolean).join(", ")}{next.planned.length > 3 ? "…" : ""}</>}
+            </p>
+            <Button variant="primary" size="lg" className="mt-4 w-full" disabled={!!starting} onClick={() => start(next!)}>
+              {starting === next.id ? "Starting…" : "Start workout"}
+            </Button>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Button onClick={() => setPicker(true)} disabled={!!starting}>
+                Choose day
+              </Button>
+              <Button onClick={() => start(null)} disabled={!!starting}>
+                {starting === "free" ? "Starting…" : "Unscheduled"}
+              </Button>
+            </div>
+          </Card>
+        ) : (
+          <EmptyState
+            title="Build your first plan"
+            body="Create a training split with workout days and exercises, or just start an unscheduled workout."
+            action={
+              <div className="flex w-full flex-col gap-2">
+                <LinkButton href="/plan" variant="primary">
+                  Create a plan
+                </LinkButton>
+                <Button onClick={() => start(null)} disabled={!!starting}>
+                  Start unscheduled workout
+                </Button>
+              </div>
+            }
+          />
+        )}
+        {startError && (
+          <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+            Couldn&apos;t start: {startError}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        )}
+
+        {last && (
+          <Card>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-sm font-semibold text-muted">Last session</p>
+              <Link href={`/history/session?id=${last.id}`} className="text-sm font-semibold text-accent">
+                Details
+              </Link>
+            </div>
+            <p className="mt-1 text-lg font-bold">{last.name}</p>
+            <p className="text-sm text-muted">
+              {fmtDateLong(last.started_at)} · {relativeDays(last.started_at)}
+            </p>
+            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+              <Stat label="Exercises" value={String(last.exercise_count)} />
+              <Stat label="Sets" value={String(last.set_count)} />
+              <Stat label="Volume" value={fmtWeight(last.volume_kg, profile.preferred_units)} />
+            </div>
+          </Card>
+        )}
+
+        {completed.length > 0 && (
+          <Card>
+            <p className="text-sm font-semibold text-muted">Recent activity</p>
+            <div className="mt-2 flex gap-6">
+              <div>
+                <p className="num text-2xl font-bold">{thisWeek}</p>
+                <p className="text-xs text-muted">this week</p>
+              </div>
+              <div>
+                <p className="num text-2xl font-bold">{last28}</p>
+                <p className="text-xs text-muted">last 4 weeks</p>
+              </div>
+            </div>
+          </Card>
+        )}
+      </div>
+
+      <Sheet open={picker} onClose={() => setPicker(false)} title="Choose a workout">
+        {allDays.length === 0 ? (
+          <EmptyState title="No workout days yet" action={<LinkButton href="/plan">Go to Plan</LinkButton>} />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {allDays.map((d) => (
+              <li key={d.id}>
+                <button
+                  className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-line bg-surface-2 px-4 text-left"
+                  onClick={() => {
+                    setPicker(false);
+                    void start(d);
+                  }}
+                >
+                  <span>
+                    <span className="block font-semibold">{d.name}</span>
+                    <span className="block text-xs text-muted">
+                      {d.splitName} · {d.planned.length} exercises
+                    </span>
+                  </span>
+                  <span className="text-muted">›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-surface-2 px-2 py-2">
+      <p className="num truncate text-lg font-bold">{value}</p>
+      <p className="text-xs text-muted">{label}</p>
     </div>
   );
 }

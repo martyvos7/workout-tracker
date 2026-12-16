@@ -1,0 +1,197 @@
+"use client";
+import { cacheGet, cacheSet } from "./localdb";
+import type { HistoryEntry } from "./recommend";
+import { isNetworkError, sb } from "./supabase";
+import type { Exercise, PlannedExercise, SessionExercise, SetRow, TrainingSplit, WorkoutDay, WorkoutSession } from "./types";
+
+export interface Cached<T> {
+  data: T;
+  stale: boolean;
+}
+
+let currentUser: string | null = null;
+export function setDataUser(uid: string | null) {
+  currentUser = uid;
+}
+
+/** Run a read; on success cache it per user, on network failure fall back to the cached copy. */
+export async function cached<T>(key: string, fn: () => Promise<T>): Promise<Cached<T>> {
+  const k = `${currentUser}:${key}`;
+  // Offline: don't wait on network retries, use the cached copy straight away.
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    const hit = await cacheGet<T>(k);
+    if (hit !== undefined) return { data: hit, stale: true };
+  }
+  try {
+    const data = await fn();
+    void cacheSet(k, data);
+    return { data, stale: false };
+  } catch (err) {
+    if (isNetworkError(err)) {
+      const hit = await cacheGet<T>(k);
+      if (hit !== undefined) return { data: hit, stale: true };
+    }
+    throw err;
+  }
+}
+
+function must<T>(res: { data: T | null; error: unknown }): T {
+  if (res.error) throw res.error;
+  return res.data as T;
+}
+
+export function num(v: unknown): number {
+  return typeof v === "number" ? v : Number(v ?? 0);
+}
+
+const normEx = (e: Exercise): Exercise => ({ ...e, default_increment_kg: e.default_increment_kg == null ? null : num(e.default_increment_kg) });
+
+// ---------------------------------------------------------------------------
+// Exercises
+// ---------------------------------------------------------------------------
+export async function fetchExercises(): Promise<Exercise[]> {
+  const rows = must<Exercise[]>(await sb().from("exercises").select("*").order("name"));
+  return rows.map(normEx);
+}
+export const getExercises = () => cached("exercises", fetchExercises);
+
+// ---------------------------------------------------------------------------
+// Plans
+// ---------------------------------------------------------------------------
+export interface PlanTree {
+  splits: (TrainingSplit & { days: (WorkoutDay & { planned: PlannedExercise[] })[] })[];
+}
+
+export async function fetchPlanTree(): Promise<PlanTree> {
+  const [splits, days, planned] = await Promise.all([
+    sb().from("training_splits").select("*").order("sort_order").order("created_at"),
+    sb().from("workout_days").select("*").order("sort_order"),
+    sb().from("planned_exercises").select("*").order("sort_order"),
+  ]);
+  const s = must<TrainingSplit[]>(splits);
+  const d = must<WorkoutDay[]>(days);
+  const p = must<PlannedExercise[]>(planned).map((x) => ({ ...x, increment_kg: num(x.increment_kg) }));
+  return {
+    splits: s.map((sp) => ({
+      ...sp,
+      days: d.filter((x) => x.split_id === sp.id).map((day) => ({ ...day, planned: p.filter((x) => x.workout_day_id === day.id) })),
+    })),
+  };
+}
+export const getPlanTree = () => cached("plan", fetchPlanTree);
+
+// ---------------------------------------------------------------------------
+// Sessions & history
+// ---------------------------------------------------------------------------
+export interface SessionDetail {
+  session: WorkoutSession;
+  exercises: (SessionExercise & { sets: SetRow[] })[];
+}
+
+const normSet = (s: SetRow): SetRow => ({ ...s, weight_kg: num(s.weight_kg) });
+
+export async function fetchSessions(limit = 50, offset = 0): Promise<(WorkoutSession & { exercise_count: number; set_count: number; volume_kg: number })[]> {
+  const rows = must<(WorkoutSession & { session_exercises: { status: string; sets: { weight_kg: number; reps: number; is_completed: boolean; set_type: string }[] }[] })[]>(
+    await sb()
+      .from("workout_sessions")
+      .select("*, session_exercises(status, sets(weight_kg, reps, is_completed, set_type))")
+      .neq("status", "abandoned")
+      .order("started_at", { ascending: false })
+      .range(offset, offset + limit - 1),
+  );
+  return rows.map(({ session_exercises, ...s }) => {
+    const sets = session_exercises.flatMap((e) => e.sets).filter((x) => x.is_completed);
+    return {
+      ...s,
+      exercise_count: session_exercises.filter((e) => e.sets.some((x) => x.is_completed)).length,
+      set_count: sets.filter((x) => x.set_type !== "warmup").length,
+      volume_kg: sets.filter((x) => x.set_type === "working").reduce((a, x) => a + Math.max(0, num(x.weight_kg)) * x.reps, 0),
+    };
+  });
+}
+export const getSessions = (limit = 50) => cached(`sessions:${limit}`, () => fetchSessions(limit));
+
+export async function fetchSessionDetail(id: string): Promise<SessionDetail | null> {
+  const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).maybeSingle());
+  if (!s) return null;
+  const ex = must<(SessionExercise & { sets: SetRow[] })[]>(await sb().from("session_exercises").select("*, sets(*)").eq("session_id", id).order("sort_order"));
+  return {
+    session: s,
+    exercises: ex.map((e) => ({ ...e, increment_kg: num(e.increment_kg), sets: e.sets.map(normSet).sort((a, b) => a.set_number - b.set_number) })),
+  };
+}
+
+export async function fetchInProgress(): Promise<WorkoutSession | null> {
+  return must<WorkoutSession | null>(
+    await sb().from("workout_sessions").select("*").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+  );
+}
+
+/**
+ * Recent history for exercises, grouped per exercise, most recent first.
+ * Shared across all plans: history is keyed by exercise, not by workout day.
+ */
+export async function fetchHistory(exerciseIds: string[], excludeSessionId?: string, perExercise = 8): Promise<Record<string, HistoryEntry[]>> {
+  const out: Record<string, HistoryEntry[]> = {};
+  exerciseIds.forEach((id) => (out[id] = []));
+  if (!exerciseIds.length) return out;
+  let q = sb()
+    .from("session_exercises")
+    .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status), sets(weight_kg, reps, set_type, is_completed, set_number)")
+    .in("exercise_id", exerciseIds)
+    .neq("workout_sessions.status", "abandoned")
+    .order("created_at", { ascending: false })
+    .limit(Math.min(1000, perExercise * exerciseIds.length * 3));
+  if (excludeSessionId) q = q.neq("session_id", excludeSessionId);
+  const rows = must<
+    {
+      exercise_id: string;
+      felt_hard: boolean;
+      hold_load: boolean;
+      workout_sessions: { started_at: string } | { started_at: string }[];
+      sets: { weight_kg: number; reps: number; set_type: SetRow["set_type"]; is_completed: boolean; set_number: number }[];
+    }[]
+  >(await q);
+  const entries = rows.map((r) => {
+    const ws = Array.isArray(r.workout_sessions) ? r.workout_sessions[0] : r.workout_sessions;
+    return {
+      exercise_id: r.exercise_id,
+      entry: {
+        date: ws.started_at,
+        felt_hard: r.felt_hard,
+        hold_load: r.hold_load,
+        sets: r.sets.sort((a, b) => a.set_number - b.set_number).map((s) => ({ ...s, weight_kg: num(s.weight_kg) })),
+      } satisfies HistoryEntry,
+    };
+  });
+  entries.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
+  for (const e of entries) {
+    const list = out[e.exercise_id];
+    if (list && list.length < perExercise && e.entry.sets.some((s) => s.is_completed && s.set_type === "working")) list.push(e.entry);
+  }
+  return out;
+}
+
+/** All completed sets for one exercise with dates, oldest first (for charts and records). */
+export async function fetchExerciseSets(exerciseId: string): Promise<{ date: string; session_id: string; notes: string | null; sets: SetRow[] }[]> {
+  const rows = must<{ session_id: string; notes: string | null; workout_sessions: { started_at: string; status: string } | { started_at: string; status: string }[]; sets: SetRow[] }[]>(
+    await sb()
+      .from("session_exercises")
+      .select("session_id, notes, workout_sessions!inner(started_at, status), sets(*)")
+      .eq("exercise_id", exerciseId)
+      .neq("workout_sessions.status", "abandoned"),
+  );
+  return rows
+    .map((r) => {
+      const ws = Array.isArray(r.workout_sessions) ? r.workout_sessions[0] : r.workout_sessions;
+      return { date: ws.started_at, session_id: r.session_id, notes: r.notes, sets: r.sets.filter((s) => s.is_completed).map(normSet).sort((a, b) => a.set_number - b.set_number) };
+    })
+    .filter((r) => r.sets.length)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Exercises that have any completed sets, for the Progress picker. */
+export async function fetchExercisesWithHistory(): Promise<string[]> {
+  const rows = must<{ exercise_id: string }[]>(await sb().from("session_exercises").select("exercise_id, sets!inner(id)").eq("sets.is_completed", true).limit(5000));
+  return [...new Set(rows.map((r) => r.exercise_id))];
+}

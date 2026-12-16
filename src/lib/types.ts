@@ -1,0 +1,125 @@
+export type Units = "kg" | "lb";
+export type ProgressionMode = "double" | "fixed" | "manual";
+export type SetType = "warmup" | "working" | "drop" | "partial" | "failure";
+export type SessionStatus = "in_progress" | "completed" | "abandoned";
+export type SessionExerciseStatus = "pending" | "skipped" | "done";
+
+export interface Profile {
+  id: string;
+  display_name: string | null;
+  preferred_units: Units;
+  default_rest_seconds: number;
+  default_increment_kg: number;
+  default_target_sets: number;
+  default_min_reps: number;
+  default_max_reps: number;
+  regressions_before_reduce: number;
+  theme: "dark" | "light" | "system";
+}
+
+export interface Exercise {
+  id: string;
+  user_id: string | null;
+  name: string;
+  muscle_groups: string[];
+  equipment: string;
+  movement_type: "compound" | "isolation" | "other";
+  is_custom: boolean;
+  is_bodyweight: boolean;
+  instructions: string | null;
+  default_rest_seconds: number | null;
+  default_increment_kg: number | null;
+  archived_at: string | null;
+}
+
+export interface TrainingSplit {
+  id: string;
+  user_id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  archived_at: string | null;
+}
+
+export interface WorkoutDay {
+  id: string;
+  split_id: string;
+  user_id: string;
+  name: string;
+  sort_order: number;
+  archived_at: string | null;
+}
+
+export interface Prescription {
+  target_sets: number;
+  min_reps: number;
+  max_reps: number;
+  progression_mode: ProgressionMode;
+  increment_kg: number;
+  rest_seconds: number;
+}
+
+export interface PlannedExercise extends Prescription {
+  id: string;
+  workout_day_id: string;
+  user_id: string;
+  exercise_id: string;
+  sort_order: number;
+}
+
+export interface WorkoutSession {
+  id: string;
+  user_id: string;
+  split_id: string | null;
+  workout_day_id: string | null;
+  name: string;
+  started_at: string;
+  completed_at: string | null;
+  notes: string | null;
+  status: SessionStatus;
+  updated_at?: string;
+}
+
+export interface SessionExercise extends Prescription {
+  id: string;
+  session_id: string;
+  user_id: string;
+  exercise_id: string;
+  sort_order: number;
+  recommendation_snapshot: RecommendationSnapshot | null;
+  notes: string | null;
+  felt_hard: boolean;
+  hold_load: boolean;
+  status: SessionExerciseStatus;
+}
+
+export interface SetRow {
+  id: string;
+  session_exercise_id: string;
+  user_id: string;
+  set_number: number;
+  weight_kg: number;
+  reps: number;
+  set_type: SetType;
+  is_completed: boolean;
+  completed_at: string | null;
+  notes: string | null;
+}
+
+export type RecommendationState = "build" | "increase" | "repeat" | "reduce" | "new" | "manual";
+
+export interface SetTarget {
+  weight_kg: number;
+  reps: number;
+}
+
+export interface RecommendationSnapshot {
+  state: RecommendationState;
+  title: string;
+  message: string;
+  reason: string;
+  targets: SetTarget[];
+  based_on: { date: string; sets: SetTarget[] } | null;
+  prescription: Omit<Prescription, "rest_seconds">;
+  generated_at: string;
+}

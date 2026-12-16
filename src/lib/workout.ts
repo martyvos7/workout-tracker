@@ -1,0 +1,238 @@
+"use client";
+/**
+ * Active workout state. The full session lives in IndexedDB and every change is
+ * persisted locally first, then queued for the server via the outbox.
+ */
+import { cacheGet, cacheSet, sessionDel, sessionGet, sessionSet } from "./localdb";
+import { fetchHistory, fetchSessionDetail } from "./data";
+import { recommend, type HistoryEntry } from "./recommend";
+import { enqueue } from "./sync";
+import type { Exercise, PlannedExercise, Prescription, Profile, SessionExercise, SetRow, WorkoutSession } from "./types";
+import { fmtWeight } from "./units";
+import { uid } from "./uid";
+
+export interface LocalItem {
+  se: SessionExercise;
+  exercise: Exercise;
+  sets: SetRow[];
+  history: HistoryEntry[];
+}
+
+export interface LocalSession {
+  session: WorkoutSession;
+  items: LocalItem[];
+  currentIndex: number;
+}
+
+const key = (userId: string, id: string) => `${userId}:session:${id}`;
+const activeKey = (userId: string) => `${userId}:active-session`;
+
+export async function loadLocal(userId: string, id: string) {
+  return sessionGet<LocalSession>(key(userId, id));
+}
+export async function saveLocal(userId: string, s: LocalSession) {
+  await sessionSet(key(userId, s.session.id), s);
+}
+export async function getActiveId(userId: string) {
+  return cacheGet<string | null>(activeKey(userId));
+}
+async function setActiveId(userId: string, id: string | null) {
+  await cacheSet(activeKey(userId), id);
+}
+
+function prescriptionFor(ex: Exercise, planned: PlannedExercise | null, profile: Profile): Prescription {
+  if (planned) {
+    return {
+      target_sets: planned.target_sets,
+      min_reps: planned.min_reps,
+      max_reps: planned.max_reps,
+      progression_mode: planned.progression_mode,
+      increment_kg: Number(planned.increment_kg),
+      rest_seconds: planned.rest_seconds,
+    };
+  }
+  return {
+    target_sets: profile.default_target_sets,
+    min_reps: profile.default_min_reps,
+    max_reps: profile.default_max_reps,
+    progression_mode: "double",
+    increment_kg: ex.default_increment_kg ?? profile.default_increment_kg,
+    rest_seconds: ex.default_rest_seconds ?? profile.default_rest_seconds,
+  };
+}
+
+/** Build the session-exercise row plus pre-filled (never completed) set rows from the recommendation. */
+export function buildItem(params: {
+  sessionId: string;
+  userId: string;
+  exercise: Exercise;
+  planned: PlannedExercise | null;
+  profile: Profile;
+  history: HistoryEntry[];
+  sortOrder: number;
+}): LocalItem {
+  const { exercise, planned, profile, history } = params;
+  const p = prescriptionFor(exercise, planned, profile);
+  const rec = recommend({
+    prescription: p,
+    history,
+    regressionsBeforeReduce: profile.regressions_before_reduce,
+    fmt: (kg) => fmtWeight(kg, profile.preferred_units),
+  });
+  const se: SessionExercise = {
+    id: uid(),
+    session_id: params.sessionId,
+    user_id: params.userId,
+    exercise_id: exercise.id,
+    sort_order: params.sortOrder,
+    ...p,
+    recommendation_snapshot: rec,
+    notes: null,
+    felt_hard: false,
+    hold_load: false,
+    status: "pending",
+  };
+  const lastWorking = history[0]?.sets.filter((s) => s.is_completed && s.set_type === "working") ?? [];
+  const count = Math.max(p.target_sets, rec.targets.length);
+  const sets: SetRow[] = Array.from({ length: count }, (_, i) => {
+    const t = rec.targets[i] ?? rec.targets[rec.targets.length - 1] ?? (lastWorking[i] ? { weight_kg: lastWorking[i].weight_kg, reps: lastWorking[i].reps } : null);
+    return {
+      id: uid(),
+      session_exercise_id: se.id,
+      user_id: params.userId,
+      set_number: i + 1,
+      weight_kg: t?.weight_kg ?? 0,
+      reps: t?.reps ?? p.min_reps,
+      set_type: "working",
+      is_completed: false,
+      completed_at: null,
+      notes: null,
+    };
+  });
+  return { se, exercise, sets, history };
+}
+
+/**
+ * Start a workout. Works offline when the plan, exercises and history are cached:
+ * every row uses a client UUID and is queued in the outbox.
+ */
+export async function startSession(opts: {
+  userId: string;
+  profile: Profile;
+  name: string;
+  splitId: string | null;
+  dayId: string | null;
+  planned: PlannedExercise[];
+  exercises: Exercise[];
+}): Promise<string> {
+  const sessionId = uid();
+  const session: WorkoutSession = {
+    id: sessionId,
+    user_id: opts.userId,
+    split_id: opts.splitId,
+    workout_day_id: opts.dayId,
+    name: opts.name,
+    started_at: new Date().toISOString(),
+    completed_at: null,
+    notes: null,
+    status: "in_progress",
+  };
+  const exIds = opts.planned.map((p) => p.exercise_id);
+  const history = await historyFor(opts.userId, exIds);
+  const byId = new Map(opts.exercises.map((e) => [e.id, e]));
+  const items = opts.planned
+    .filter((p) => byId.has(p.exercise_id))
+    .map((p, i) => buildItem({ sessionId, userId: opts.userId, exercise: byId.get(p.exercise_id)!, planned: p, profile: opts.profile, history: history[p.exercise_id] ?? [], sortOrder: i }));
+  const local: LocalSession = { session, items, currentIndex: 0 };
+  await saveLocal(opts.userId, local);
+  await setActiveId(opts.userId, sessionId);
+  await enqueue("workout_sessions", "upsert", sessionId, { ...session });
+  for (const it of items) await enqueue("session_exercises", "upsert", it.se.id, { ...it.se });
+  // Prefilled set rows are only written once the user completes them (keeps history clean).
+  return sessionId;
+}
+
+/** Fetch history online and cache it; offline, fall back to the last cached copy per exercise. */
+export async function historyFor(userId: string, exIds: string[], excludeSessionId?: string): Promise<Record<string, HistoryEntry[]>> {
+  try {
+    if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("offline");
+    const h = await fetchHistory(exIds, excludeSessionId);
+    await Promise.all(Object.entries(h).map(([id, list]) => cacheSet(`${userId}:history:${id}`, list)));
+    return h;
+  } catch {
+    const out: Record<string, HistoryEntry[]> = {};
+    for (const id of exIds) out[id] = (await cacheGet<HistoryEntry[]>(`${userId}:history:${id}`)) ?? [];
+    return out;
+  }
+}
+
+/** Load a session for the logging screen: local copy first, else rebuild from the server (another device). */
+export async function openSession(userId: string, id: string, exercises: Exercise[]): Promise<LocalSession | null> {
+  const local = await loadLocal(userId, id);
+  if (local) return local;
+  const detail = await fetchSessionDetail(id);
+  if (!detail) return null;
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const history = await historyFor(userId, detail.exercises.map((e) => e.exercise_id), id);
+  const items: LocalItem[] = detail.exercises
+    .filter((e) => byId.has(e.exercise_id))
+    .map(({ sets, ...se }) => ({ se, exercise: byId.get(se.exercise_id)!, sets, history: history[se.exercise_id] ?? [] }));
+  const firstOpen = items.findIndex((i) => i.se.status === "pending");
+  const s: LocalSession = { session: detail.session, items, currentIndex: Math.max(0, firstOpen) };
+  if (detail.session.status === "in_progress") {
+    await saveLocal(userId, s);
+    await setActiveId(userId, id);
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// Mutations (local first, then outbox)
+// ---------------------------------------------------------------------------
+export function setRowPayload(s: SetRow) {
+  return { ...s };
+}
+
+export async function persistSet(userId: string, local: LocalSession, set: SetRow) {
+  await saveLocal(userId, local);
+  await enqueue("sets", "upsert", set.id, setRowPayload(set));
+}
+
+export async function deleteSetRemote(userId: string, local: LocalSession, set: SetRow, wasSaved: boolean) {
+  await saveLocal(userId, local);
+  if (wasSaved) await enqueue("sets", "delete", set.id);
+}
+
+export async function persistItem(userId: string, local: LocalSession, se: SessionExercise) {
+  await saveLocal(userId, local);
+  await enqueue("session_exercises", "upsert", se.id, { ...se });
+}
+
+export async function persistSession(userId: string, local: LocalSession) {
+  await saveLocal(userId, local);
+  await enqueue("workout_sessions", "upsert", local.session.id, { ...local.session });
+}
+
+export async function finishSession(userId: string, local: LocalSession) {
+  local.session.status = "completed";
+  local.session.completed_at = new Date().toISOString();
+  for (const it of local.items) {
+    const done = it.sets.some((s) => s.is_completed);
+    const next = it.se.status === "skipped" ? "skipped" : done ? "done" : "skipped";
+    if (next !== it.se.status) {
+      it.se.status = next;
+      await enqueue("session_exercises", "upsert", it.se.id, { ...it.se });
+    }
+  }
+  await persistSession(userId, local);
+  await setActiveId(userId, null);
+  // Keep the local copy until the outbox drains; the summary screen reads it.
+}
+
+export async function discardSession(userId: string, local: LocalSession) {
+  local.session.status = "abandoned";
+  local.session.completed_at = new Date().toISOString();
+  await persistSession(userId, local);
+  await setActiveId(userId, null);
+  await sessionDel(key(userId, local.session.id));
+}

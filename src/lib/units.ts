@@ -1,0 +1,43 @@
+import type { Units } from "./types";
+
+export const KG_PER_LB = 0.45359237;
+
+/** Convert a stored kg value to the user's display unit. */
+export function toDisplay(kg: number, units: Units): number {
+  const v = units === "kg" ? kg : kg / KG_PER_LB;
+  return roundTo(v, 0.01);
+}
+
+/** Convert a value typed in the user's unit to canonical kg (3 dp). */
+export function fromDisplay(value: number, units: Units): number {
+  const kg = units === "kg" ? value : value * KG_PER_LB;
+  return Math.round(kg * 1000) / 1000;
+}
+
+export function roundTo(v: number, step: number): number {
+  return Math.round(v / step) * step;
+}
+
+/** Trim trailing zeros: 80 -> "80", 82.5 -> "82.5", 82.25 -> "82.25". */
+export function fmtNumber(n: number): string {
+  const r = Math.round(n * 100) / 100;
+  return Number.isInteger(r) ? String(r) : r.toFixed(2).replace(/0$/, "");
+}
+
+export function fmtWeight(kg: number, units: Units, withUnit = true): string {
+  const s = fmtNumber(toDisplay(kg, units));
+  return withUnit ? `${s} ${units}` : s;
+}
+
+export function fmtSet(weightKg: number, reps: number, units: Units): string {
+  return `${fmtWeight(weightKg, units)} × ${reps}`;
+}
+
+/** Sensible step for +/- buttons in the user's unit. */
+export function displayStep(incrementKg: number, units: Units): number {
+  if (units === "kg") return incrementKg;
+  const lb = incrementKg / KG_PER_LB;
+  // Snap to common lb plate increments.
+  const options = [1, 2.5, 5, 10];
+  return options.reduce((best, o) => (Math.abs(o - lb) < Math.abs(best - lb) ? o : best), 5);
+}
