@@ -64,7 +64,7 @@ export function PageHeader({ title, subtitle, action, back }: { title: string; s
 export function Logo({ className, size = "sm" }: { className?: string; size?: "sm" | "lg" }) {
   const lg = size === "lg";
   return (
-    <div aria-label="SCARSPLIT by martyn" role="img" className={cx("flex shrink-0 select-none flex-col items-end leading-none", className)}>
+    <div aria-label="SCARSPLIT by martyn & scar" role="img" className={cx("flex shrink-0 select-none flex-col items-end leading-none", className)}>
       <span
         aria-hidden
         className={cx(
@@ -75,7 +75,7 @@ export function Logo({ className, size = "sm" }: { className?: string; size?: "s
         SCARSPLIT
       </span>
       <span aria-hidden className={cx("font-semibold lowercase tracking-[0.2em] text-muted", lg ? "mt-1 text-xs" : "mt-0.5 text-[8px]")}>
-        by martyn
+        by martyn &amp; scar
       </span>
     </div>
   );

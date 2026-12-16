@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SCARSPLIT by martyn",
+    name: "SCARSPLIT by martyn & scar",
     short_name: "SCARSPLIT",
     description: "Log sets fast and see your next-session target.",
     id: "/",
