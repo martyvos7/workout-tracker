@@ -80,18 +80,25 @@ npx supabase test db
 
 ## How recommendations work
 
-Deterministic and explainable (`src/lib/recommend.ts`, tested in `src/lib/recommend.test.ts`). It uses only completed **working** sets from the most recent session of that exercise; warm-up, drop, partial and failure sets never trigger the overload rule. History is per exercise, so it's shared across every plan that uses it.
+Deterministic and explainable (`src/lib/recommend.ts`, tested in `src/lib/recommend.test.ts`, run `npm test`). Only completed **working** sets count; warm-up, drop, partial and failure sets never trigger the overload rule. History is per exercise, shared across every plan.
 
-| State | When |
-| --- | --- |
-| No history yet | No completed working sets for this exercise. |
-| Manual mode | Progression set to manual; no suggestion. |
-| Ready to increase | All prescribed sets reached the top of the rep range, the exercise wasn't marked "unusually hard", and "hold weight" wasn't chosen. Adds one increment; reps reset toward the bottom of the range. |
-| Repeat target | You chose "hold weight", or hit the top but marked it hard, or the last session was a single notable drop (one bad day never triggers a deload). Fixed-reps mode repeats until every set hits the target. |
-| Consider reducing | Volume fell ≥10% without a load increase for N sessions in a row (N configurable in Settings, default 2, 0 = never). Phrased as a suggestion. |
-| Build reps | Otherwise: keep each set's weight and aim for one more total rep, added to the weakest set. Fewer completed sets than prescribed never increases the weight. |
+**Double progression, sized to the exercise.** Each exercise gets a profile from its movement type and primary muscle:
 
-Every suggestion is pre-filled but never auto-completed, and the user can change any number. The suggestion shown is stored on the session (`session_exercises.recommendation_snapshot`) so history can explain it later.
+| Profile | Examples | Max single jump | Notes |
+| --- | --- | --- | --- |
+| Big lower-body lift | squat, deadlift, leg press | ~5% | up to 3 steps with momentum |
+| Upper-body compound | bench, rows, overhead press | ~3.5% | up to 2 steps |
+| Isolation (large muscle) | leg extension, leg curl | ~6% | needs +1 rep over the range before a big jump |
+| Small isolation | lateral raise, curls, triceps | ~8% | needs +2 reps over the range before a big jump |
+
+1. **Build reps** at the same weight until every prescribed set reaches the top of the rep range (weakest sets first).
+2. **Add weight** only when the predicted reps at the heavier weight (Epley: reps = 30·(e1RM/W − 1), with last session's set-to-set drop-off) still land inside the rep range. Targets after a jump are the predicted reps, not just the range minimum.
+3. If one increment is a big relative jump for that lift (e.g. 2 kg on 8 kg lateral raises = 25%), keep **pushing reps past the range** first; once reps clearly outgrow the weight, take the step and rebuild.
+4. **Fatigue check:** a big rep drop across sets (≥30%) means consolidate reps before adding load.
+5. **Momentum:** if estimated 1RM rose two sessions running (or every set beat the top by 2+), "Push me" allows an extra step, capped by the profile.
+6. Holds, "felt unusually hard", missed sets and a single bad session mean repeat; a configurable streak of regressions suggests a cautious reduction.
+
+**Progression style** (Settings): *Steady* (+1 rep/session, 2 reps in reserve after a jump), *Standard*, *Push me* (default: +1 rep per set, aims for full predicted reps after a jump, bigger jumps with momentum). Fixed-reps mode only progresses load; manual mode makes no suggestion.
 
 ## Known limitations
 

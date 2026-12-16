@@ -27,6 +27,7 @@ const DEFAULT_PROFILE: Omit<Profile, "id"> = {
   default_min_reps: 8,
   default_max_reps: 12,
   regressions_before_reduce: 2,
+  progression_style: "push",
   theme: "dark",
 };
 

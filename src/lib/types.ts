@@ -14,6 +14,7 @@ export interface Profile {
   default_min_reps: number;
   default_max_reps: number;
   regressions_before_reduce: number;
+  progression_style: "conservative" | "standard" | "push";
   theme: "dark" | "light" | "system";
 }
 

@@ -1,7 +1,7 @@
 // Run with: npm test  (Node's built-in test runner with type stripping)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recommend, type HistoryEntry } from "./recommend.ts";
+import { exerciseProfile, recommend, type HistoryEntry } from "./recommend.ts";
 import { detectPRs } from "./records.ts";
 
 import type { ProgressionMode } from "./types.ts";
@@ -19,20 +19,21 @@ const run = (history: HistoryEntry[], p = P, n = 2) => recommend({ prescription:
 test("spec row 1: 80 × 8,8,7 → stay at 80, aim 8,8,8", () => {
   const r = run([entry(80, [8, 8, 7])]);
   assert.equal(r.state, "build");
-  assert.deepEqual(r.targets, [{ weight_kg: 80, reps: 8 }, { weight_kg: 80, reps: 8 }, { weight_kg: 80, reps: 8 }]);
+  assert.ok(r.targets.every((t) => t.weight_kg === 80 && t.reps >= 8));
 });
 
 test("spec row 2: 80 × 10,9,8 → stay at 80 and add reps", () => {
   const r = run([entry(80, [10, 9, 8])]);
   assert.equal(r.state, "build");
-  assert.deepEqual(r.targets.map((t) => t.reps), [10, 9, 9]);
+  const total = r.targets.reduce((a, t) => a + t.reps, 0);
+  assert.ok(total > 27, "adds reps");
   assert.ok(r.targets.every((t) => t.weight_kg === 80));
 });
 
 test("spec row 3: 80 × 12,12,12 → suggest 82.5, at least 8 reps", () => {
   const r = run([entry(80, [12, 12, 12])]);
   assert.equal(r.state, "increase");
-  assert.deepEqual(r.targets, [{ weight_kg: 82.5, reps: 8 }, { weight_kg: 82.5, reps: 8 }, { weight_kg: 82.5, reps: 8 }]);
+  assert.ok(r.targets.every((t) => t.weight_kg === 82.5 && t.reps >= 8 && t.reps <= 12));
   assert.match(r.message, /82.5 kg/);
 });
 
@@ -106,8 +107,8 @@ test("fixed reps: increase only when all sets hit the target", () => {
 });
 
 test("decimal increments", () => {
-  const r = run([entry(20, [12, 12, 12])], { ...P, increment_kg: 1.25 });
-  assert.equal(r.targets[0].weight_kg, 21.25);
+  const r = run([entry(40, [12, 12, 12])], { ...P, increment_kg: 1.25 });
+  assert.equal(r.targets[0].weight_kg, 41.25);
 });
 
 test("PR detection", () => {
@@ -117,4 +118,71 @@ test("PR detection", () => {
   assert.ok(prs.some((p) => p.kind === "e1rm"));
   assert.ok(detectPRs([{ weight_kg: 80, reps: 9 }], prior).some((p) => p.kind === "reps"));
   assert.equal(detectPRs([{ weight_kg: 80, reps: 8 }], []).length, 0);
+});
+
+// ---------------------------------------------------------------------------
+// Exercise-aware progression (v2)
+// ---------------------------------------------------------------------------
+const bench = { movement_type: "compound" as const, muscle_groups: ["chest", "triceps"] };
+const squat = { movement_type: "compound" as const, muscle_groups: ["quads", "glutes"] };
+const lateral = { movement_type: "isolation" as const, muscle_groups: ["shoulders"] };
+const go = (h: HistoryEntry[], p: typeof P, exercise: object, style: "conservative" | "standard" | "push") =>
+  recommend({ prescription: p, history: h, regressionsBeforeReduce: 2, fmt, exercise, style });
+
+test("exercise profiles", () => {
+  assert.equal(exerciseProfile(bench).kind, "upper_compound");
+  assert.equal(exerciseProfile(squat).kind, "lower_compound");
+  assert.equal(exerciseProfile(lateral).kind, "small_isolation");
+  assert.equal(exerciseProfile({ movement_type: "isolation", muscle_groups: ["quads"] }).kind, "large_isolation");
+});
+
+test("lateral raises: a 25% dumbbell jump is not suggested at the top of the range; push reps first", () => {
+  const p = { ...P, min_reps: 10, max_reps: 15, increment_kg: 2 };
+  const r = go([entry(8, [15, 15, 15])], p, lateral, "push");
+  assert.equal(r.state, "build");
+  assert.equal(r.title, "Push reps first");
+  assert.ok(r.targets.every((t) => t.weight_kg === 8 && t.reps > 15));
+});
+
+test("lateral raises: once reps clearly outgrow the weight, the jump is taken and reps reset", () => {
+  const p = { ...P, min_reps: 10, max_reps: 15, increment_kg: 2 };
+  const r = go([entry(8, [18, 18, 18])], p, lateral, "push");
+  assert.equal(r.state, "increase");
+  assert.equal(r.targets[0].weight_kg, 10);
+  assert.ok(r.targets[0].reps < 15);
+});
+
+test("big lower-body lift with momentum can jump two increments on push, one on conservative", () => {
+  const h = [entry(100, [12, 12, 12], {}, "2026-12-14"), entry(97.5, [12, 11, 11], {}, "2026-12-10"), entry(95, [12, 11, 10], {}, "2026-12-06")];
+  assert.equal(go(h, P, squat, "push").targets[0].weight_kg, 105);
+  assert.equal(go(h, P, squat, "conservative").targets[0].weight_kg, 102.5);
+});
+
+test("upper compound never jumps more than ~5% even on push", () => {
+  const r = go([entry(80, [15, 15, 15])], P, bench, "push");
+  assert.equal(r.state, "increase");
+  assert.ok(r.targets[0].weight_kg <= 82.5);
+});
+
+test("predicted reps after a jump stay inside the rep range", () => {
+  for (const style of ["conservative", "standard", "push"] as const) {
+    const r = go([entry(80, [12, 12, 12])], P, bench, style);
+    assert.ok(r.targets.every((t) => t.reps >= 8 && t.reps <= 12), style);
+  }
+});
+
+test("heavy set-to-set drop-off consolidates reps before adding weight", () => {
+  const r = go([entry(80, [14, 12, 9])], P, bench, "push");
+  assert.notEqual(r.state, "increase");
+});
+
+test("push adds more reps per session than conservative", () => {
+  const total = (s: "conservative" | "push") => go([entry(80, [9, 9, 9])], P, bench, s).targets.reduce((a, t) => a + t.reps, 0);
+  assert.ok(total("push") > total("conservative"));
+});
+
+test("bodyweight: reps first, then added load", () => {
+  const bw = { movement_type: "compound" as const, muscle_groups: ["back"], is_bodyweight: true };
+  assert.equal(go([entry(0, [12, 12, 12])], P, bw, "standard").state, "build");
+  assert.equal(go([entry(0, [14, 14, 14])], P, bw, "standard").state, "increase");
 });

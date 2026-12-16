@@ -20,6 +20,7 @@ const profileSchema = z
     default_min_reps: z.number().int().min(1).max(100),
     default_max_reps: z.number().int().min(1).max(100),
     regressions_before_reduce: z.number().int().min(0).max(10),
+    progression_style: z.enum(["conservative", "standard", "push"]),
     theme: z.enum(["dark", "light", "system"]),
   })
   .partial();
@@ -152,6 +153,26 @@ export default function SettingsPage() {
         </Section>
 
         <Section title="Recommendations">
+          <Row label="How hard should suggestions push you?">
+            <Segmented
+              label="Progression style"
+              value={profile.progression_style ?? "push"}
+              onChange={(v) => save({ progression_style: v })}
+              options={[
+                { value: "conservative", label: "Steady" },
+                { value: "standard", label: "Standard" },
+                { value: "push", label: "Push me" },
+              ]}
+            />
+          </Row>
+          <p className="text-xs text-muted">
+            {(profile.progression_style ?? "push") === "push"
+              ? "Push me: adds a rep to every set when building, aims for more reps after a weight jump, and allows bigger jumps on big lifts when you've improved two sessions in a row."
+              : profile.progression_style === "standard"
+                ? "Standard: adds a couple of reps per session and leaves a rep in reserve after a weight jump."
+                : "Steady: adds one rep per session, one weight step at a time, with extra reps in reserve."}{" "}
+            Weight jumps are always sized to the exercise: small lifts like lateral raises progress mostly through reps, big lifts like squats can take bigger jumps.
+          </p>
           <Row label="Suggest reducing after this many regressions in a row">
             <Stepper label="Regressions before reduce" value={profile.regressions_before_reduce} step={1} min={0} max={10} decimals={0} suffix={profile.regressions_before_reduce === 0 ? "never" : "sessions"} onChange={(v) => save({ regressions_before_reduce: v })} />
           </Row>

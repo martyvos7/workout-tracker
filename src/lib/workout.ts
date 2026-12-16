@@ -78,6 +78,8 @@ export function buildItem(params: {
     history,
     regressionsBeforeReduce: profile.regressions_before_reduce,
     fmt: (kg) => fmtWeight(kg, profile.preferred_units),
+    exercise,
+    style: profile.progression_style ?? "push",
   });
   const se: SessionExercise = {
     id: uid(),
