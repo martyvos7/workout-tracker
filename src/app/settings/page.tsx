@@ -84,14 +84,6 @@ export default function SettingsPage() {
     }
   };
 
-  const deleteAccount = async () => {
-    setErr(null);
-    const { error } = await sb().rpc("delete_my_account");
-    if (error) return setErr(`Could not delete account: ${error.message}`);
-    await signOut(true);
-    router.replace("/login");
-  };
-
   return (
     <>
       <PageHeader title="Settings" subtitle={saved ? "Saved" : `Signed in as ${displayLogin(user.email)}`} />
@@ -101,17 +93,7 @@ export default function SettingsPage() {
         </p>
       )}
       <div className="flex flex-col gap-4">
-        <Section title="Units & display">
-          <Segmented
-            label="Weight units"
-            value={units}
-            onChange={(v) => save({ preferred_units: v })}
-            options={[
-              { value: "kg", label: "Kilograms (kg)" },
-              { value: "lb", label: "Pounds (lb)" },
-            ]}
-          />
-          <p className="text-xs text-muted">Weights are stored precisely; switching units only changes how they are shown.</p>
+        <Section title="Display">
           <Segmented
             label="Theme"
             value={profile.theme}
@@ -202,8 +184,6 @@ export default function SettingsPage() {
           ) : (
             <Button onClick={() => doSignOut(false)}>Sign out</Button>
           )}
-          <ConfirmButton label="Delete account and all data" confirmLabel="Tap again to permanently delete" onConfirm={deleteAccount} />
-          <p className="text-xs text-muted">Deleting your account permanently removes your plans, exercises and workout history. Export first if you want a copy.</p>
         </Section>
 
         <p className="pb-4 text-center text-xs text-muted">Overload by martyn v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>

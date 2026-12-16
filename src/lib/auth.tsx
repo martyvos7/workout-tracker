@@ -1,6 +1,6 @@
 "use client";
 import type { Session, User } from "@supabase/supabase-js";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useMemo } from "react";
 import { cacheGet, cacheSet, wipeLocal } from "./localdb";
 import { setDataUser } from "./data";
 import { sb, supabaseConfigured } from "./supabase";
@@ -124,7 +124,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { blocked: false };
   }, []);
 
-  return <Ctx.Provider value={{ loading, user, profile, updateProfile, signOut, configured }}>{children}</Ctx.Provider>;
+  // The app is kg-only (martyn's choice), whatever an older profile row says.
+  const kgProfile = useMemo(() => (profile ? { ...profile, preferred_units: "kg" as const } : null), [profile]);
+  return <Ctx.Provider value={{ loading, user, profile: kgProfile, updateProfile, signOut, configured }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth(): AuthCtx {
