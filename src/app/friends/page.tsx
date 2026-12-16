@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { type Friendship, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest } from "@/lib/friends";
+import { type Friendship, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 
 const RESULT_TEXT: Record<string, (u: string) => string> = {
@@ -16,6 +16,7 @@ const RESULT_TEXT: Record<string, (u: string) => string> = {
 export default function FriendsPage() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useLoad(() => listFriendships(), [user?.id]);
+  const { data: unread } = useLoad(() => unreadMessageCounts().catch(() => ({}) as Record<string, number>), [user?.id]);
   const [name, setName] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -121,6 +122,16 @@ export default function FriendsPage() {
                       <span className="text-xl text-muted" aria-hidden>
                         ›
                       </span>
+                    </Link>
+                    <Link
+                      href={`/friends/chat?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`}
+                      aria-label={`Message ${label(f)}${unread?.[f.friend_id] ? `, ${unread[f.friend_id]} unread` : ""}`}
+                      className="relative grid min-h-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] px-4 text-sm font-bold text-white active:scale-95"
+                    >
+                      Message
+                      {!!unread?.[f.friend_id] && (
+                        <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full border-2 border-surface bg-white px-1 text-[10px] font-bold text-[#c1121f]">{unread[f.friend_id]}</span>
+                      )}
                     </Link>
                     <ConfirmButton size="sm" label="Remove" confirmLabel="Confirm" onConfirm={() => act(() => removeFriendship(f.id))} />
                   </Card>

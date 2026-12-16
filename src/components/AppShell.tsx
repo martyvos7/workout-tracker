@@ -28,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const isPublic = PUBLIC.includes(pathname);
   const isWorkout = pathname.startsWith("/workout");
+  const isChat = pathname.startsWith("/friends/chat");
 
   useEffect(() => {
     if (!loading && configured && !user && !isPublic && !BARE.includes(pathname)) router.replace("/login");
@@ -48,10 +49,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
-      <main className={cx("flex-1 px-4", isWorkout ? "pb-8" : "pb-28")}>{children}</main>
+      <main className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>{children}</main>
       <DailyNote />
-      {!isWorkout && <SyncBadge />}
-      {!isWorkout && (
+      {!isWorkout && !isChat && <SyncBadge />}
+      {!isWorkout && !isChat && (
         <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">
           <ul className="mx-auto grid max-w-2xl grid-cols-5">
             {tabs.map((t) => {

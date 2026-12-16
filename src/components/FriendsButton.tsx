@@ -1,16 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { listFriendships } from "@/lib/friends";
+import { listFriendships, unreadMessageCounts } from "@/lib/friends";
 
-/** Friends shortcut for the Today header (martyn moved Friends out of the tab bar). Shows a dot for incoming requests. */
+/** Friends shortcut for the Today header (martyn moved Friends out of the tab bar). Badge = incoming friend requests + unread messages. */
 export function FriendsButton() {
   const [incoming, setIncoming] = useState(0);
   useEffect(() => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     let live = true;
-    listFriendships()
-      .then((rows) => live && setIncoming(rows.filter((r) => r.status === "pending" && r.direction === "incoming").length))
+    Promise.all([listFriendships(), unreadMessageCounts().catch(() => ({}) as Record<string, number>)])
+      .then(([rows, unread]) => {
+        if (!live) return;
+        const requests = rows.filter((r) => r.status === "pending" && r.direction === "incoming").length;
+        setIncoming(requests + Object.values(unread).reduce((a, n) => a + n, 0));
+      })
       .catch(() => {});
     return () => {
       live = false;
@@ -19,7 +23,7 @@ export function FriendsButton() {
   return (
     <Link
       href="/friends"
-      aria-label={incoming ? `Friends, ${incoming} new request${incoming > 1 ? "s" : ""}` : "Friends"}
+      aria-label={incoming ? `Friends, ${incoming} new` : "Friends"}
       className="relative grid size-11 shrink-0 place-items-center rounded-full border border-line text-muted active:scale-95"
     >
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

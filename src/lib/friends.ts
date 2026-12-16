@@ -44,3 +44,29 @@ export async function removeFriendship(id: string): Promise<void> {
 export async function friendWorkouts(friendId: string, limit = 20): Promise<FriendWorkout[]> {
   return must(await sb().rpc("friend_workouts", { p_friend: friendId, p_limit: limit })) ?? [];
 }
+
+export interface ChatMessage {
+  id: string;
+  mine: boolean;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export async function sendChatMessage(friendId: string, body: string): Promise<string> {
+  return must(await sb().rpc("send_chat_message", { p_to: friendId, p_body: body }));
+}
+
+export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
+  return must(await sb().rpc("get_chat", { p_friend: friendId, p_limit: limit })) ?? [];
+}
+
+export async function markChatRead(friendId: string): Promise<void> {
+  must(await sb().rpc("mark_chat_read", { p_friend: friendId }));
+}
+
+/** Unread message count per friend id. */
+export async function unreadMessageCounts(): Promise<Record<string, number>> {
+  const rows: { friend_id: string; unread: number }[] = must(await sb().rpc("unread_message_counts")) ?? [];
+  return Object.fromEntries(rows.map((r) => [r.friend_id, r.unread]));
+}

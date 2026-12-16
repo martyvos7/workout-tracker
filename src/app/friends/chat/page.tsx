@@ -1,0 +1,161 @@
+"use client";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { cx, ErrorState, Spinner } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { getChat, markChatRead, sendChatMessage, type ChatMessage } from "@/lib/friends";
+
+export default function ChatPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <Chat />
+    </Suspense>
+  );
+}
+
+const POLL_MS = 4000;
+
+function timeLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function Chat() {
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
+  const username = params.get("u") || "Friend";
+  const { user } = useAuth();
+  const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendErr, setSendErr] = useState<string | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const lastCount = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!id || !navigator.onLine) return;
+    try {
+      const m = await getChat(id);
+      setMsgs(m);
+      setError(null);
+      if (m.some((x) => !x.mine && !x.read_at)) void markChatRead(id).catch(() => {});
+    } catch (e) {
+      setError(e as Error);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (!user) return;
+    void load();
+    const t = setInterval(() => document.visibilityState === "visible" && void load(), POLL_MS);
+    const onVis = () => document.visibilityState === "visible" && void load();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [load, user]);
+
+  useEffect(() => {
+    const n = msgs?.length ?? 0;
+    if (n !== lastCount.current) {
+      bottom.current?.scrollIntoView({ block: "end" });
+      lastCount.current = n;
+    }
+  }, [msgs]);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const body = text.trim();
+    if (!body || sending) return;
+    setSending(true);
+    setSendErr(null);
+    try {
+      await sendChatMessage(id, body);
+      setText("");
+      await load();
+    } catch (err) {
+      setSendErr((err as Error).message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="pt-safe sticky top-0 z-20 -mx-4 border-b border-line/60 bg-bg/90 px-4 backdrop-blur">
+        <div className="flex min-h-16 items-center gap-2 py-2">
+          <Link href="/friends" aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2">
+            ‹
+          </Link>
+          <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">{username}</h1>
+          <Link href={`/friends/view?id=${id}&u=${encodeURIComponent(username)}`} className="shrink-0 rounded-full border border-line px-3 py-2 text-sm font-semibold text-muted">
+            Workouts
+          </Link>
+        </div>
+      </header>
+
+      <div className="flex flex-1 flex-col gap-1.5 py-4">
+        {msgs === null && !error ? (
+          <Spinner />
+        ) : error && !msgs ? (
+          <ErrorState error={error} onRetry={load} />
+        ) : msgs && msgs.length === 0 ? (
+          <p className="mt-10 text-center text-muted">No messages yet. Say hi to {username} 👋</p>
+        ) : (
+          msgs?.map((m, i) => {
+            const prev = msgs[i - 1];
+            const showTime = !prev || new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() > 10 * 60 * 1000;
+            return (
+              <div key={m.id} className="flex flex-col">
+                {showTime && <p className="my-2 text-center text-xs text-muted">{timeLabel(m.created_at)}</p>}
+                <p
+                  className={cx(
+                    "max-w-[80%] whitespace-pre-wrap break-words rounded-3xl px-4 py-2.5 text-[15px] leading-snug",
+                    m.mine ? "self-end rounded-br-lg bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-white" : "self-start rounded-bl-lg bg-surface-2",
+                  )}
+                >
+                  {m.body}
+                </p>
+              </div>
+            );
+          })
+        )}
+        <div ref={bottom} />
+      </div>
+
+      <form onSubmit={send} className="pb-safe sticky bottom-0 -mx-4 border-t border-line/60 bg-bg/95 px-4 pt-2 backdrop-blur">
+        {sendErr && (
+          <p role="alert" className="pb-1 text-sm text-danger">
+            {sendErr}
+          </p>
+        )}
+        <div className="flex items-end gap-2 pb-2">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) {
+                e.preventDefault();
+                void send(e);
+              }
+            }}
+            rows={1}
+            maxLength={1000}
+            placeholder={`Message ${username}`}
+            aria-label={`Message ${username}`}
+            className="max-h-32 min-h-11 flex-1 resize-none rounded-3xl border border-line bg-surface-2 px-4 py-2.5 text-base outline-none focus:border-accent"
+          />
+          <button type="submit" disabled={!text.trim() || sending} aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-white disabled:opacity-40">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 19V5M5 12l7-7 7 7" />
+            </svg>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
