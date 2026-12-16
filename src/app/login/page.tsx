@@ -52,7 +52,7 @@ export default function LoginPage() {
     <main className="pt-safe mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-8 px-5 py-10">
       <div>
         <Logo size="lg" className="mb-6 items-start" />
-        <h1 className="sr-only">Overload</h1>
+        <h1 className="sr-only">SCARSPLIT</h1>
         <p className="mt-1 text-muted">Log sets in seconds. Always know your next target.</p>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>

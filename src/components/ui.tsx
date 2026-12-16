@@ -64,15 +64,15 @@ export function PageHeader({ title, subtitle, action, back }: { title: string; s
 export function Logo({ className, size = "sm" }: { className?: string; size?: "sm" | "lg" }) {
   const lg = size === "lg";
   return (
-    <div aria-label="Overload by martyn" role="img" className={cx("flex shrink-0 select-none flex-col items-end leading-none", className)}>
+    <div aria-label="SCARSPLIT by martyn" role="img" className={cx("flex shrink-0 select-none flex-col items-end leading-none", className)}>
       <span
         aria-hidden
         className={cx(
-          "bg-gradient-to-br from-accent to-ink bg-clip-text font-black italic tracking-tighter text-transparent pr-[0.12em] -mr-[0.12em]",
+          "bg-gradient-to-br from-[#ff6b5e] via-[#ef233c] to-[#a4161a] bg-clip-text font-black italic tracking-tighter text-transparent pr-[0.12em] -mr-[0.12em]",
           lg ? "text-5xl" : "text-xl",
         )}
       >
-        OVERLOAD
+        SCARSPLIT
       </span>
       <span aria-hidden className={cx("font-semibold lowercase tracking-[0.2em] text-muted", lg ? "mt-1 text-xs" : "mt-0.5 text-[8px]")}>
         by martyn

@@ -9,10 +9,10 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Overload by martyn",
+  title: "SCARSPLIT by martyn",
   description: "Phone-first progressive overload training log.",
-  applicationName: "Overload by martyn",
-  appleWebApp: { capable: true, title: "Overload", statusBarStyle: "black-translucent" },
+  applicationName: "SCARSPLIT by martyn",
+  appleWebApp: { capable: true, title: "SCARSPLIT", statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/icons/apple-touch-icon.png" },
 };
 
