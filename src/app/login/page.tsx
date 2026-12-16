@@ -12,7 +12,7 @@ const schema = z.object({
     .string()
     .transform(normalizeUsername)
     .pipe(z.string().regex(USERNAME_RE, "Username: 3–24 letters, numbers, dot, dash or underscore")),
-  password: z.string().min(8, "Use at least 8 characters").max(72, "Use at most 72 characters"),
+  password: z.string().min(1, "Enter a password").max(72, "Use at most 72 characters"),
 });
 
 export default function LoginPage() {
@@ -80,7 +80,7 @@ export default function LoginPage() {
           />
         </Field>
         <Field label="Password">
-          <input className={inputCls} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+          <input className={inputCls} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         {error && (
           <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
