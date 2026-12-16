@@ -5,7 +5,7 @@ import { Stepper } from "@/components/Stepper";
 import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fetchSessionDetail, getExercises, type SessionDetail } from "@/lib/data";
-import { durationMin, fmtDateLong } from "@/lib/dates";
+import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
 import { enqueue } from "@/lib/sync";
 import type { Exercise, SetRow, SetType, Units } from "@/lib/types";
@@ -145,7 +145,7 @@ function Detail() {
     <>
       <PageHeader
         title={s.name}
-        subtitle={`${fmtDateLong(s.started_at)} · ${durationMin(s.started_at, s.completed_at)} min`}
+        subtitle={fmtDateLong(s.started_at)}
         back="/history"
         action={
           <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((v) => !v)}>

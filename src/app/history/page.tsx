@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Card, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getSessions } from "@/lib/data";
-import { durationMin, fmtDateLong, relativeDays } from "@/lib/dates";
+import { fmtDateLong, relativeDays } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 
@@ -46,7 +46,6 @@ export default function HistoryPage() {
                       )}
                     </div>
                     <div className="num mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
-                      {!inProgress && <span>{durationMin(s.started_at, s.completed_at)} min</span>}
                       <span>{s.exercise_count} exercises</span>
                       <span>{s.set_count} sets</span>
                       <span>{fmtVolume(s.volume_kg, units)}</span>

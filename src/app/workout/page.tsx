@@ -8,7 +8,7 @@ import { SyncBadge } from "@/components/SyncBadge";
 import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, LinkButton, Sheet, Spinner, inputCls } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fetchExerciseSets, getExercises } from "@/lib/data";
-import { durationMin, fmtDate, relativeDays } from "@/lib/dates";
+import { fmtDate, relativeDays } from "@/lib/dates";
 import { detectPRs, type PR } from "@/lib/records";
 import { workingSets } from "@/lib/recommend";
 import type { Exercise, SetRow, SetType, Units } from "@/lib/types";
@@ -285,7 +285,7 @@ function Workout() {
             <p className="truncate text-lg font-bold">{s.session.name}</p>
             <div className="flex items-center gap-2 text-xs text-muted">
               <span>
-                {durationMin(s.session.started_at, null)} min · {doneSets} sets
+                {doneSets} sets
               </span>
               <SyncBadge inline />
             </div>
@@ -640,7 +640,6 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
       <div>
         <p className="text-sm font-semibold text-accent">{s.session.status === "completed" ? "Workout complete" : "Workout"}</p>
         <h1 className="text-3xl font-bold tracking-tight">{s.session.name}</h1>
-        <p className="text-sm text-muted">{durationMin(s.session.started_at, s.session.completed_at)} min</p>
       </div>
       <div className="grid grid-cols-3 gap-2 text-center">
         <Mini label="Exercises" value={String(t.exercises)} />

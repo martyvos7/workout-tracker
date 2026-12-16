@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, Card, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
-import { durationMin, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
+import { fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { getActiveId, loadLocal, startSession } from "@/lib/workout";
@@ -93,7 +93,6 @@ export default function TodayPage() {
           <Card className="border-accent/40 bg-accent/10">
             <p className="text-sm font-semibold text-accent">Workout in progress</p>
             <p className="mt-1 text-2xl font-bold">{active.name}</p>
-            <p className="text-sm text-muted">Started {durationMin(active.started_at, null)} min ago</p>
             <LinkButton href={`/workout?id=${active.id}`} variant="primary" size="lg" className="mt-4 w-full">
               Resume workout
             </LinkButton>

@@ -3,7 +3,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { Card, EmptyState, ErrorState, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { durationMin, fmtDate, relativeDays } from "@/lib/dates";
+import { fmtDate, relativeDays } from "@/lib/dates";
 import { friendWorkouts } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 
@@ -41,7 +41,6 @@ function FriendView() {
                   <p className="truncate text-lg font-bold">{w.name}</p>
                   <p className="text-sm text-muted">
                     {fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })} · {relativeDays(w.started_at)}
-                    {w.completed_at && ` · ${durationMin(w.started_at, w.completed_at)} min`}
                   </p>
                 </div>
                 {w.exercises.length > 0 && (
