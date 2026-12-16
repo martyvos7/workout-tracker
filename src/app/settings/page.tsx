@@ -6,10 +6,9 @@ import { z } from "zod";
 import { Stepper } from "@/components/Stepper";
 import { Button, Card, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { sb } from "@/lib/supabase";
 import { useSyncStatus } from "@/lib/sync";
 import type { Profile, Units } from "@/lib/types";
-import { fmtNumber, fromDisplay, toDisplay } from "@/lib/units";
+import { fromDisplay, toDisplay } from "@/lib/units";
 
 const profileSchema = z
   .object({
@@ -37,7 +36,6 @@ export default function SettingsPage() {
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [signOutBlocked, setSignOutBlocked] = useState(false);
-  const [exporting, setExporting] = useState(false);
 
   if (!profile || !user) return <Spinner />;
   const units: Units = profile.preferred_units;
@@ -61,27 +59,6 @@ export default function SettingsPage() {
     const r = await signOut(force);
     if (r.blocked) return setSignOutBlocked(true);
     router.replace("/login");
-  };
-
-  const exportCsv = async () => {
-    setExporting(true);
-    setErr(null);
-    try {
-      const csv = await buildCsv(units);
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "workout-history.csv";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) {
-      setErr(`Export failed: ${(e as Error).message}`);
-    } finally {
-      setExporting(false);
-    }
   };
 
   return (
@@ -162,10 +139,7 @@ export default function SettingsPage() {
 
         <InstallSection />
 
-        <Section title="Your data">
-          <Button onClick={exportCsv} disabled={exporting}>
-            {exporting ? "Preparing…" : "Export workout history (CSV)"}
-          </Button>
+        <Section title="Sync">
           <p className="text-xs text-muted">
             Sync: {sync.state === "offline" ? "offline" : sync.state === "error" ? "problem, retrying" : sync.pending ? "saving" : "up to date"}
             {sync.pending > 0 && ` · ${sync.pending} change${sync.pending > 1 ? "s" : ""} waiting`}
@@ -261,64 +235,4 @@ function InstallSection() {
       )}
     </Section>
   );
-}
-
-// ---------------------------------------------------------------------------
-// CSV export
-// ---------------------------------------------------------------------------
-function csvCell(v: unknown): string {
-  if (v === null || v === undefined) return "";
-  let s = String(v);
-  // Neutralise spreadsheet formula injection in free-text cells (numbers like -5 are left alone).
-  if (/^[=+\-@]/.test(s) && isNaN(Number(s))) s = `'${s}`;
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-interface ExportRow {
-  set_number: number;
-  set_type: string;
-  weight_kg: number;
-  reps: number;
-  notes: string | null;
-  completed_at: string | null;
-  session_exercises: {
-    notes: string | null;
-    exercises: { name: string } | { name: string }[] | null;
-    workout_sessions: { name: string; started_at: string; status: string } | { name: string; started_at: string; status: string }[] | null;
-  } | null;
-}
-
-const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
-
-async function buildCsv(units: Units): Promise<string> {
-  const rows: ExportRow[] = [];
-  const page = 1000;
-  for (let from = 0; ; from += page) {
-    const { data, error } = await sb()
-      .from("sets")
-      .select("set_number, set_type, weight_kg, reps, notes, completed_at, session_exercises!inner(notes, exercises(name), workout_sessions!inner(name, started_at, status))")
-      .eq("is_completed", true)
-      .order("completed_at", { ascending: true })
-      .range(from, from + page - 1);
-    if (error) throw error;
-    rows.push(...((data ?? []) as unknown as ExportRow[]));
-    if (!data || data.length < page) break;
-  }
-  const header = ["date", "session", "exercise", "set_number", "set_type", "weight_kg", `weight_${units}`, "reps", "set_notes", "exercise_notes"];
-  const lines = [header.join(",")];
-  const flat = rows
-    .map((r) => {
-      const se = r.session_exercises;
-      const ws = one(se?.workout_sessions);
-      return { r, se, ws, ex: one(se?.exercises) };
-    })
-    .filter((x) => x.ws && x.ws.status !== "abandoned")
-    .sort((a, b) => a.ws!.started_at.localeCompare(b.ws!.started_at) || a.r.set_number - b.r.set_number);
-  for (const { r, se, ws, ex } of flat) {
-    const kg = Number(r.weight_kg);
-    lines.push(
-      [ws!.started_at.slice(0, 10), ws!.name, ex?.name ?? "", r.set_number, r.set_type, fmtNumber(kg), fmtNumber(toDisplay(kg, units)), r.reps, r.notes, se?.notes].map(csvCell).join(","),
-    );
-  }
-  return "﻿" + lines.join("\r\n") + "\r\n";
 }
