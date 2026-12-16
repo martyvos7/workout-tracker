@@ -14,6 +14,10 @@ const tabs = [
   { href: "/settings", label: "Settings", icon: IconSettings },
 ];
 
+// TEMPORARY (martyn, tester lockdown): tabs listed here show greyed out and can't be tapped.
+// Set to [] to unlock everything again.
+const LOCKED_TABS: string[] = ["/progress", "/history", "/settings"];
+
 const PUBLIC = ["/login"];
 const BARE = ["/preview"];
 
@@ -50,6 +54,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <ul className="mx-auto grid max-w-2xl grid-cols-5">
             {tabs.map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
+              if (LOCKED_TABS.includes(t.href)) {
+                return (
+                  <li key={t.href}>
+                    <span aria-disabled="true" className="flex min-h-16 cursor-not-allowed flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted opacity-30">
+                      <t.icon />
+                      {t.label}
+                    </span>
+                  </li>
+                );
+              }
               return (
                 <li key={t.href}>
                   <Link
