@@ -15,6 +15,7 @@ export interface Profile {
   default_max_reps: number;
   regressions_before_reduce: number;
   progression_style: "conservative" | "standard" | "push";
+  tequiero_reset_at?: string | null;
   theme: "dark" | "light" | "system";
 }
 

@@ -6,23 +6,27 @@ import { displayLogin } from "@/lib/username";
 /** martyn's request: the "scar" account gets a "te quiero" popup the first time the app opens each day. */
 const RECIPIENT = "scar";
 
-function todayKey() {
+const SEEN_KEY = "wt-tequiero-seen";
+const today = () => {
   const d = new Date();
-  return `wt-tequiero-r2-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
 
 export function DailyNote() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [open, setOpen] = useState(false);
   const isRecipient = !!user?.email && displayLogin(user.email).toLowerCase() === RECIPIENT;
+  // Setting profiles.tequiero_reset_at to now() makes it show again (no deploy needed).
+  const resetAt = profile?.tequiero_reset_at ? Date.parse(profile.tequiero_reset_at) : 0;
 
   useEffect(() => {
     if (!isRecipient) return;
     const check = () => {
       try {
-        if (!localStorage.getItem(todayKey())) setOpen(true);
+        const seen = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "null") as { day: string; at: number } | null;
+        if (!seen || seen.day !== today() || resetAt > seen.at) setOpen(true);
       } catch {
-        /* storage blocked: skip */
+        setOpen(true);
       }
     };
     check();
@@ -30,12 +34,12 @@ export function DailyNote() {
     const onVis = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [isRecipient]);
+  }, [isRecipient, resetAt]);
 
   if (!open) return null;
   const close = () => {
     try {
-      localStorage.setItem(todayKey(), "1");
+      localStorage.setItem(SEEN_KEY, JSON.stringify({ day: today(), at: Date.now() }));
     } catch {
       /* ignore */
     }
