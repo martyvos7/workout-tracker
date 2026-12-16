@@ -154,7 +154,7 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        <p className="pb-4 text-center text-xs text-muted">SCARSPLIT by martyn &amp; scar v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
+        <p className="pb-4 text-center text-xs text-muted">SCARSPLIT {displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn"} v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
       </div>
     </>
   );

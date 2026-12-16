@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { displayLogin } from "@/lib/username";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -63,8 +65,10 @@ export function PageHeader({ title, subtitle, action, back }: { title: string; s
 
 export function Logo({ className, size = "sm" }: { className?: string; size?: "sm" | "lg" }) {
   const lg = size === "lg";
+  const { user } = useAuth();
+  const byline = displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn";
   return (
-    <div aria-label="SCARSPLIT by martyn & scar" role="img" className={cx("flex shrink-0 select-none flex-col items-end leading-none", className)}>
+    <div aria-label={`SCARSPLIT ${byline}`} role="img" className={cx("flex shrink-0 select-none flex-col items-end leading-none", className)}>
       <span
         aria-hidden
         className={cx(
@@ -75,7 +79,7 @@ export function Logo({ className, size = "sm" }: { className?: string; size?: "s
         SCARSPLIT
       </span>
       <span aria-hidden className={cx("font-semibold lowercase tracking-[0.2em] text-muted", lg ? "mt-1 text-xs" : "mt-0.5 text-[8px]")}>
-        by martyn &amp; scar
+        {byline}
       </span>
     </div>
   );
