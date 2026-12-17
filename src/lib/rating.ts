@@ -54,7 +54,7 @@ export interface Rating {
 const TARGET_PTS = 50;
 const PROGRESS_PTS = 50;
 /** Without the engine's exact targets, "min reps on every set" is too easy to earn full marks. */
-const FALLBACK_TARGET_CAP = 0.8;
+const FALLBACK_TARGET_CAP = 0.85;
 
 const strength = (w: number, r: number) => (w > 0 ? w * (1 + Math.min(r, 15) / 30) : r);
 const work = (w: number, r: number) => (w > 0 ? w * r : r);
@@ -63,11 +63,11 @@ const working = (sets: RateSet[]) =>
   sets.filter((s) => s.is_completed && s.set_type !== "warmup" && s.reps > 0).sort((a, b) => a.set_number - b.set_number);
 
 export function gradeFor(score: number): { grade: Grade; label: string } {
-  if (score >= 95) return { grade: "S", label: "Beast mode" };
-  if (score >= 85) return { grade: "A", label: "Strong" };
-  if (score >= 72) return { grade: "B", label: "Solid" };
-  if (score >= 58) return { grade: "C", label: "Average" };
-  if (score >= 42) return { grade: "D", label: "Under par" };
+  if (score >= 94) return { grade: "S", label: "Beast mode" };
+  if (score >= 84) return { grade: "A", label: "Strong" };
+  if (score >= 70) return { grade: "B", label: "Solid" };
+  if (score >= 56) return { grade: "C", label: "Average" };
+  if (score >= 40) return { grade: "D", label: "Under par" };
   return { grade: "F", label: "Off day" };
 }
 
@@ -83,8 +83,8 @@ function targetScore(ex: RateExercise, done: RateSet[]): { pts: number; hit: num
         sum += 1;
         hit += 1;
       } else {
-        // Strict: shortfalls are punished hard (to the 4th power).
-        sum += Math.min(1, strength(s.weight_kg, s.reps) / strength(tg.weight_kg, tg.reps)) ** 4;
+        // Strict: shortfalls are punished hard (cubed).
+        sum += Math.min(1, strength(s.weight_kg, s.reps) / strength(tg.weight_kg, tg.reps)) ** 3;
       }
     });
     return { pts: (TARGET_PTS * sum) / t.length, hit, total: t.length };
@@ -99,13 +99,13 @@ function targetScore(ex: RateExercise, done: RateSet[]): { pts: number; hit: num
     if (s.reps >= min) {
       sum += 1;
       hit += 1;
-    } else sum += (s.reps / min) ** 3;
+    } else sum += (s.reps / min) ** 2;
   }
   return { pts: (TARGET_PTS * FALLBACK_TARGET_CAP * sum) / total, hit, total };
 }
 
 function progressScore(done: RateSet[], prev: RateSet[] | undefined): { pts: number; trend: Trend } {
-  if (!prev?.length) return { pts: 25, trend: "new" };
+  if (!prev?.length) return { pts: 30, trend: "new" };
   const best = Math.max(...done.map((s) => strength(s.weight_kg, s.reps)));
   const prevBest = Math.max(...prev.map((s) => strength(s.weight_kg, s.reps)));
   const vol = done.reduce((a, s) => a + work(s.weight_kg, s.reps), 0);
@@ -114,10 +114,10 @@ function progressScore(done: RateSet[], prev: RateSet[] | undefined): { pts: num
   const v = prevVol > 0 ? vol / prevVol - 1 : 0;
   const held = d >= -0.001;
   if (held && (d >= 0.025 || v >= 0.06)) return { pts: 50, trend: "up" };
-  if (held && (d >= 0.01 || v >= 0.03)) return { pts: 42, trend: "up" };
-  if (held && (d > 0.001 || v > 0.005)) return { pts: 32, trend: "up" };
-  if (d >= -0.005 && v >= -0.02) return { pts: 20, trend: "same" };
-  if (d >= -0.03 && v >= -0.1) return { pts: 8, trend: "down" };
+  if (held && (d >= 0.01 || v >= 0.03)) return { pts: 45, trend: "up" };
+  if (held && (d > 0.001 || v > 0.005)) return { pts: 38, trend: "up" };
+  if (d >= -0.005 && v >= -0.02) return { pts: 26, trend: "same" };
+  if (d >= -0.03 && v >= -0.1) return { pts: 12, trend: "down" };
   return { pts: 0, trend: "down" };
 }
 
