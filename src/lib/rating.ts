@@ -4,6 +4,7 @@
  *    otherwise the plan's sets x minimum reps, which is easier so it's capped lower),
  *  - up to 50 for beating the last time you did that exercise (top set and total work).
  * Skipped exercises score 0. The session score is the average, graded harshly.
+ * Cardio (time-based bouts, no weight/reps) has no targets or progress semantics and is ignored.
  */
 
 export interface RateSet {
@@ -12,6 +13,8 @@ export interface RateSet {
   set_type: string;
   is_completed: boolean;
   set_number: number;
+  /** Cardio bouts carry a duration and log 0 kg × 0 reps. */
+  duration_sec?: number | null;
 }
 
 export interface RateExercise {
@@ -21,6 +24,8 @@ export interface RateExercise {
   min_reps: number | null;
   targets: { weight_kg: number; reps: number }[] | null;
   sets: RateSet[];
+  /** Set when the caller knows the exercise is cardio; otherwise inferred from the sets. */
+  cardio?: boolean;
 }
 
 export interface RateSession {
@@ -61,6 +66,13 @@ const work = (w: number, r: number) => (w > 0 ? w * r : r);
 
 const working = (sets: RateSet[]) =>
   sets.filter((s) => s.is_completed && s.set_type !== "warmup" && s.reps > 0).sort((a, b) => a.set_number - b.set_number);
+
+/** Cardio: flagged, or every completed non-warm-up set is a timed bout with no weight or reps. */
+export function isCardioExercise(ex: RateExercise): boolean {
+  if (ex.cardio) return true;
+  const done = (ex.sets ?? []).filter((s) => s.is_completed && s.set_type !== "warmup");
+  return done.length > 0 && done.every((s) => s.weight_kg === 0 && s.reps === 0 && (s.duration_sec ?? 0) > 0);
+}
 
 export function gradeFor(score: number): { grade: Grade; label: string } {
   if (score >= 94) return { grade: "S", label: "Beast mode" };
@@ -131,6 +143,7 @@ export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
     const rated: ExerciseRating[] = [];
     const seen: [string, RateSet[]][] = [];
     for (const ex of s.exercises) {
+      if (isCardioExercise(ex)) continue;
       const done = working(ex.sets ?? []);
       if (!done.length) {
         // Planned but nothing logged counts against you; an empty extra row doesn't.

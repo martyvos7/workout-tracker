@@ -9,8 +9,8 @@ import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
 import { enqueue } from "@/lib/sync";
-import type { Exercise, SetRow, SetType, Units } from "@/lib/types";
-import { displayStep, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
+import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
+import { displayStep, fmtCardio, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { uid } from "@/lib/uid";
 
 export default function SessionDetailPage() {
@@ -23,6 +23,20 @@ export default function SessionDetailPage() {
 
 const TYPE_LABEL: Record<SetType, string> = { working: "Working", warmup: "Warm-up", drop: "Drop", partial: "Partial", failure: "Failure" };
 const TYPES: SetType[] = ["working", "warmup", "drop", "partial", "failure"];
+
+type CardioKey = "distance_km" | "speed_kmh" | "incline_pct" | "level";
+const METRIC_INPUT: Record<CardioMetric, { key: CardioKey; label: string; step: number; max: number; decimals: number; suffix: string }> = {
+  distance: { key: "distance_km", label: "distance", step: 0.1, max: 200, decimals: 2, suffix: "km" },
+  speed: { key: "speed_kmh", label: "speed", step: 0.1, max: 40, decimals: 1, suffix: "km/h" },
+  incline: { key: "incline_pct", label: "incline", step: 0.5, max: 40, decimals: 1, suffix: "%" },
+  level: { key: "level", label: "level", step: 1, max: 50, decimals: 1, suffix: "lvl" },
+};
+
+/** Cardio = the exercise has cardio metrics; if the exercise is unknown, infer from timed 0 × 0 bouts. */
+function isCardio(ex: Exercise | undefined, sets: SetRow[]): boolean {
+  if (ex) return ex.cardio_metrics != null;
+  return sets.some((x) => (x.duration_sec ?? 0) > 0 && x.weight_kg === 0 && x.reps === 0);
+}
 
 function Detail() {
   const id = useSearchParams().get("id");
@@ -108,7 +122,24 @@ function Detail() {
       const e = next.exercises.find((x) => x.id === exId);
       if (!e) return d;
       const last = e.sets[e.sets.length - 1];
-      const ns: SetRow = {
+      const cardio = isCardio(exMap.get(e.exercise_id), e.sets);
+      const ns: SetRow = cardio ? {
+        id: uid(),
+        session_exercise_id: e.id,
+        user_id: user.id,
+        set_number: (last?.set_number ?? 0) + 1,
+        weight_kg: 0,
+        reps: 0,
+        set_type: "working",
+        is_completed: true,
+        completed_at: new Date().toISOString(),
+        notes: null,
+        duration_sec: last?.duration_sec ?? 20 * 60,
+        distance_km: last?.distance_km ?? null,
+        speed_kmh: last?.speed_kmh ?? null,
+        incline_pct: last?.incline_pct ?? null,
+        level: last?.level ?? null,
+      } : {
         id: uid(),
         session_exercise_id: e.id,
         user_id: user.id,
@@ -143,8 +174,14 @@ function Detail() {
     router.push("/history");
   };
 
-  const allDone = detail.exercises.flatMap((e) => e.sets).filter((x) => x.is_completed);
+  const cardioIds = new Set(detail.exercises.filter((e) => isCardio(exMap.get(e.exercise_id), e.sets)).map((e) => e.id));
+  const allDone = detail.exercises.filter((e) => !cardioIds.has(e.id)).flatMap((e) => e.sets).filter((x) => x.is_completed);
   const volume = allDone.filter((x) => x.set_type === "working").reduce((a, x) => a + Math.max(0, x.weight_kg) * x.reps, 0);
+  const cardioMin = Math.round(
+    detail.exercises.filter((e) => cardioIds.has(e.id)).flatMap((e) => e.sets).filter((x) => x.is_completed).reduce((a, x) => a + (x.duration_sec ?? 0), 0) / 60,
+  );
+  const showScore = !!(rating && profile?.show_ratings);
+  const statCols = 2 + (cardioMin > 0 ? 1 : 0) + (showScore ? 1 : 0);
 
   return (
     <>
@@ -167,7 +204,7 @@ function Detail() {
           </LinkButton>
         </section>
       )}
-      <div className={cx("-mx-4 grid divide-x divide-line border-y border-line", rating && profile?.show_ratings ? "grid-cols-3" : "grid-cols-2")}>
+      <div className={cx("-mx-4 grid divide-x divide-line border-y border-line", statCols === 4 ? "grid-cols-4" : statCols === 3 ? "grid-cols-3" : "grid-cols-2")}>
         <div className="min-w-0 px-4 py-3">
           <p className="num text-[22px] font-bold leading-tight tracking-[-0.03em]">{allDone.filter((x) => x.set_type !== "warmup").length}</p>
           <p className="label mt-0.5 truncate">Sets</p>
@@ -179,6 +216,15 @@ function Detail() {
           </p>
           <p className="label mt-0.5 truncate">Volume</p>
         </div>
+        {cardioMin > 0 && (
+          <div className="min-w-0 px-4 py-3">
+            <p className="num truncate text-[22px] font-bold leading-tight tracking-[-0.03em]">
+              {cardioMin}
+              <span className="ml-0.5 text-[13px] font-semibold text-dim">min</span>
+            </p>
+            <p className="label mt-0.5 truncate">Cardio</p>
+          </div>
+        )}
         {rating && profile?.show_ratings && (
           <div className="min-w-0 px-4 py-3">
             <p className="num leading-tight">
@@ -196,7 +242,9 @@ function Detail() {
       <ul className="mt-2 flex flex-col">
         {detail.exercises.map((e) => {
           const ex = exMap.get(e.exercise_id);
-          const er = profile?.show_ratings ? rating?.exercises.find((r) => r.exercise_id === e.exercise_id) : undefined;
+          const cardio = cardioIds.has(e.id);
+          const metrics = ex?.cardio_metrics ?? [];
+          const er = profile?.show_ratings && !cardio ? rating?.exercises.find((r) => r.exercise_id === e.exercise_id) : undefined;
           const rec = e.recommendation_snapshot;
           const visible = editing ? e.sets : e.sets.filter((x) => x.is_completed);
           return (
@@ -221,7 +269,7 @@ function Detail() {
                 </details>
               )}
               {visible.length === 0 ? (
-                <p className="mt-3 text-[13px] text-dim">No completed sets.</p>
+                <p className="mt-3 text-[13px] text-dim">{cardio ? "No completed bouts." : "No completed sets."}</p>
               ) : editing ? (
                 <ol className="mt-3 border-t border-line">
                   {visible.map((st, i) => (
@@ -230,9 +278,9 @@ function Detail() {
                         <button
                           className={cx("min-h-9 text-[11px] font-bold uppercase tracking-[0.1em]", st.is_completed ? "text-accent" : "text-dim")}
                           onClick={() => updateSet(e.id, st.id, { set_type: TYPES[(TYPES.indexOf(st.set_type) + 1) % TYPES.length] })}
-                          aria-label={`Set ${i + 1} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
+                          aria-label={`${cardio ? "Bout" : "Set"} ${i + 1} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
                         >
-                          Set {i + 1} · {TYPE_LABEL[st.set_type]}
+                          {cardio ? "Bout" : "Set"} {i + 1} · {TYPE_LABEL[st.set_type]}
                         </button>
                         <div className="flex gap-1">
                           <Button size="sm" variant={st.is_completed ? "primary" : "secondary"} onClick={() => updateSet(e.id, st.id, { is_completed: !st.is_completed })} aria-pressed={st.is_completed}>
@@ -241,6 +289,36 @@ function Detail() {
                           <ConfirmButton size="sm" label="Delete" confirmLabel="Confirm" onConfirm={() => deleteSet(e.id, st.id)} />
                         </div>
                       </div>
+                      {cardio ? (
+                        <div className={cx("grid gap-2", metrics.length ? "grid-cols-2" : "grid-cols-1")}>
+                          <Stepper
+                            label={`Bout ${i + 1} minutes`}
+                            value={Math.round((st.duration_sec ?? 0) / 6) / 10}
+                            step={1}
+                            min={0}
+                            max={600}
+                            decimals={1}
+                            suffix="min"
+                            onChange={(v) => updateSet(e.id, st.id, { duration_sec: Math.round(v * 60) })}
+                          />
+                          {metrics.map((m) => {
+                            const f = METRIC_INPUT[m];
+                            return (
+                              <Stepper
+                                key={m}
+                                label={`Bout ${i + 1} ${f.label}`}
+                                value={st[f.key] ?? 0}
+                                step={f.step}
+                                min={0}
+                                max={f.max}
+                                decimals={f.decimals}
+                                suffix={f.suffix}
+                                onChange={(v) => updateSet(e.id, st.id, { [f.key]: v })}
+                              />
+                            );
+                          })}
+                        </div>
+                      ) : (
                       <div className={cx("grid gap-2", ex?.reps_only ? "grid-cols-1" : "grid-cols-2")}>
                         {!ex?.reps_only && <Stepper
                           label={`Set ${i + 1} weight (${units})`}
@@ -253,6 +331,17 @@ function Detail() {
                         />}
                         <Stepper label={`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix="reps" onChange={(v) => updateSet(e.id, st.id, { reps: v })} />
                       </div>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              ) : cardio ? (
+                <ol className="num mt-3 border-t border-line">
+                  {visible.map((st, i) => (
+                    <li key={st.id} className="flex min-h-11 items-center gap-2 border-b border-line py-2">
+                      <span className="shrink-0 text-sm font-bold text-muted">Bout {i + 1}</span>
+                      <span className="shrink-0 text-dim" aria-hidden>—</span>
+                      <span className="min-w-0 text-[15px] font-semibold tracking-[-0.01em]">{fmtCardio(st, metrics)}</span>
                     </li>
                   ))}
                 </ol>
@@ -281,7 +370,7 @@ function Detail() {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  Add set
+                  {cardio ? "Add bout" : "Add set"}
                 </Button>
               )}
               {e.notes && <p className="mt-3 border-l-2 border-line pl-3 text-[13px] text-muted">{e.notes}</p>}

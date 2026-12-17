@@ -26,6 +26,12 @@ export interface HistorySet {
   reps: number;
   set_type: SetType;
   is_completed: boolean;
+  /** Cardio bouts only (weight/reps are 0 there). */
+  duration_sec?: number | null;
+  distance_km?: number | null;
+  speed_kmh?: number | null;
+  incline_pct?: number | null;
+  level?: number | null;
 }
 
 export interface HistoryEntry {
@@ -44,6 +50,8 @@ export interface ExerciseTraits {
   is_bodyweight?: boolean;
   /** Bodyweight-only: never suggest load, progress by reps. */
   reps_only?: boolean;
+  /** Cardio: no load progression; recommend() returns an empty manual snapshot. */
+  cardio_metrics?: readonly string[] | null;
 }
 
 export interface RecommendInput {
@@ -184,6 +192,19 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
   const style = STYLE[styleName];
   const prof = exerciseProfile(input.exercise);
   const generated_at = (input.now ?? new Date()).toISOString();
+  if (input.exercise?.cardio_metrics) {
+    // Cardio has no load progression: log time and machine numbers freely.
+    return {
+      state: "manual",
+      title: "Cardio",
+      message: "Log time and machine settings.",
+      reason: "",
+      targets: [],
+      based_on: null,
+      prescription: { target_sets: p.target_sets, min_reps: p.min_reps, max_reps: p.max_reps, progression_mode: p.progression_mode, increment_kg: p.increment_kg },
+      generated_at,
+    };
+  }
   const entries = input.history.map((h) => ({ ...h, working: workingSets(h.sets) })).filter((h) => h.working.length > 0);
 
   const snap = (state: RecommendationState, title: string, message: string, reason: string, targets: SetTarget[]): RecommendationSnapshot => ({

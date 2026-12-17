@@ -87,8 +87,17 @@ export default function HistoryPage() {
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">{s.name}</p>
                           <p className="num mt-0.5 truncate text-[12.5px] text-dim">
-                            <span className="text-muted">{s.exercise_count}</span> exercises · <span className="text-muted">{s.set_count}</span> sets ·{" "}
-                            <span className="text-muted">{Math.round(toDisplay(s.volume_kg, units)).toLocaleString()}</span> {units}
+                            <span className="text-muted">{s.exercise_count}</span> {s.exercise_count === 1 ? "exercise" : "exercises"} · <span className="text-muted">{s.set_count}</span> {s.set_count === 1 ? "set" : "sets"}
+                            {(s.volume_kg > 0 || !(s.cardio_sec ?? 0)) && (
+                              <>
+                                {" "}· <span className="text-muted">{Math.round(toDisplay(s.volume_kg, units)).toLocaleString()}</span> {units}
+                              </>
+                            )}
+                            {(s.cardio_sec ?? 0) > 0 && (
+                              <>
+                                {" "}· <span className="text-muted">{Math.round((s.cardio_sec ?? 0) / 60)}</span> min cardio
+                              </>
+                            )}
                           </p>
                         </div>
                         {inProgress ? (

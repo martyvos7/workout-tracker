@@ -83,7 +83,8 @@ export async function addPlanned(userId: string, dayId: string, ex: Exercise, pr
         workout_day_id: dayId,
         exercise_id: ex.id,
         sort_order: sortOrder,
-        target_sets: profile.default_target_sets,
+        // Cardio: one bout by default (the rep range is unused).
+        target_sets: ex.cardio_metrics != null ? 1 : profile.default_target_sets,
         min_reps: profile.default_min_reps,
         max_reps: profile.default_max_reps,
         progression_mode: "double",

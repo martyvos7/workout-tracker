@@ -47,3 +47,24 @@ export function displayStep(incrementKg: number, units: Units): number {
 export function fmtVolume(kg: number, units: Units): string {
   return `${Math.round(toDisplay(kg, units)).toLocaleString()} ${units}`;
 }
+
+// ---------------------------------------------------------------------------
+// Cardio
+// ---------------------------------------------------------------------------
+export type CardioFields = { duration_sec?: number | null; distance_km?: number | null; speed_kmh?: number | null; incline_pct?: number | null; level?: number | null };
+
+export const CARDIO_LABEL = { distance: "km", speed: "km/h", incline: "% incline", level: "level" } as const;
+
+/** "30 min · 5.5 km/h · 12% incline" (only the exercise's metrics that have values). */
+export function fmtCardio(s: CardioFields, metrics: readonly string[] | null | undefined): string {
+  const parts: string[] = [];
+  const min = Math.round((s.duration_sec ?? 0) / 60);
+  parts.push(`${min} min`);
+  for (const m of metrics ?? []) {
+    if (m === "distance" && s.distance_km) parts.push(`${+Number(s.distance_km).toFixed(2)} km`);
+    if (m === "speed" && s.speed_kmh) parts.push(`${+Number(s.speed_kmh).toFixed(1)} km/h`);
+    if (m === "incline" && s.incline_pct) parts.push(`${+Number(s.incline_pct).toFixed(1)}% incline`);
+    if (m === "level" && s.level) parts.push(`level ${+Number(s.level).toFixed(1)}`);
+  }
+  return parts.join(" · ");
+}

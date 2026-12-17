@@ -39,3 +39,31 @@ test("in-progress sessions are not rated", () => {
   s.status = "in_progress";
   assert.equal(rateSessions([s]).size, 0);
 });
+
+test("cardio bouts are ignored when rating", () => {
+  const a = sess("a", 1, [8, 8, 8]);
+  const b = sess("b", 3, [9, 9, 9]);
+  const plain = rateSessions([sess("a", 1, [8, 8, 8]), sess("b", 3, [9, 9, 9])]).get("b")!;
+  b.exercises.push({
+    exercise_id: "incline-walk",
+    status: "done",
+    target_sets: 1,
+    min_reps: 0,
+    targets: null,
+    sets: [{ weight_kg: 0, reps: 0, set_type: "working", is_completed: true, set_number: 1, duration_sec: 1800 }],
+  });
+  const r = rateSessions([a, b]).get("b")!;
+  assert.equal(r.score, plain.score);
+  assert.equal(r.exercises.length, 1);
+  assert.ok(!r.exercises.some((e) => e.exercise_id === "incline-walk"));
+});
+
+test("a cardio-only session is not rated", () => {
+  const s: RateSession = {
+    id: "c",
+    started_at: "2026-12-05T10:00:00Z",
+    status: "completed",
+    exercises: [{ exercise_id: "run", status: "done", target_sets: 1, min_reps: 0, targets: null, sets: [{ weight_kg: 0, reps: 0, set_type: "working", is_completed: true, set_number: 1, duration_sec: 600 }] }],
+  };
+  assert.equal(rateSessions([s]).size, 0);
+});

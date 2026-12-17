@@ -11,15 +11,17 @@ import { fetchExerciseSets, getExercises } from "@/lib/data";
 import { fmtDate, relativeDays } from "@/lib/dates";
 import { detectPRs, type PR } from "@/lib/records";
 import { workingSets } from "@/lib/recommend";
-import type { Exercise, SetRow, SetType, Units } from "@/lib/types";
-import { displayStep, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
+import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
+import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
 import {
   buildItem,
+  cardioDefaults,
   deleteSetRemote,
   discardSession,
   finishSession,
   historyFor,
+  isCardio,
   openSession,
   persistItem,
   persistSet,
@@ -143,7 +145,7 @@ function Workout() {
       commitSet(it.se.id, st.id, { is_completed: false });
       return;
     }
-    if (st.reps <= 0) return;
+    if (isCardio(it.exercise) ? !(st.duration_sec && st.duration_sec > 0) : st.reps <= 0) return;
     commitSet(it.se.id, st.id, { is_completed: true, completed_at: new Date().toISOString() });
   };
 
@@ -173,6 +175,19 @@ function Workout() {
       completed_at: null,
       notes: null,
     };
+    if (isCardio(it.exercise)) {
+      // A new bout starts from the previous bout's numbers (or last session's).
+      const base = lastSet ?? cardioDefaults(it.exercise, it.history);
+      Object.assign(ns, {
+        weight_kg: 0,
+        reps: 0,
+        duration_sec: base.duration_sec ?? 20 * 60,
+        distance_km: base.distance_km ?? null,
+        speed_kmh: base.speed_kmh ?? null,
+        incline_pct: base.incline_pct ?? null,
+        level: base.level ?? null,
+      });
+    }
     const next = mutate((d) => {
       d.items.find((i) => i.se.id === it.se.id)?.sets.push(ns);
     });
@@ -246,6 +261,7 @@ function Workout() {
     // Records vs all prior history (online), or the cached recent history (offline).
     const prs: Record<string, PR[]> = {};
     for (const it of cur.items) {
+      if (isCardio(it.exercise)) continue; // no load records for cardio
       const today = workingSets(it.sets);
       if (!today.length) continue;
       let prior = it.history.flatMap((h) => workingSets(h.sets));
@@ -311,7 +327,11 @@ function Workout() {
       {/* Live stats */}
       <div className="-mx-4 grid grid-cols-3 border-b border-line">
         <Stat label="Sets" value={String(doneSets)} of={String(totalSets)} />
-        <Stat label={`Volume ${units}`} value={Math.round(toDisplay(live.volume, units)).toLocaleString()} />
+        {live.volume === 0 && live.cardioSec > 0 ? (
+          <Stat label="Cardio min" value={String(Math.round(live.cardioSec / 60))} />
+        ) : (
+          <Stat label={`Volume ${units}`} value={Math.round(toDisplay(live.volume, units)).toLocaleString()} />
+        )}
         <Stat label="Exercises" value={String(live.exercises)} of={String(s.items.length)} />
       </div>
 
@@ -469,7 +489,8 @@ function ExerciseList({
       <ul>
         {rows.map(({ it, i }) => {
           const done = it.sets.filter((x) => x.is_completed).length;
-          const scheme = fmtScheme(it.sets, units, it.exercise.reps_only);
+          const cardio = isCardio(it.exercise);
+          const scheme = cardio ? (it.sets[0] ? { w: null, rest: fmtCardio(it.sets[0], it.exercise.cardio_metrics) } : null) : fmtScheme(it.sets, units, it.exercise.reps_only);
           const skipped = it.se.status === "skipped";
           return (
             <li key={it.se.id} className="border-b border-line">
@@ -485,7 +506,7 @@ function ExerciseList({
                 <span className={cx("min-w-0 flex-1 truncate text-[15px] font-medium", skipped && "text-dim line-through decoration-ink/20")}>{it.exercise.name}</span>
                 {done > 0 ? (
                   <span className="num shrink-0 text-[12.5px] text-dim">
-                    <b className="font-semibold text-muted">{done}</b>/{it.sets.length} sets
+                    <b className="font-semibold text-muted">{done}</b>/{it.sets.length} {cardio ? (it.sets.length === 1 ? "bout" : "bouts") : "sets"}
                   </span>
                 ) : (
                   scheme && (
@@ -525,6 +546,7 @@ function ExerciseCard({
 }) {
   const [why, setWhy] = useState(false);
   const [showNotes, setShowNotes] = useState(Boolean(it.se.notes));
+  const cardio = it.exercise.cardio_metrics ?? null;
   const rec = it.se.recommendation_snapshot;
   const prev = it.history[0];
   const prevSets = prev ? prev.sets.filter((x) => x.is_completed) : [];
@@ -556,6 +578,10 @@ function ExerciseCard({
         </button>
       </div>
 
+      {cardio ? (
+        <CardioHeader it={it} metrics={cardio} />
+      ) : (
+      <>
       {/* Target, with everything else tucked behind the status button. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {target ? (
@@ -605,8 +631,12 @@ function ExerciseCard({
             </p>
           </div>
       )}
+      </>
+      )}
 
-      {/* Set table */}
+      {cardio ? (
+        <CardioBouts it={it} metrics={cardio} onSet={onSet} onToggle={onToggle} onAddSet={onAddSet} onRemoveSet={onRemoveSet} />
+      ) : (
       <div className="mt-4">
         <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)} aria-hidden>
           <span>Set</span>
@@ -694,11 +724,12 @@ function ExerciseCard({
           Add set
         </button>
       </div>
+      )}
 
       {/* Optional flags & notes, kept unobtrusive */}
       <div className="mt-4 flex flex-wrap gap-2">
         <Toggle on={it.se.felt_hard} onClick={() => onItem({ felt_hard: !it.se.felt_hard })} label="Felt unusually hard" />
-        <Toggle on={it.se.hold_load} onClick={() => onItem({ hold_load: !it.se.hold_load })} label="Hold weight next time" />
+        {!cardio && <Toggle on={it.se.hold_load} onClick={() => onItem({ hold_load: !it.se.hold_load })} label="Hold weight next time" />}
         <Toggle on={showNotes} onClick={() => setShowNotes((v) => !v)} label={it.se.notes ? "Edit note" : "Add note"} />
       </div>
       {showNotes && (
@@ -741,13 +772,18 @@ function totals(s: LocalSession) {
   let sets = 0;
   let volume = 0;
   let exercises = 0;
+  let cardioSec = 0;
   for (const it of s.items) {
     const done = it.sets.filter((x) => x.is_completed);
     if (done.length) exercises++;
     sets += done.filter((x) => x.set_type !== "warmup").length;
+    if (isCardio(it.exercise)) {
+      cardioSec += done.reduce((a, x) => a + (x.duration_sec ?? 0), 0);
+      continue; // cardio never counts toward lifting volume
+    }
     volume += done.filter((x) => x.set_type === "working").reduce((a, x) => a + Math.max(0, x.weight_kg) * x.reps, 0);
   }
-  return { sets, volume, exercises };
+  return { sets, volume, exercises, cardioSec };
 }
 
 function StatRow({ s, units }: { s: LocalSession; units: Units }) {
@@ -756,7 +792,7 @@ function StatRow({ s, units }: { s: LocalSession; units: Units }) {
     <div className="grid grid-cols-3 border-y border-line">
       <Mini label="Exercises" value={String(t.exercises)} />
       <Mini label="Sets" value={String(t.sets)} />
-      <Mini label="Volume" value={fmtVolume(t.volume, units)} />
+      {t.volume === 0 && t.cardioSec > 0 ? <Mini label="Cardio" value={`${Math.round(t.cardioSec / 60)} min`} /> : <Mini label="Volume" value={fmtVolume(t.volume, units)} />}
     </div>
   );
 }
@@ -817,7 +853,9 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
               <li key={it.se.id} className="border-b border-line py-3">
                 <p className="text-[15px] font-medium">{it.exercise.name}</p>
                 {done.length ? (
-                  <p className="num mt-0.5 text-[13px] text-muted">{done.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")}</p>
+                  <p className="num mt-0.5 text-[13px] text-muted">
+                    {isCardio(it.exercise) ? fmtCardio(cardioTotal(done), it.exercise.cardio_metrics) : done.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")}
+                  </p>
                 ) : (
                   <p className="mt-0.5 text-[13px] text-dim">Skipped</p>
                 )}
@@ -832,6 +870,152 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
         </Button>
         <LinkButton href={`/history/session?id=${s.session.id}`}>View in history</LinkButton>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cardio
+// ---------------------------------------------------------------------------
+type MetricField = "distance_km" | "speed_kmh" | "incline_pct" | "level";
+const METRIC: Record<CardioMetric, { field: MetricField; head: string; step: number; decimals: number; min: number; max: number; label: string }> = {
+  distance: { field: "distance_km", head: "km", step: 0.1, decimals: 2, min: 0, max: 300, label: "distance (km)" },
+  speed: { field: "speed_kmh", head: "km/h", step: 0.1, decimals: 1, min: 0, max: 40, label: "speed (km/h)" },
+  incline: { field: "incline_pct", head: "Incl %", step: 0.5, decimals: 1, min: -10, max: 40, label: "incline (%)" },
+  level: { field: "level", head: "Level", step: 1, decimals: 0, min: 0, max: 50, label: "level" },
+};
+
+/** Several bouts as one line: minutes and distance add up, machine settings come from the first bout. */
+function cardioTotal<T extends CardioFields>(bouts: T[]): T {
+  const first = bouts[0];
+  const dist = bouts.some((b) => b.distance_km != null) ? bouts.reduce((a, b) => a + (b.distance_km ?? 0), 0) : null;
+  return { ...first, duration_sec: bouts.reduce((a, b) => a + (b.duration_sec ?? 0), 0), distance_km: dist };
+}
+
+function CardioHeader({ it, metrics }: { it: LocalItem; metrics: CardioMetric[] }) {
+  const prev = it.history.find((h) => h.sets.some((x) => x.is_completed && x.duration_sec));
+  const bouts = prev?.sets.filter((x) => x.is_completed && x.duration_sec) ?? [];
+  return bouts.length ? (
+    <p className="num mt-2.5 text-[13px] text-dim">
+      Last <span className="font-semibold text-muted">{fmtCardio(bouts.length > 1 ? cardioTotal(bouts) : bouts[0], metrics)}</span> · {relativeDays(prev!.date)}
+    </p>
+  ) : (
+    <p className="mt-2.5 text-[13px] text-dim">First time: log how long you went{metrics.length ? " and the machine numbers" : ""}.</p>
+  );
+}
+
+function CardioBouts({
+  it,
+  metrics,
+  onSet,
+  onToggle,
+  onAddSet,
+  onRemoveSet,
+}: {
+  it: LocalItem;
+  metrics: CardioMetric[];
+  onSet: (st: SetRow, patch: Partial<SetRow>) => void;
+  onToggle: (st: SetRow) => void;
+  onAddSet: () => void;
+  onRemoveSet: (st: SetRow) => void;
+}) {
+  const prev = it.history.find((h) => h.sets.some((x) => x.is_completed && x.duration_sec));
+  const prevBouts = prev?.sets.filter((x) => x.is_completed && x.duration_sec) ?? [];
+  const activeIdx = it.sets.findIndex((x) => !x.is_completed);
+  // One metric fits beside minutes; two or more drop to a second line so cells stay thumb-sized on a 390px phone.
+  const inline = metrics.length <= 1;
+  const cols = inline && metrics.length === 1 ? "grid-cols-[30px_52px_1fr_1fr_44px]" : "grid-cols-[30px_52px_1fr_44px]";
+
+  const metricStepper = (st: SetRow, i: number, m: CardioMetric, active: boolean) => {
+    const c = METRIC[m];
+    return (
+      <Stepper
+        variant="cell"
+        active={active}
+        label={`Bout ${i + 1} ${c.label}`}
+        value={Number(st[c.field] ?? 0)}
+        step={c.step}
+        min={c.min}
+        max={c.max}
+        decimals={c.decimals}
+        done={st.is_completed}
+        onChange={(v) => onSet(st, { [c.field]: v })}
+      />
+    );
+  };
+
+  return (
+    <div className="mt-4">
+      <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)} aria-hidden>
+        <span>Set</span>
+        <span>Prev</span>
+        <span className="text-center">Min</span>
+        {inline && metrics.map((m) => <span key={m} className="text-center">{METRIC[m].head}</span>)}
+        <span />
+      </div>
+      <ol>
+        {it.sets.map((st, i) => {
+          const p = prevBouts[i];
+          const isActive = i === activeIdx;
+          const minutes = Math.round((st.duration_sec ?? 0) / 60);
+          return (
+            <li key={st.id} className="border-b border-line py-2">
+              <div className={cx("grid min-h-[46px] items-center gap-2", cols)}>
+                <span className={cx("num text-sm font-bold", st.is_completed ? "text-accent" : isActive ? "text-ink" : "text-muted")}>{i + 1}</span>
+                <div className="flex min-w-0 flex-col items-start">
+                  <span className="num truncate text-[12.5px] text-dim">{p ? `${Math.round((p.duration_sec ?? 0) / 60)} min` : "–"}</span>
+                  {!st.is_completed && (
+                    <button onClick={() => onRemoveSet(st)} aria-label={`Remove bout ${i + 1}`} className="-ml-1 min-h-6 px-1 text-[11px] font-medium text-dim active:text-ink">
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <Stepper
+                  variant="cell"
+                  active={isActive}
+                  label={`Bout ${i + 1} minutes`}
+                  value={minutes}
+                  step={1}
+                  min={0}
+                  max={600}
+                  decimals={0}
+                  done={st.is_completed}
+                  onChange={(v) => onSet(st, { duration_sec: Math.round(v) * 60 })}
+                />
+                {inline && metrics.map((m) => <div key={m}>{metricStepper(st, i, m, false)}</div>)}
+                <button
+                  onClick={() => onToggle(st)}
+                  aria-pressed={st.is_completed}
+                  aria-label={st.is_completed ? `Bout ${i + 1} done. Tap to undo.` : `Complete bout ${i + 1}`}
+                  disabled={!st.is_completed && !(minutes > 0)}
+                  className={cx(
+                    "grid size-11 place-items-center rounded-[10px] transition active:scale-95 disabled:opacity-30",
+                    st.is_completed ? "bg-accent text-accent-ink" : "border-[1.5px] border-ink/15 text-dim",
+                  )}
+                >
+                  <CheckIcon bold={st.is_completed} />
+                </button>
+              </div>
+              {!inline && (
+                <div className="mt-2 ml-[38px] grid grid-cols-2 gap-2">
+                  {metrics.map((m) => (
+                    <div key={m} className="min-w-0">
+                      <p className="mb-1 text-center text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim" aria-hidden>
+                        {METRIC[m].head}
+                      </p>
+                      {metricStepper(st, i, m, false)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <button type="button" onClick={onAddSet} className="flex min-h-12 w-full items-center justify-center gap-1.5 border-b border-line text-sm font-semibold text-muted active:text-ink">
+        <PlusIcon />
+        Add bout
+      </button>
     </div>
   );
 }

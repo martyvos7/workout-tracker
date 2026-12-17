@@ -12,12 +12,13 @@ export default function ExercisesPage() {
   const { user } = useAuth();
   const { data, error, loading, stale, reload } = useLoad(() => getExercises(), [user?.id]);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "custom" | "archived">("all");
+  const [filter, setFilter] = useState<"all" | "cardio" | "custom" | "archived">("all");
 
   const list = useMemo(() => {
     const base = (data ?? [])
       .filter((e) => (filter === "archived" ? !!e.archived_at : !e.archived_at))
       .filter((e) => filter !== "custom" || e.is_custom)
+      .filter((e) => filter !== "cardio" || e.cardio_metrics != null)
       .sort((a, b) => a.name.localeCompare(b.name));
     return searchExercises(base, q);
   }, [data, q, filter]);
@@ -46,7 +47,7 @@ export default function ExercisesPage() {
           <input className={cx(inputCls, "pl-10")} placeholder="Search name, muscle or equipment" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" />
         </div>
         <div className="flex gap-2" role="radiogroup" aria-label="Filter">
-          {(["all", "custom", ...(hasArchived ? ["archived"] : [])] as const).map((f) => (
+          {(["all", "cardio", "custom", ...(hasArchived ? ["archived"] : [])] as const).map((f) => (
             <button
               key={f}
               role="radio"
@@ -61,7 +62,7 @@ export default function ExercisesPage() {
       </div>
       {list.length === 0 ? (
         <EmptyState
-          title={filter === "custom" ? "No custom exercises yet" : "No matches"}
+          title={filter === "custom" ? "No custom exercises yet" : filter === "cardio" ? "No cardio exercises" : "No matches"}
           body={filter === "custom" ? "Create exercises for your own equipment and variations." : "Try a different search."}
           action={
             <LinkButton href="/exercises/edit" variant="primary">

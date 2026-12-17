@@ -89,9 +89,19 @@ export interface SessionDetail {
   exercises: (SessionExercise & { sets: SetRow[] })[];
 }
 
-const normSet = (s: SetRow): SetRow => ({ ...s, weight_kg: num(s.weight_kg) });
+const numOrNull = (v: unknown): number | null => (v == null ? null : num(v));
 
-export type SessionSummary = WorkoutSession & { exercise_count: number; set_count: number; volume_kg: number; exercises: RateExercise[] };
+const normSet = (s: SetRow): SetRow => ({
+  ...s,
+  weight_kg: num(s.weight_kg),
+  duration_sec: numOrNull(s.duration_sec),
+  distance_km: numOrNull(s.distance_km),
+  speed_kmh: numOrNull(s.speed_kmh),
+  incline_pct: numOrNull(s.incline_pct),
+  level: numOrNull(s.level),
+});
+
+export type SessionSummary = WorkoutSession & { exercise_count: number; set_count: number; volume_kg: number; cardio_sec: number; exercises: RateExercise[] };
 
 export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSummary[]> {
   const rows = must<
@@ -102,13 +112,13 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
         target_sets: number | null;
         min_reps: number | null;
         recommendation_snapshot: { targets?: { weight_kg: number; reps: number }[] } | null;
-        sets: { weight_kg: number; reps: number; is_completed: boolean; set_type: string; set_number: number }[];
+        sets: { weight_kg: number; reps: number; is_completed: boolean; set_type: string; set_number: number; duration_sec: number | null }[];
       }[];
     })[]
   >(
     await sb()
       .from("workout_sessions")
-      .select("*, session_exercises(exercise_id, status, target_sets, min_reps, recommendation_snapshot, sets(weight_kg, reps, is_completed, set_type, set_number))")
+      .select("*, session_exercises(exercise_id, status, target_sets, min_reps, recommendation_snapshot, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
       .neq("status", "abandoned")
       .order("started_at", { ascending: false })
       .range(offset, offset + limit - 1),
@@ -120,18 +130,19 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
       exercise_count: session_exercises.filter((e) => e.sets.some((x) => x.is_completed)).length,
       set_count: sets.filter((x) => x.set_type !== "warmup").length,
       volume_kg: sets.filter((x) => x.set_type === "working").reduce((a, x) => a + Math.max(0, num(x.weight_kg)) * x.reps, 0),
+      cardio_sec: sets.reduce((a, x) => a + num(x.duration_sec), 0),
       exercises: session_exercises.map((e) => ({
         exercise_id: e.exercise_id,
         status: e.status,
         target_sets: e.target_sets,
         min_reps: e.min_reps,
         targets: (e.recommendation_snapshot?.targets ?? []).map((t) => ({ weight_kg: num(t.weight_kg), reps: t.reps })),
-        sets: e.sets.map((x) => ({ ...x, weight_kg: num(x.weight_kg) })),
+        sets: e.sets.map((x) => ({ ...x, weight_kg: num(x.weight_kg), duration_sec: x.duration_sec == null ? null : num(x.duration_sec) })),
       })),
     };
   });
 }
-export const getSessions = (limit = 50) => cached(`sessions2:${limit}`, () => fetchSessions(limit));
+export const getSessions = (limit = 50) => cached(`sessions3:${limit}`, () => fetchSessions(limit));
 
 export async function fetchSessionDetail(id: string): Promise<SessionDetail | null> {
   const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).maybeSingle());
@@ -159,7 +170,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   if (!exerciseIds.length) return out;
   let q = sb()
     .from("session_exercises")
-    .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status), sets(weight_kg, reps, set_type, is_completed, set_number)")
+    .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
     .in("exercise_id", exerciseIds)
     .neq("workout_sessions.status", "abandoned")
     .order("created_at", { ascending: false })
@@ -171,7 +182,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
       felt_hard: boolean;
       hold_load: boolean;
       workout_sessions: { started_at: string } | { started_at: string }[];
-      sets: { weight_kg: number; reps: number; set_type: SetRow["set_type"]; is_completed: boolean; set_number: number }[];
+      sets: { weight_kg: number; reps: number; set_type: SetRow["set_type"]; is_completed: boolean; set_number: number; duration_sec?: number | null; distance_km?: number | null; speed_kmh?: number | null; incline_pct?: number | null; level?: number | null }[];
     }[]
   >(await q);
   const entries = rows.map((r) => {
@@ -182,7 +193,15 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
         date: ws.started_at,
         felt_hard: r.felt_hard,
         hold_load: r.hold_load,
-        sets: r.sets.sort((a, b) => a.set_number - b.set_number).map((s) => ({ ...s, weight_kg: num(s.weight_kg) })),
+        sets: r.sets.sort((a, b) => a.set_number - b.set_number).map((s) => ({
+            ...s,
+            weight_kg: num(s.weight_kg),
+            duration_sec: numOrNull(s.duration_sec),
+            distance_km: numOrNull(s.distance_km),
+            speed_kmh: numOrNull(s.speed_kmh),
+            incline_pct: numOrNull(s.incline_pct),
+            level: numOrNull(s.level),
+          })),
       } satisfies HistoryEntry,
     };
   });

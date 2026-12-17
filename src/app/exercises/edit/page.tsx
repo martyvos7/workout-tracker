@@ -9,6 +9,8 @@ import type { Exercise, Units } from "@/lib/types";
 import { fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 
+const METRIC_NAME = { distance: "distance (km)", speed: "speed (km/h)", incline: "incline (%)", level: "level" } as const;
+
 const EQUIPMENT = ["barbell", "dumbbell", "machine", "cable", "bodyweight", "kettlebell", "band", "other"];
 
 export default function EditExercisePage() {
@@ -40,8 +42,15 @@ function BuiltIn({ ex, units }: { ex: Exercise; units: Units }) {
       <div className="border-t border-line">
         <Row k="Muscles" v={ex.muscle_groups.join(", ") || "—"} />
         <Row k="Equipment" v={ex.equipment} />
-        <Row k="Movement" v={ex.movement_type} />
-        {ex.default_increment_kg && !ex.reps_only && <Row k="Default increment" v={fmtWeight(ex.default_increment_kg, units)} />}
+        {ex.cardio_metrics != null ? (
+          <>
+            <Row k="Type" v="Cardio" />
+            <Row k="Logs" v={["time", ...ex.cardio_metrics.map((m) => METRIC_NAME[m])].join(", ")} />
+          </>
+        ) : (
+          <Row k="Movement" v={ex.movement_type} />
+        )}
+        {ex.cardio_metrics == null && ex.default_increment_kg && !ex.reps_only && <Row k="Default increment" v={fmtWeight(ex.default_increment_kg, units)} />}
         {ex.reps_only ? <Row k="Bodyweight" v="Reps only" /> : ex.is_bodyweight && <Row k="Bodyweight" v="Log added load (negative for assistance)" />}
       </div>
       {ex.instructions && (

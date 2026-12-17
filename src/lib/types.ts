@@ -21,6 +21,8 @@ export interface Profile {
   theme: "dark" | "light" | "system";
 }
 
+export type CardioMetric = "distance" | "speed" | "incline" | "level";
+
 export interface Exercise {
   id: string;
   user_id: string | null;
@@ -32,6 +34,8 @@ export interface Exercise {
   is_bodyweight: boolean;
   /** Bodyweight-only: log reps, no weight; progresses by reps. */
   reps_only: boolean;
+  /** Cardio: which machine numbers to log besides time (null = strength exercise). */
+  cardio_metrics?: CardioMetric[] | null;
   instructions: string | null;
   default_rest_seconds: number | null;
   default_increment_kg: number | null;
@@ -110,6 +114,12 @@ export interface SetRow {
   is_completed: boolean;
   completed_at: string | null;
   notes: string | null;
+  /** Cardio bouts: time plus the exercise's metrics. Null on strength sets. */
+  duration_sec?: number | null;
+  distance_km?: number | null;
+  speed_kmh?: number | null;
+  incline_pct?: number | null;
+  level?: number | null;
 }
 
 export type RecommendationState = "build" | "increase" | "repeat" | "reduce" | "new" | "manual";

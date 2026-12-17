@@ -5,13 +5,15 @@ export interface MuscleRow {
   exercise_id: string;
   started_at: string;
   working_sets: number;
+  /** Total completed cardio time (seconds) for this session exercise; 0 for strength. */
+  cardio_sec: number;
 }
 
-/** Completed working-set counts per session exercise since `sinceIso` (null = all time). */
+/** Completed working-set counts (and cardio seconds) per session exercise since `sinceIso` (null = all time). */
 export async function fetchMuscleSets(sinceIso: string | null): Promise<MuscleRow[]> {
   let q = sb()
     .from("session_exercises")
-    .select("exercise_id, workout_sessions!inner(started_at, status), sets(is_completed, set_type)")
+    .select("exercise_id, workout_sessions!inner(started_at, status), sets(is_completed, set_type, duration_sec)")
     .neq("workout_sessions.status", "abandoned")
     .limit(5000);
   if (sinceIso) q = q.gte("workout_sessions.started_at", sinceIso);
@@ -20,7 +22,7 @@ export async function fetchMuscleSets(sinceIso: string | null): Promise<MuscleRo
   type Row = {
     exercise_id: string;
     workout_sessions: { started_at: string } | { started_at: string }[];
-    sets: { is_completed: boolean; set_type: string }[];
+    sets: { is_completed: boolean; set_type: string; duration_sec: number | string | null }[];
   };
   return ((data ?? []) as Row[])
     .map((r) => {
@@ -29,9 +31,10 @@ export async function fetchMuscleSets(sinceIso: string | null): Promise<MuscleRo
         exercise_id: r.exercise_id,
         started_at: ws.started_at,
         working_sets: r.sets.filter((s) => s.is_completed && s.set_type === "working").length,
+        cardio_sec: r.sets.filter((s) => s.is_completed).reduce((a, s) => a + Number(s.duration_sec ?? 0), 0),
       };
     })
-    .filter((r) => r.working_sets > 0);
+    .filter((r) => r.working_sets > 0 || r.cardio_sec > 0);
 }
 
 export type RangeKey = "4w" | "3m" | "6m" | "1y" | "all";

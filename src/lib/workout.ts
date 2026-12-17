@@ -40,6 +40,26 @@ async function setActiveId(userId: string, id: string | null) {
   await cacheSet(activeKey(userId), id);
 }
 
+export const isCardio = (ex: Pick<Exercise, "cardio_metrics">) => Boolean(ex.cardio_metrics);
+
+type CardioPatch = Pick<SetRow, "duration_sec" | "distance_km" | "speed_kmh" | "incline_pct" | "level">;
+
+/** Starting numbers for a new cardio bout: last session's first completed bout, else 20 min and blanks at 0. */
+export function cardioDefaults(ex: Exercise, history: HistoryEntry[]): CardioPatch {
+  const last = history.find((h) => h.sets.some((s) => s.is_completed && s.duration_sec))?.sets.find((s) => s.is_completed && s.duration_sec);
+  const metrics = ex.cardio_metrics ?? [];
+  // Sensible first-time starting points so the steppers aren't all at 0.
+  const FIRST: Record<string, number> = { distance: 0, speed: ex.name.toLowerCase().includes("walk") ? 5 : 9, incline: 10, level: 8 };
+  const pick = (m: string, v: number | null | undefined) => (metrics.includes(m as never) ? (last ? (v ?? 0) : FIRST[m]) : null);
+  return {
+    duration_sec: last?.duration_sec || 20 * 60,
+    distance_km: pick("distance", last?.distance_km),
+    speed_kmh: pick("speed", last?.speed_kmh),
+    incline_pct: pick("incline", last?.incline_pct),
+    level: pick("level", last?.level),
+  };
+}
+
 function prescriptionFor(ex: Exercise, planned: PlannedExercise | null, profile: Profile): Prescription {
   if (planned) {
     return {
@@ -73,14 +93,18 @@ export function buildItem(params: {
 }): LocalItem {
   const { exercise, planned, profile, history } = params;
   const p = prescriptionFor(exercise, planned, profile);
-  const rec = recommend({
+  const cardio = isCardio(exercise);
+  // Cardio has no progression engine: no recommendation snapshot, one bout to start.
+  const rec = cardio
+    ? null
+    : recommend({
     prescription: p,
     history,
     regressionsBeforeReduce: profile.regressions_before_reduce,
     fmt: (kg) => fmtWeight(kg, profile.preferred_units),
     exercise,
-    style: profile.progression_style ?? "push",
-  });
+        style: profile.progression_style ?? "push",
+      });
   const se: SessionExercise = {
     id: uid(),
     session_id: params.sessionId,
@@ -94,10 +118,27 @@ export function buildItem(params: {
     hold_load: false,
     status: "pending",
   };
+  if (cardio) {
+    const bout: SetRow = {
+      id: uid(),
+      session_exercise_id: se.id,
+      user_id: params.userId,
+      set_number: 1,
+      weight_kg: 0,
+      reps: 0,
+      set_type: "working",
+      is_completed: false,
+      completed_at: null,
+      notes: null,
+      ...cardioDefaults(exercise, history),
+    };
+    return { se, exercise, sets: [bout], history };
+  }
+  const targets = rec?.targets ?? [];
   const lastWorking = history[0]?.sets.filter((s) => s.is_completed && s.set_type === "working") ?? [];
-  const count = Math.max(p.target_sets, rec.targets.length);
+  const count = Math.max(p.target_sets, targets.length);
   const sets: SetRow[] = Array.from({ length: count }, (_, i) => {
-    const t = rec.targets[i] ?? rec.targets[rec.targets.length - 1] ?? (lastWorking[i] ? { weight_kg: lastWorking[i].weight_kg, reps: lastWorking[i].reps } : null);
+    const t = targets[i] ?? targets[targets.length - 1] ?? (lastWorking[i] ? { weight_kg: lastWorking[i].weight_kg, reps: lastWorking[i].reps } : null);
     return {
       id: uid(),
       session_exercise_id: se.id,

@@ -48,7 +48,15 @@ function FriendView() {
                     <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line">
                       <span className="min-w-0 truncate text-[15px] font-medium">{e.name}</span>
                       <span className="num shrink-0 text-[13px] text-dim">
-                        <span className="font-semibold text-muted">{e.reps.join(" · ")}</span> reps
+                        {e.minutes != null ? (
+                          <>
+                            <span className="font-semibold text-muted">{Math.round(Number(e.minutes))}</span> min
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-muted">{e.reps.join(" · ")}</span> reps
+                          </>
+                        )}
                       </span>
                     </li>
                   ))}

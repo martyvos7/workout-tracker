@@ -9,13 +9,14 @@ export interface Friendship {
   created_at: string;
 }
 
-/** A friend's completed workout: exercise names and reps per completed working set. No weights. */
+/** A friend's completed workout: exercise names and reps per completed working set. No weights.
+ *  Cardio exercises have empty reps and total minutes instead. */
 export interface FriendWorkout {
   session_id: string;
   name: string;
   started_at: string;
   completed_at: string | null;
-  exercises: { name: string; reps: number[] }[];
+  exercises: { name: string; reps: number[]; minutes?: number | null }[];
 }
 
 function must<T>(r: { data: T | null; error: { message: string } | null }): T {

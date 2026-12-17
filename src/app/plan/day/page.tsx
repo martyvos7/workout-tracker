@@ -120,6 +120,7 @@ function DayView() {
           <ul className="border-t border-line">
             {planned.map((p, i) => {
               const ex = exById.get(p.exercise_id);
+              const cardio = ex?.cardio_metrics != null;
               return (
                 <li key={p.id} className="flex items-center gap-1 border-b border-line py-1">
                   <ReorderButtons index={i} count={planned.length} label={ex?.name ?? "exercise"} onMove={(d) => move(p, d)} />
@@ -128,6 +129,12 @@ function DayView() {
                       {ex?.name ?? "Unknown exercise"}
                       {ex?.archived_at && <span className="ml-1 text-xs font-normal text-dim">(archived)</span>}
                     </span>
+                    {cardio ? (
+                      <span className="num truncate text-[13px] text-muted">
+                        <span className="font-semibold text-ink">Cardio</span>
+                        <span className="text-dim"> · {p.target_sets} bout{p.target_sets === 1 ? "" : "s"}</span>
+                      </span>
+                    ) : (
                     <span className="num truncate text-[13px] text-muted">
                       <span className="font-semibold text-ink">
                         {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`}
@@ -135,6 +142,7 @@ function DayView() {
                       <span className="text-dim"> · {modeLabel(p.progression_mode)}</span>
                       {!ex?.reps_only && <span className="text-dim">{` · +${fmtWeight(p.increment_kg, units)}`}</span>}
                     </span>
+                    )}
                   </button>
                   <IconChevronRight className="mr-1 size-4 text-dim" />
                 </li>
@@ -160,6 +168,7 @@ function DayView() {
             key={editing.id}
             p={editing}
             repsOnly={!!exById.get(editing.exercise_id)?.reps_only}
+            cardio={exById.get(editing.exercise_id)?.cardio_metrics != null}
             units={units}
             onSave={async (patch) => {
               await updatePlanned(editing.id, patch);
@@ -182,7 +191,7 @@ function modeLabel(m: ProgressionMode) {
   return m === "double" ? "Double progression" : m === "fixed" ? "Fixed reps" : "Manual";
 }
 
-function PrescriptionForm({ p, units, repsOnly, onSave, onRemove }: { p: PlannedExercise; units: Units; repsOnly: boolean; onSave: (patch: Partial<PlannedExercise>) => Promise<void>; onRemove: () => void }) {
+function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onRemove }: { p: PlannedExercise; units: Units; repsOnly: boolean; cardio: boolean; onSave: (patch: Partial<PlannedExercise>) => Promise<void>; onRemove: () => void }) {
   const [v, setV] = useState({
     target_sets: p.target_sets,
     min_reps: p.min_reps,
@@ -216,6 +225,26 @@ function PrescriptionForm({ p, units, repsOnly, onSave, onRemove }: { p: Planned
       setBusy(false);
     }
   };
+
+  if (cardio)
+    return (
+      <div className="flex flex-col gap-4">
+        <Labeled label="Bouts">
+          <Stepper label="Bouts" value={v.target_sets} step={1} min={1} max={20} decimals={0} onChange={(n) => set("target_sets", n)} />
+        </Labeled>
+        <p className="text-xs text-dim">Cardio is logged as time plus the machine&apos;s numbers (speed, incline, distance…) for each bout.</p>
+        {err && (
+          <p role="alert" className="text-sm text-danger">
+            {err}
+          </p>
+        )}
+        <Button variant="primary" size="lg" onClick={save} disabled={busy}>
+          {busy ? "Saving…" : "Save targets"}
+        </Button>
+        <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
+        <p className="text-xs text-dim">Removing it from the plan keeps all past history for this exercise.</p>
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-4">
