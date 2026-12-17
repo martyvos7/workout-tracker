@@ -1,4 +1,4 @@
--- Demo account with ~9 weeks of realistic training on martyn's PPL UL split (Push/Pull/Legs/A&A/Upper/Lower), for testing.
+-- Demo account with ~14 weeks of steady progressive overload on martyn's PPL UL split (Push/Pull/Legs/A&A/Upper/Lower), for testing.
 -- Login: username "demo", password "demo1234". Safe to re-run: it wipes and rebuilds ONLY the demo account's data.
 -- Run in the Supabase SQL editor (or psql) as the postgres role.
 do $$
@@ -9,7 +9,7 @@ declare
   v_day uuid;
   v_sess uuid;
   v_se uuid;
-  v_n int := 42;                       -- sessions
+  v_n int := 84;                       -- sessions
   v_i int;
   v_s int;
   v_date timestamptz;
@@ -17,8 +17,6 @@ declare
   v_reps int[];
   v_bad boolean;
   v_set_no int;
-  v_weak int;
-  v_thresh int;
   v_dayname text;
 begin
   perform setseed(0.42);
@@ -93,9 +91,9 @@ begin
 
   for v_i in 0 .. v_n - 1 loop
     v_day := v_days[(v_i % 6) + 1];
-    -- Roughly every 1.5 days, cycling the 6 days, ending yesterday.
-    v_date := date_trunc('day', now()) - make_interval(days => ((v_n - v_i) * 3 / 2)) + make_interval(hours => 17 + (v_i % 3), mins => (v_i * 7) % 60);
-    v_bad := (v_i % 13 = 9);  -- an occasional off day
+    -- 6 sessions a week, cycling the 6 days, ending yesterday.
+    v_date := date_trunc('day', now()) - make_interval(days => ((v_n - v_i) * 7 / 6)) + make_interval(hours => 17 + (v_i % 3), mins => (v_i * 7) % 60);
+    v_bad := (v_i % 17 = 11);  -- an occasional off day
 
     insert into public.workout_sessions (user_id, split_id, workout_day_id, name, started_at, completed_at, status, notes)
     values (v_uid, v_split, v_day, (array['PUSH','PULL','LEGS','A&A','UPPER','LOWER'])[(v_i % 6) + 1], v_date, v_date + interval '62 minutes', 'completed',
@@ -124,17 +122,19 @@ begin
                 v_date + make_interval(mins => 8 + v_set_no * 3));
       end loop;
 
-      -- Progress for next time (skip after an off day).
+      -- Progress for next time (skip after an off day): double progression.
+      -- Add a rep to every set until all sets hit the top of the range, then add the
+      -- exercise's weight step and drop back to the bottom of the range.
       if not v_bad then
-        v_thresh := r.mx + case when r.small and r.inc / r.w > 0.08 then 3 else 0 end;
         v_reps := r.reps;
-        if (select min(x) from unnest(v_reps) x) >= v_thresh then
-          update demo_plan set w = w + inc, reps = array_fill(greatest(mn, mx - 3 - case when small then 2 else 0 end), array[sets]) where pe = r.pe;
+        if (select min(x) from unnest(v_reps) x) >= r.mx then
+          update demo_plan set w = w + inc, reps = array_fill(mn, array[sets]) where pe = r.pe;
         else
-          -- Add a rep to the weakest set (sometimes two), with a natural drop-off on the last set.
-          for v_s in 1 .. (case when random() < 0.35 then 2 else 1 end) loop
-            select i into v_weak from generate_subscripts(v_reps, 1) i order by v_reps[i], i limit 1;
-            v_reps[v_weak] := least(v_thresh, v_reps[v_weak] + 1);
+          for v_s in 1 .. array_length(v_reps, 1) loop
+            -- The last set sometimes lags a rep behind (natural fatigue), but always catches up next time.
+            if v_s = 1 or v_reps[v_s] < v_reps[v_s - 1] or random() > 0.35 then
+              v_reps[v_s] := least(r.mx, v_reps[v_s] + 1);
+            end if;
           end loop;
           update demo_plan set reps = v_reps where pe = r.pe;
         end if;
