@@ -539,20 +539,6 @@ function ExerciseCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{it.exercise.name}</h2>
-          <p className="mt-1 text-[13px] text-dim">
-            <span className="num">
-              {it.se.progression_mode === "manual" ? `${it.se.target_sets} sets` : `${it.se.target_sets} × ${it.se.min_reps === it.se.max_reps ? it.se.min_reps : `${it.se.min_reps}–${it.se.max_reps}`}`}
-            </span>
-            {repsOnly ? (
-              " · bodyweight, reps only"
-            ) : (
-              <>
-                {" · +"}
-                <span className="num">{fmtWeight(it.se.increment_kg, units)}</span> steps
-                {it.exercise.is_bodyweight && " · weight = added load (negative = assistance)"}
-              </>
-            )}
-          </p>
         </div>
         <button onClick={onMenu} aria-label="Exercise options" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
           <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
@@ -563,52 +549,58 @@ function ExerciseCard({
         </button>
       </div>
 
-      {/* Target + last time */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        {target && (
+      {/* Target, with everything else tucked behind the status button. */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {target ? (
           <span className="num rounded-md bg-accent/15 px-2 py-1 text-[13px] font-semibold text-[#ff8a80]">
             Target {target.w}
             {target.rest}
           </span>
+        ) : (
+          !prev && <span className="text-[13px] text-dim">First time: pick a weight you can do for {it.se.min_reps}+ reps</span>
         )}
-        <span className="num text-[12.5px] text-dim">
-          {prev ? (
-            <>
-              Last{" "}
-              <b className="font-semibold text-muted">
-                {prevSets.map((x, i) => (
-                  <span key={i} className={cx(x.set_type !== "working" && "font-normal text-dim")}>
-                    {fmtSet(x.weight_kg, x.reps, units)}
-                    {x.set_type !== "working" && <sup className="ml-0.5 text-[9px]">{SET_TYPES.find((t) => t.value === x.set_type)?.short}</sup>}
-                    {i < prevSets.length - 1 ? ", " : ""}
-                  </span>
-                ))}
-              </b>
-              {" · "}
-              {fmtDate(prev.date)} ({relativeDays(prev.date)})
-            </>
-          ) : (
-            "No history yet"
-          )}
-        </span>
+        <button
+          onClick={() => setWhy((w) => !w)}
+          aria-expanded={why}
+          className={cx("-my-1 inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-[13px] font-semibold", rec?.state === "reduce" ? "text-warn" : "text-muted")}
+        >
+          {rec ? rec.title : "Details"}
+          <svg viewBox="0 0 24 24" className={cx("size-3.5 transition", why && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
       </div>
-
-      {/* Recommendation detail */}
-      {rec && (
-        <div className="mt-2">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-[13px] text-muted">
-              <span className={cx("font-semibold", rec.state === "reduce" ? "text-warn" : "text-ink")}>{rec.title}</span>
-              {" · "}
-              {rec.message}
+      {why && (
+        <div className="mt-2 flex flex-col gap-1 border-l-2 border-line pl-3 text-[13px] text-dim">
+          {rec && (
+            <p className="text-muted">
+              {rec.message} {rec.reason}
             </p>
-            <button onClick={() => setWhy((w) => !w)} className="-my-2 min-h-11 shrink-0 px-1 text-[13px] font-semibold text-muted underline decoration-line underline-offset-4" aria-expanded={why}>
-              Why?
-            </button>
-          </div>
-          {why && (
-            <p className="mt-1 text-[13px] text-dim">
-              {rec.reason} Suggestions are pre-filled below; change any number to override.
+          )}
+          <p>
+              <span className="num">
+                {it.se.progression_mode === "manual" ? `${it.se.target_sets} sets` : `${it.se.target_sets} × ${it.se.min_reps === it.se.max_reps ? it.se.min_reps : `${it.se.min_reps}–${it.se.max_reps}`}`}
+              </span>
+              {repsOnly ? (
+                " · bodyweight, reps only"
+              ) : (
+                <>
+                  {" · +"}
+                  <span className="num">{fmtWeight(it.se.increment_kg, units)}</span> steps
+                  {it.exercise.is_bodyweight && " · weight = added load (negative = assistance)"}
+                </>
+              )}
+            </p>
+            {prev && (
+            <p className="num">
+              Last time {fmtDate(prev.date)} ({relativeDays(prev.date)}):{" "}
+              {prevSets.map((x, i) => (
+                <span key={i}>
+                  {fmtSet(x.weight_kg, x.reps, units)}
+                  {x.set_type !== "working" && <sup className="ml-0.5 text-[9px]">{SET_TYPES.find((t) => t.value === x.set_type)?.short}</sup>}
+                  {i < prevSets.length - 1 ? ", " : ""}
+                </span>
+              ))}
             </p>
           )}
         </div>
