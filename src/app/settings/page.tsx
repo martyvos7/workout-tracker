@@ -132,6 +132,20 @@ export default function SettingsPage() {
           </p>
         </Section>
 
+        <Section title="History">
+          <Row label="Workout ratings">
+            <Segmented
+              label="Workout ratings"
+              value={profile.show_ratings ? "on" : "off"}
+              onChange={(v) => save({ show_ratings: v === "on" })}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "on", label: "On" },
+              ]}
+            />
+          </Row>
+          <p className="text-xs text-muted">Scores each workout out of 100 in History, strictly, on hitting your targets and beating last time.</p>
+        </Section>
 
         <Section title="Sync">
           <p className="text-xs text-muted">

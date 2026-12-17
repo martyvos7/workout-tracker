@@ -46,7 +46,7 @@ function Detail() {
     Promise.all([fetchSessionDetail(id), getExercises()])
       .then(([d, ex]) => {
         if (!alive) return;
-        getSessions(200)
+        if (profile?.show_ratings) getSessions(200)
           .then((all) => alive && setRating(rateSessions(all.data).get(id) ?? null))
           .catch(() => {});
         setDetail(d);
@@ -58,7 +58,7 @@ function Detail() {
     return () => {
       alive = false;
     };
-  }, [id, user, tick]);
+  }, [id, user, tick, profile?.show_ratings]);
 
   if (!id) return <EmptyState title="No session selected" action={<LinkButton href="/history">Back to History</LinkButton>} />;
   if (loading) return <Spinner />;
@@ -177,7 +177,7 @@ function Detail() {
         </div>
       </div>
 
-      {rating && (
+      {rating && profile?.show_ratings && (
         <Card className="mb-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-lg font-bold">{rating.label}</p>
@@ -193,7 +193,7 @@ function Detail() {
       <ul className="flex flex-col gap-3">
         {detail.exercises.map((e) => {
           const ex = exMap.get(e.exercise_id);
-          const er = rating?.exercises.find((r) => r.exercise_id === e.exercise_id);
+          const er = profile?.show_ratings ? rating?.exercises.find((r) => r.exercise_id === e.exercise_id) : undefined;
           const rec = e.recommendation_snapshot;
           const visible = editing ? e.sets : e.sets.filter((x) => x.is_completed);
           return (

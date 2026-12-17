@@ -7,13 +7,14 @@ import { fmtDateLong, relativeDays } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { useMemo } from "react";
-import { RATING_TEXT, rateSessions } from "@/lib/rating";
+import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 
 export default function HistoryPage() {
   const { profile, user } = useAuth();
   const { data, error, loading, stale, reload } = useLoad(() => getSessions(200), [user?.id]);
   const units = profile?.preferred_units ?? "kg";
-  const ratings = useMemo(() => rateSessions(data ?? []), [data]);
+  const showRatings = !!profile?.show_ratings;
+  const ratings = useMemo(() => (showRatings ? rateSessions(data ?? []) : new Map<string, Rating>()), [data, showRatings]);
 
   return (
     <>
