@@ -68,7 +68,7 @@ export function Logo({ className, size = "sm", align = "end" }: { className?: st
   const { user, profile } = useAuth();
   const login = displayLogin(user?.email).toLowerCase();
   const byline = login === "scar" ? "by martyn & scar" : "by martyn";
-  const word = login === "martyn" && profile?.logo_load ? "LOAD" : "SCARSPLIT";
+  const word = (login === "martyn" || login === "demo") && profile?.logo_load ? "LOAD" : "SCARSPLIT";
   return (
     <div aria-label={`${word} ${byline}`} role="img" className={cx("flex shrink-0 select-none flex-col leading-none", align === "start" ? "items-start" : "items-end", className)}>
       <span

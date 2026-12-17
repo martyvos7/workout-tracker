@@ -134,7 +134,7 @@ export default function SettingsPage() {
           </p>
         </Section>
 
-        {displayLogin(user?.email).toLowerCase() === "martyn" && (
+        {["martyn", "demo"].includes(displayLogin(user?.email).toLowerCase()) && (
           <Section title="Logo">
             <Row label="Logo text">
               <Segmented
@@ -147,7 +147,7 @@ export default function SettingsPage() {
                 ]}
               />
             </Row>
-            <p className="text-xs text-dim">Only you see this switch, and it only changes the logo on your account.</p>
+            <p className="text-xs text-dim">Only the martyn and demo accounts see this switch, and it only changes the logo on this account.</p>
           </Section>
         )}
 
