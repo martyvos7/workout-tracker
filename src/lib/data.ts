@@ -1,5 +1,6 @@
 "use client";
 import { cacheGet, cacheSet } from "./localdb";
+import type { RateExercise } from "./rating";
 import type { HistoryEntry } from "./recommend";
 import { isNetworkError, sb } from "./supabase";
 import type { Exercise, PlannedExercise, SessionExercise, SetRow, TrainingSplit, WorkoutDay, WorkoutSession } from "./types";
@@ -90,11 +91,24 @@ export interface SessionDetail {
 
 const normSet = (s: SetRow): SetRow => ({ ...s, weight_kg: num(s.weight_kg) });
 
-export async function fetchSessions(limit = 50, offset = 0): Promise<(WorkoutSession & { exercise_count: number; set_count: number; volume_kg: number })[]> {
-  const rows = must<(WorkoutSession & { session_exercises: { status: string; sets: { weight_kg: number; reps: number; is_completed: boolean; set_type: string }[] }[] })[]>(
+export type SessionSummary = WorkoutSession & { exercise_count: number; set_count: number; volume_kg: number; exercises: RateExercise[] };
+
+export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSummary[]> {
+  const rows = must<
+    (WorkoutSession & {
+      session_exercises: {
+        exercise_id: string;
+        status: string;
+        target_sets: number | null;
+        min_reps: number | null;
+        recommendation_snapshot: { targets?: { weight_kg: number; reps: number }[] } | null;
+        sets: { weight_kg: number; reps: number; is_completed: boolean; set_type: string; set_number: number }[];
+      }[];
+    })[]
+  >(
     await sb()
       .from("workout_sessions")
-      .select("*, session_exercises(status, sets(weight_kg, reps, is_completed, set_type))")
+      .select("*, session_exercises(exercise_id, status, target_sets, min_reps, recommendation_snapshot, sets(weight_kg, reps, is_completed, set_type, set_number))")
       .neq("status", "abandoned")
       .order("started_at", { ascending: false })
       .range(offset, offset + limit - 1),
@@ -106,10 +120,18 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<(WorkoutSes
       exercise_count: session_exercises.filter((e) => e.sets.some((x) => x.is_completed)).length,
       set_count: sets.filter((x) => x.set_type !== "warmup").length,
       volume_kg: sets.filter((x) => x.set_type === "working").reduce((a, x) => a + Math.max(0, num(x.weight_kg)) * x.reps, 0),
+      exercises: session_exercises.map((e) => ({
+        exercise_id: e.exercise_id,
+        status: e.status,
+        target_sets: e.target_sets,
+        min_reps: e.min_reps,
+        targets: (e.recommendation_snapshot?.targets ?? []).map((t) => ({ weight_kg: num(t.weight_kg), reps: t.reps })),
+        sets: e.sets.map((x) => ({ ...x, weight_kg: num(x.weight_kg) })),
+      })),
     };
   });
 }
-export const getSessions = (limit = 50) => cached(`sessions:${limit}`, () => fetchSessions(limit));
+export const getSessions = (limit = 50) => cached(`sessions2:${limit}`, () => fetchSessions(limit));
 
 export async function fetchSessionDetail(id: string): Promise<SessionDetail | null> {
   const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).maybeSingle());

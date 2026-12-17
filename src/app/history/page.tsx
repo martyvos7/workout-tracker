@@ -6,11 +6,14 @@ import { getSessions } from "@/lib/data";
 import { fmtDateLong, relativeDays } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
+import { useMemo } from "react";
+import { RATING_TEXT, rateSessions } from "@/lib/rating";
 
 export default function HistoryPage() {
   const { profile, user } = useAuth();
   const { data, error, loading, stale, reload } = useLoad(() => getSessions(200), [user?.id]);
   const units = profile?.preferred_units ?? "kg";
+  const ratings = useMemo(() => rateSessions(data ?? []), [data]);
 
   return (
     <>
@@ -26,6 +29,7 @@ export default function HistoryPage() {
         <ul className="flex flex-col gap-2">
           {data.map((s) => {
             const inProgress = s.status === "in_progress";
+            const rating = ratings.get(s.id);
             return (
               <li key={s.id}>
                 <Link href={inProgress ? `/workout?id=${s.id}` : `/history/session?id=${s.id}`} className="block">
@@ -39,6 +43,11 @@ export default function HistoryPage() {
                       </div>
                       {inProgress ? (
                         <span className="shrink-0 rounded-full bg-accent/15 px-3 py-1 text-xs font-bold text-accent">Resume</span>
+                      ) : rating ? (
+                        <div className="num flex shrink-0 flex-col items-end leading-none" aria-label={`Rated ${rating.score} out of 100, ${rating.label}`}>
+                          <span className={`text-3xl font-black tracking-tight ${RATING_TEXT[rating.grade]}`}>{rating.score}</span>
+                          <span className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">{rating.label}</span>
+                        </div>
                       ) : (
                         <span className="text-muted" aria-hidden>
                           ›

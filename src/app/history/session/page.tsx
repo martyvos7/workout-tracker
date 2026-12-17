@@ -4,7 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { Stepper } from "@/components/Stepper";
 import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { fetchSessionDetail, getExercises, type SessionDetail } from "@/lib/data";
+import { fetchSessionDetail, getExercises, getSessions, type SessionDetail } from "@/lib/data";
+import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
 import { enqueue } from "@/lib/sync";
@@ -35,6 +36,7 @@ function Detail() {
   const [editing, setEditing] = useState(false);
   const [notes, setNotes] = useState("");
   const [tick, setTick] = useState(0);
+  const [rating, setRating] = useState<Rating | null>(null);
 
   useEffect(() => {
     if (!id || !user) return;
@@ -44,6 +46,9 @@ function Detail() {
     Promise.all([fetchSessionDetail(id), getExercises()])
       .then(([d, ex]) => {
         if (!alive) return;
+        getSessions(200)
+          .then((all) => alive && setRating(rateSessions(all.data).get(id) ?? null))
+          .catch(() => {});
         setDetail(d);
         setNotes(d?.session.notes ?? "");
         setExMap(new Map(ex.data.map((e) => [e.id, e])));
@@ -172,9 +177,23 @@ function Detail() {
         </div>
       </div>
 
+      {rating && (
+        <Card className="mb-4 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-lg font-bold">{rating.label}</p>
+            <p className="text-sm text-muted">Scored strictly on hitting your targets and beating last time on each exercise.</p>
+          </div>
+          <p className="num shrink-0 leading-none">
+            <span className={cx("text-4xl font-black tracking-tight", RATING_TEXT[rating.grade])}>{rating.score}</span>
+            <span className="text-sm text-muted">/100</span>
+          </p>
+        </Card>
+      )}
+
       <ul className="flex flex-col gap-3">
         {detail.exercises.map((e) => {
           const ex = exMap.get(e.exercise_id);
+          const er = rating?.exercises.find((r) => r.exercise_id === e.exercise_id);
           const rec = e.recommendation_snapshot;
           const visible = editing ? e.sets : e.sets.filter((x) => x.is_completed);
           return (
@@ -184,6 +203,12 @@ function Detail() {
                   <h2 className="text-lg font-bold">{ex?.name ?? "Exercise"}</h2>
                   {e.status === "skipped" && <span className="text-xs font-semibold text-muted">Skipped</span>}
                 </div>
+                {er && !er.skipped && (
+                  <p className="num mt-0.5 text-xs text-muted">
+                    <span className="font-bold text-ink">{er.score}</span>/100 · {er.targetHit}/{er.targetTotal} sets on target ·{" "}
+                    {er.trend === "up" ? "beat last time" : er.trend === "same" ? "same as last time" : er.trend === "down" ? "below last time" : "first time"}
+                  </p>
+                )}
                 {rec && (
                   <details className="mt-1 text-sm">
                     <summary className="min-h-11 cursor-pointer py-2 text-muted">
