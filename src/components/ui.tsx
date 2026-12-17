@@ -45,7 +45,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode; back?: string }) {
   return (
-    <header className="pt-safe sticky top-0 z-20 -mx-4 mb-5 bg-bg/85 px-4 backdrop-blur-xl">
+    <header className="pt-safe sticky top-0 z-20 -mx-4 mb-5 bg-bg px-4">
       <div className="flex min-h-16 items-center gap-2 pb-2 pt-3">
         {back && (
           <Link href={back} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2">

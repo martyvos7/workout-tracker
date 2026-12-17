@@ -280,7 +280,7 @@ function Workout() {
   return (
     <div className="pb-6">
       {/* Header */}
-      <header className="pt-safe sticky top-0 z-30 -mx-4 bg-bg/95 backdrop-blur-xl">
+      <header className="pt-safe sticky top-0 z-30 -mx-4 bg-bg/95">
         <div className="flex min-h-16 items-center gap-2 px-4">
           <Link href="/" aria-label="Back to Today (workout stays open)" className="-ml-1 grid size-11 place-items-center rounded-full bg-surface-2 text-muted active:bg-line">
             <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

@@ -135,7 +135,7 @@ function Chat() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="pt-safe sticky top-0 z-20 -mx-4 border-b border-line bg-bg/85 px-4 backdrop-blur-xl">
+      <header className="pt-safe sticky top-0 z-20 -mx-4 border-b border-line bg-bg px-4">
         <div className="flex min-h-16 items-center gap-2 py-2">
           <Link href="/friends" aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
             <IconChevronLeft className="size-6" />
@@ -212,7 +212,7 @@ function Chat() {
         <div ref={bottom} />
       </div>
 
-      <form onSubmit={send} className="pb-safe sticky bottom-0 -mx-4 border-t border-line bg-bg/90 px-4 pt-2 backdrop-blur-xl">
+      <form onSubmit={send} className="pb-safe sticky bottom-0 -mx-4 border-t border-line bg-bg px-4 pt-2">
         {sendErr && (
           <p role="alert" className="pb-1 text-sm text-danger">
             {sendErr}

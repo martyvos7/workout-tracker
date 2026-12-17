@@ -118,7 +118,7 @@ export default function TodayPage() {
 
   return (
     <>
-      <header className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-bg/85 px-4 backdrop-blur-xl">
+      <header className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-bg px-4">
         <div className="flex min-h-16 items-center gap-3 pb-2 pt-3">
           <Logo align="start" className="[&>span:first-child]:text-[26px]" />
           <div className="ml-auto">
