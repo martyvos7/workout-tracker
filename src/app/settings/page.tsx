@@ -21,6 +21,7 @@ const profileSchema = z
     regressions_before_reduce: z.number().int().min(0).max(10),
     progression_style: z.enum(["conservative", "standard", "push"]),
     theme: z.enum(["dark", "light", "system"]),
+    show_ratings: z.boolean(),
   })
   .partial();
 
