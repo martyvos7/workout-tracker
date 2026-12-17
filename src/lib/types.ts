@@ -17,6 +17,7 @@ export interface Profile {
   progression_style: "conservative" | "standard" | "push";
   tequiero_reset_at?: string | null;
   show_ratings?: boolean;
+  logo_load?: boolean;
   theme: "dark" | "light" | "system";
 }
 

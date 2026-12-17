@@ -22,6 +22,7 @@ const profileSchema = z
     progression_style: z.enum(["conservative", "standard", "push"]),
     theme: z.enum(["dark", "light", "system"]),
     show_ratings: z.boolean(),
+    logo_load: z.boolean(),
   })
   .partial();
 
@@ -132,6 +133,23 @@ export default function SettingsPage() {
             A regression is a session where working volume dropped 10% or more without a weight increase. One bad day only means &quot;repeat the target&quot;. Set to 0 to never suggest reducing.
           </p>
         </Section>
+
+        {displayLogin(user?.email).toLowerCase() === "martyn" && (
+          <Section title="Logo">
+            <Row label="Logo text">
+              <Segmented
+                label="Logo text"
+                value={profile.logo_load ? "load" : "scarsplit"}
+                onChange={(v) => save({ logo_load: v === "load" })}
+                options={[
+                  { value: "scarsplit", label: "SCARSPLIT" },
+                  { value: "load", label: "LOAD" },
+                ]}
+              />
+            </Row>
+            <p className="text-xs text-dim">Only you see this switch, and it only changes the logo on your account.</p>
+          </Section>
+        )}
 
         <Section title="History">
           <Row label="Workout ratings">

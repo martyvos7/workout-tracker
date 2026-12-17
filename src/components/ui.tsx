@@ -65,10 +65,12 @@ export function PageHeader({ title, subtitle, action, back }: { title: string; s
 
 export function Logo({ className, size = "sm", align = "end" }: { className?: string; size?: "sm" | "lg"; align?: "start" | "end" }) {
   const lg = size === "lg";
-  const { user } = useAuth();
-  const byline = displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn";
+  const { user, profile } = useAuth();
+  const login = displayLogin(user?.email).toLowerCase();
+  const byline = login === "scar" ? "by martyn & scar" : "by martyn";
+  const word = login === "martyn" && profile?.logo_load ? "LOAD" : "SCARSPLIT";
   return (
-    <div aria-label={`SCARSPLIT ${byline}`} role="img" className={cx("flex shrink-0 select-none flex-col leading-none", align === "start" ? "items-start" : "items-end", className)}>
+    <div aria-label={`${word} ${byline}`} role="img" className={cx("flex shrink-0 select-none flex-col leading-none", align === "start" ? "items-start" : "items-end", className)}>
       <span
         aria-hidden
         className={cx(
@@ -76,7 +78,7 @@ export function Logo({ className, size = "sm", align = "end" }: { className?: st
           lg ? "text-5xl" : "text-xl",
         )}
       >
-        SCARSPLIT
+        {word}
       </span>
       <span aria-hidden className={cx("font-medium lowercase tracking-[0.08em] text-dim", lg ? "mt-1 text-xs" : "mt-0.5 text-[8px]")}>
         {byline}
