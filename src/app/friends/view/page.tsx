@@ -1,10 +1,10 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { EmptyState, ErrorState, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, relativeDays } from "@/lib/dates";
-import { friendWorkouts } from "@/lib/friends";
+import { friendLiveWorkout, friendWorkouts, type LiveWorkout } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 
 export default function FriendViewPage() {
@@ -23,9 +23,29 @@ function FriendView() {
   // Friends only ever see exercises and reps; weights never leave the database.
   const { data, error, loading, reload } = useLoad(() => (id ? friendWorkouts(id, 30) : Promise.resolve([])), [id, user?.id]);
 
+  // Live workout: poll while the page is open and visible.
+  const [live, setLive] = useState<LiveWorkout | null>(null);
+  useEffect(() => {
+    if (!id || !user) return;
+    let alive = true;
+    const tick = () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine) return;
+      friendLiveWorkout(id)
+        .then((w) => alive && setLive(w))
+        .catch(() => {});
+    };
+    tick();
+    const t = setInterval(tick, 8000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [id, user]);
+
   return (
     <>
       <PageHeader title={username} subtitle="Workouts · weights hidden" back="/friends" />
+      {live && <LiveCard live={live} />}
       {loading && !data ? (
         <Spinner />
       ) : error ? (
@@ -67,5 +87,60 @@ function FriendView() {
         </ul>
       )}
     </>
+  );
+}
+
+function LiveCard({ live }: { live: LiveWorkout }) {
+  const done = live.exercises.reduce((a, e) => a + (e.minutes != null ? (e.minutes > 0 ? 1 : 0) : e.reps.length), 0);
+  const total = live.exercises.reduce((a, e) => a + (e.skipped ? 0 : Math.max(e.target_sets, e.minutes != null ? 1 : e.reps.length)), 0);
+  // "Current" exercise = first one not finished yet.
+  const current = live.exercises.findIndex((e) => !e.skipped && (e.minutes != null ? !e.minutes : e.reps.length < e.target_sets));
+  return (
+    <section className="mb-8 rounded-2xl border border-accent/40 bg-accent/[0.06] p-4" aria-live="polite">
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-accent">
+          <span className="relative flex size-2">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
+            <span className="relative inline-flex size-2 rounded-full bg-accent" />
+          </span>
+          Live now
+        </p>
+        <p className="num text-[13px] text-dim">
+          <span className="font-semibold text-muted">{done}</span>/{total} sets
+        </p>
+      </div>
+      <p className="mt-1 truncate text-[22px] font-bold tracking-[-0.02em]">{live.name}</p>
+      {live.exercises.length > 0 ? (
+        <ul className="mt-3 border-t border-line">
+          {live.exercises.map((e, i) => (
+            <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line last:border-b-0">
+              <span className={`min-w-0 truncate text-[15px] ${i === current ? "font-bold text-ink" : e.skipped ? "text-dim line-through" : "font-medium"}`}>
+                {i === current && <span className="mr-1.5 text-accent">▸</span>}
+                {e.name}
+              </span>
+              <span className="num shrink-0 text-[13px] text-dim">
+                {e.minutes != null ? (
+                  e.minutes > 0 ? (
+                    <>
+                      <span className="font-semibold text-muted">{e.minutes}</span> min
+                    </>
+                  ) : (
+                    "–"
+                  )
+                ) : e.reps.length ? (
+                  <>
+                    <span className="font-semibold text-muted">{e.reps.join(" · ")}</span> reps
+                  </>
+                ) : (
+                  `0/${e.target_sets}`
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-[13px] text-dim">Just started.</p>
+      )}
+    </section>
   );
 }

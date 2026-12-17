@@ -90,3 +90,22 @@ export async function clearTyping(friendId: string): Promise<void> {
 export async function friendTyping(friendId: string): Promise<boolean> {
   return !!must(await sb().rpc("friend_typing", { p_friend: friendId }));
 }
+
+/** A friend's workout in progress right now: names, reps and cardio minutes only. Never weights. */
+export interface LiveWorkout {
+  session_id: string;
+  name: string;
+  started_at: string;
+  exercises: { name: string; reps: number[]; minutes: number | null; target_sets: number; skipped: boolean }[];
+}
+
+export async function friendLiveWorkout(friendId: string): Promise<LiveWorkout | null> {
+  const rows: LiveWorkout[] = must(await sb().rpc("friend_live_workout", { p_friend: friendId })) ?? [];
+  return rows[0] ?? null;
+}
+
+/** Friends training right now, keyed by friend id. */
+export async function friendsLive(): Promise<Record<string, { name: string; started_at: string }>> {
+  const rows: { friend_id: string; name: string; started_at: string }[] = must(await sb().rpc("friends_live")) ?? [];
+  return Object.fromEntries(rows.map((r) => [r.friend_id, { name: r.name, started_at: r.started_at }]));
+}
