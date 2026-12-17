@@ -528,6 +528,13 @@ function ExerciseCard({
   const rec = it.se.recommendation_snapshot;
   const prev = it.history[0];
   const prevSets = prev ? prev.sets.filter((x) => x.is_completed) : [];
+  // Compact "what I did last time": working sets only, e.g. "55 kg × 11, 11, 10".
+  const lastWorking = prevSets.filter((x) => x.set_type === "working");
+  const lastLine = lastWorking.length
+    ? it.exercise.reps_only || lastWorking.every((x) => x.weight_kg === lastWorking[0].weight_kg)
+      ? `${it.exercise.reps_only ? "" : fmtWeight(lastWorking[0].weight_kg, units) + " × "}${lastWorking.map((x) => x.reps).join(", ")}${it.exercise.reps_only ? " reps" : ""}`
+      : lastWorking.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")
+    : null;
   const step = displayStep(it.se.increment_kg, units);
   const repsOnly = it.exercise.reps_only;
   const target = rec ? fmtScheme(rec.targets, units, repsOnly) : null;
@@ -570,6 +577,11 @@ function ExerciseCard({
           </svg>
         </button>
       </div>
+      {lastLine && (
+        <p className="num mt-1.5 text-[13px] text-dim">
+          Last <span className="font-semibold text-muted">{lastLine}</span> · {relativeDays(prev!.date)}
+        </p>
+      )}
       {why && (
         <div className="mt-2 flex flex-col gap-1 border-l-2 border-line pl-3 text-[13px] text-dim">
           {rec && (
@@ -591,19 +603,7 @@ function ExerciseCard({
                 </>
               )}
             </p>
-            {prev && (
-            <p className="num">
-              Last time {fmtDate(prev.date)} ({relativeDays(prev.date)}):{" "}
-              {prevSets.map((x, i) => (
-                <span key={i}>
-                  {fmtSet(x.weight_kg, x.reps, units)}
-                  {x.set_type !== "working" && <sup className="ml-0.5 text-[9px]">{SET_TYPES.find((t) => t.value === x.set_type)?.short}</sup>}
-                  {i < prevSets.length - 1 ? ", " : ""}
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
+          </div>
       )}
 
       {/* Set table */}
