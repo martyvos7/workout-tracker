@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, cx, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
@@ -83,6 +83,11 @@ export default function TodayPage() {
   const weeks = new Map<string, number>();
   completed.forEach((s) => weeks.set(weekStart(s.started_at), (weeks.get(weekStart(s.started_at)) ?? 0) + 1));
   const thisWeek = weeks.get(weekStart(new Date().toISOString())) ?? 0;
+  // "Week N · Day N": training weeks since the first workout, and which session of this week you're on.
+  const firstWorkout = completed.length ? completed.reduce((a, s) => (s.started_at < a ? s.started_at : a), completed[0].started_at) : null;
+  const trainingWeek = firstWorkout ? Math.round((new Date(weekStart(new Date().toISOString())).getTime() - new Date(weekStart(firstWorkout)).getTime()) / (7 * 86400000)) + 1 : 0;
+  const trainedToday = completed.some((s) => new Date(s.started_at).toDateString() === new Date().toDateString());
+  const trainingDay = Math.max(1, thisWeek + (trainedToday ? 0 : 1));
   const last28 = completed.filter((s) => Date.now() - new Date(s.started_at).getTime() < 28 * 86400000).length;
 
   // Week strip (Mon–Sun) marking days with a completed session.
@@ -113,7 +118,20 @@ export default function TodayPage() {
 
   return (
     <>
-      <PageHeader title="Today" subtitle={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} action={<FriendsButton />} />
+      <header className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-bg/85 px-4 backdrop-blur-xl">
+        <div className="flex min-h-16 items-center gap-3 pb-2 pt-3">
+          <FriendsButton />
+          <Logo align="start" className="[&>span:first-child]:text-[26px]" />
+          <div className="ml-auto text-right leading-tight">
+            <h1 className="text-[15px] font-semibold">{new Date().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}</h1>
+            {trainingWeek > 0 && (
+              <p className="num text-[12.5px] text-dim">
+                Week {trainingWeek} · Day {trainingDay}
+              </p>
+            )}
+          </div>
+        </div>
+      </header>
       <StaleBanner show={stale} />
 
       <div className="-mx-4 mb-5 flex justify-between border-b border-line px-4 pb-4" aria-hidden>

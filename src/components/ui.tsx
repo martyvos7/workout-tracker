@@ -63,12 +63,12 @@ export function PageHeader({ title, subtitle, action, back }: { title: string; s
   );
 }
 
-export function Logo({ className, size = "sm" }: { className?: string; size?: "sm" | "lg" }) {
+export function Logo({ className, size = "sm", align = "end" }: { className?: string; size?: "sm" | "lg"; align?: "start" | "end" }) {
   const lg = size === "lg";
   const { user } = useAuth();
   const byline = displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn";
   return (
-    <div aria-label={`SCARSPLIT ${byline}`} role="img" className={cx("flex shrink-0 select-none flex-col items-end leading-none", className)}>
+    <div aria-label={`SCARSPLIT ${byline}`} role="img" className={cx("flex shrink-0 select-none flex-col leading-none", align === "start" ? "items-start" : "items-end", className)}>
       <span
         aria-hidden
         className={cx(
