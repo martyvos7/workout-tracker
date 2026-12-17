@@ -9,12 +9,12 @@ export function cx(...c: (string | false | null | undefined)[]) {
 }
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
-const btnBase = "inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none select-none";
+const btnBase = "inline-flex items-center justify-center gap-2 rounded-xl font-semibold tracking-tight transition active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none select-none";
 const btnVariants: Record<BtnVariant, string> = {
-  primary: "bg-accent text-accent-ink",
-  secondary: "bg-surface-2 text-ink border border-line",
+  primary: "bg-accent text-accent-ink shadow-[0_8px_24px_-10px_rgba(239,35,60,0.7)]",
+  secondary: "bg-transparent text-ink border border-line hover:bg-surface",
   ghost: "text-ink hover:bg-surface-2",
-  danger: "bg-danger/15 text-danger border border-danger/30",
+  danger: "bg-transparent text-danger border border-danger/40",
 };
 const btnSizes = { md: "min-h-12 px-4 text-base", lg: "min-h-14 px-5 text-lg", sm: "min-h-11 px-3 text-sm" };
 
@@ -37,7 +37,7 @@ export function LinkButton({ href, variant = "secondary", size = "md", className
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx("rounded-3xl border border-line bg-surface p-4", className)} {...rest}>
+    <div className={cx("rounded-2xl border border-line bg-surface p-4", className)} {...rest}>
       {children}
     </div>
   );
@@ -45,16 +45,16 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 
 export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode; back?: string }) {
   return (
-    <header className="pt-safe sticky top-0 z-20 -mx-4 mb-4 border-b border-line/60 bg-bg/90 px-4 backdrop-blur">
-      <div className="flex min-h-16 items-center gap-2 py-2">
+    <header className="pt-safe sticky top-0 z-20 -mx-4 mb-5 bg-bg/85 px-4 backdrop-blur-xl">
+      <div className="flex min-h-16 items-center gap-2 pb-2 pt-3">
         {back && (
           <Link href={back} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2">
             ‹
           </Link>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold tracking-tight">{title}</h1>
-          {subtitle && <div className="truncate text-sm text-muted">{subtitle}</div>}
+          <h1 className="truncate text-[28px] font-bold leading-tight tracking-[-0.02em]">{title}</h1>
+          {subtitle && <div className="truncate text-[13px] text-muted">{subtitle}</div>}
         </div>
         {action}
         {!back && <Logo className="ml-1" />}
@@ -78,7 +78,7 @@ export function Logo({ className, size = "sm" }: { className?: string; size?: "s
       >
         SCARSPLIT
       </span>
-      <span aria-hidden className={cx("font-semibold lowercase tracking-[0.2em] text-muted", lg ? "mt-1 text-xs" : "mt-0.5 text-[8px]")}>
+      <span aria-hidden className={cx("font-medium lowercase tracking-[0.08em] text-dim", lg ? "mt-1 text-xs" : "mt-0.5 text-[8px]")}>
         {byline}
       </span>
     </div>
@@ -96,7 +96,7 @@ export function Spinner({ label = "Loading" }: { label?: string }) {
 
 export function EmptyState({ title, body, action }: { title: string; body?: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-line px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-line px-6 py-10 text-center">
       <p className="text-lg font-semibold">{title}</p>
       {body && <div className="max-w-sm text-sm text-muted">{body}</div>}
       {action}
@@ -107,7 +107,7 @@ export function EmptyState({ title, body, action }: { title: string; body?: Reac
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const msg = (error as { message?: string })?.message ?? String(error);
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 rounded-3xl border border-danger/30 bg-danger/10 px-6 py-8 text-center">
+    <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-6 py-8 text-center">
       <p className="font-semibold text-danger">Something went wrong</p>
       <p className="text-sm text-muted">{msg}</p>
       {onRetry && (
@@ -134,11 +134,11 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export const inputCls = "min-h-12 w-full rounded-2xl border border-line bg-surface-2 px-4 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none";
+export const inputCls = "min-h-12 w-full rounded-xl border border-line bg-surface-2 px-4 text-base text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none";
 
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-2xl bg-surface-2 p-1">
+    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-xl bg-surface-2 p-1">
       {options.map((o) => (
         <button
           key={o.value}

@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { Stepper } from "@/components/Stepper";
 import { SyncBadge } from "@/components/SyncBadge";
-import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, LinkButton, Sheet, Spinner, inputCls } from "@/components/ui";
+import { Button, ConfirmButton, cx, EmptyState, ErrorState, LinkButton, Sheet, Spinner, inputCls } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fetchExerciseSets, getExercises } from "@/lib/data";
 import { fmtDate, relativeDays } from "@/lib/dates";
@@ -272,52 +272,48 @@ function Workout() {
   }
 
   const doneSets = s.items.reduce((a, it) => a + it.sets.filter((x) => x.is_completed).length, 0);
+  const totalSets = s.items.reduce((a, it) => a + it.sets.length, 0);
+  const live = totals(s);
+  const later = s.items.map((it, i) => ({ it, i })).filter(({ i }) => i > idx);
+  const earlier = s.items.map((it, i) => ({ it, i })).filter(({ i }) => i < idx);
 
   return (
-    <div>
+    <div className="pb-6">
       {/* Header */}
-      <header className="pt-safe sticky top-0 z-30 -mx-4 border-b border-line/60 bg-bg/95 px-4 backdrop-blur">
-        <div className="flex min-h-16 items-center gap-2">
-          <Link href="/" aria-label="Back to Today (workout stays open)" className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted">
-            ‹
+      <header className="pt-safe sticky top-0 z-30 -mx-4 bg-bg/95 backdrop-blur-xl">
+        <div className="flex min-h-16 items-center gap-2 px-4">
+          <Link href="/" aria-label="Back to Today (workout stays open)" className="-ml-1 grid size-11 place-items-center rounded-full bg-surface-2 text-muted active:bg-line">
+            <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M6 9l6 6 6-6" />
+            </svg>
           </Link>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-bold">{s.session.name}</p>
-            <div className="flex items-center gap-2 text-xs text-muted">
-              <span>
-                {doneSets} sets
-              </span>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="truncate text-base font-bold tracking-[-0.01em]">{s.session.name}</p>
+            <div className="flex items-center justify-center gap-2 text-xs text-dim">
+              {s.items.length > 0 && (
+                <span className="num">
+                  Exercise {idx + 1} of {s.items.length}
+                </span>
+              )}
               <SyncBadge inline />
             </div>
           </div>
-          <Button variant="primary" size="sm" onClick={() => setSheet("finish")}>
+          <button type="button" onClick={() => setSheet("finish")} className="min-h-11 px-1 text-sm font-bold text-accent active:opacity-70">
             Finish
-          </Button>
+          </button>
         </div>
-        {/* Exercise jump strip */}
-        {s.items.length > 0 && (
-          <nav aria-label="Exercises" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-3">
-            {s.items.map((it, i) => {
-              const done = it.sets.filter((x) => x.is_completed).length;
-              return (
-                <button
-                  key={it.se.id}
-                  onClick={() => goTo(i)}
-                  aria-current={i === idx ? "step" : undefined}
-                  className={cx(
-                    "min-h-11 shrink-0 rounded-full border px-3 text-sm font-semibold",
-                    i === idx ? "border-accent bg-accent/15 text-ink" : "border-line text-muted",
-                    it.se.status === "skipped" && "line-through opacity-60",
-                  )}
-                >
-                  {i + 1}. {it.exercise.name.length > 18 ? it.exercise.name.slice(0, 17) + "…" : it.exercise.name}
-                  {done > 0 && <span className="ml-1.5 text-accent">{done}✓</span>}
-                </button>
-              );
-            })}
-          </nav>
-        )}
+        {/* Progress hairline */}
+        <div className="h-0.5 bg-line" aria-hidden>
+          <i className="block h-0.5 bg-accent transition-[width]" style={{ width: `${totalSets ? Math.round((doneSets / totalSets) * 100) : 0}%` }} />
+        </div>
       </header>
+
+      {/* Live stats */}
+      <div className="-mx-4 grid grid-cols-3 border-b border-line">
+        <Stat label="Sets" value={String(doneSets)} of={String(totalSets)} />
+        <Stat label={`Volume ${units}`} value={Math.round(toDisplay(live.volume, units)).toLocaleString()} />
+        <Stat label="Exercises" value={String(live.exercises)} of={String(s.items.length)} />
+      </div>
 
       {!item ? (
         <div className="mt-6">
@@ -338,13 +334,13 @@ function Workout() {
       )}
 
       {/* Bottom actions */}
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-5 grid grid-cols-2 gap-2">
         <Button onClick={() => goTo(idx - 1)} disabled={idx === 0}>
-          ‹ Previous
+          Previous
         </Button>
         {idx < s.items.length - 1 ? (
           <Button variant="primary" onClick={() => goTo(idx + 1)}>
-            Next exercise ›
+            Next exercise
           </Button>
         ) : (
           <Button variant="primary" onClick={() => setSheet("finish")}>
@@ -352,10 +348,19 @@ function Workout() {
           </Button>
         )}
       </div>
-      <Button variant="ghost" className="mt-2 w-full" onClick={() => setSheet("add")}>
-        + Add exercise
-      </Button>
 
+      {/* Exercise list: jump to any exercise */}
+      {s.items.length > 1 && (
+        <nav aria-label="Exercises" className="mt-7">
+          {later.length > 0 && <ExerciseList title="Up next" rows={later} units={units} onGo={goTo} />}
+          {earlier.length > 0 && <ExerciseList title="Earlier" rows={earlier} units={units} onGo={goTo} className={later.length ? "mt-6" : ""} />}
+        </nav>
+      )}
+
+      <button type="button" onClick={() => setSheet("add")} className="mt-2 flex min-h-12 w-full items-center justify-center gap-1.5 border-b border-line text-sm font-semibold text-muted active:text-ink">
+        <PlusIcon />
+        Add exercise
+      </button>
 
       <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title="Add exercise">
         <ExercisePicker exercises={exercises} onPick={addExercise} excludeIds={s.items.map((i) => i.exercise.id)} />
@@ -388,7 +393,7 @@ function Workout() {
 
       <Sheet open={sheet === "finish"} onClose={() => setSheet(null)} title="Finish workout?">
         <FinishPreview s={s} units={units} />
-        <div className="mt-4 flex flex-col gap-2">
+        <div className="mt-5 flex flex-col gap-2">
           <Button variant="primary" size="lg" onClick={doFinish}>
             Finish & save
           </Button>
@@ -407,6 +412,97 @@ function Workout() {
   );
 }
 
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function CheckIcon({ bold }: { bold?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={bold ? 2.6 : 2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+function Stat({ label, value, of }: { label: string; value: string; of?: string }) {
+  return (
+    <div className="min-w-0 px-4 py-3 [&+&]:border-l [&+&]:border-line">
+      <p className="num truncate text-lg font-bold tracking-[-0.02em]">
+        {value}
+        {of !== undefined && <span className="font-semibold text-dim">/{of}</span>}
+      </p>
+      <p className="label mt-0.5 truncate text-[10.5px]">{label}</p>
+    </div>
+  );
+}
+
+/** "62.5 kg × 6, 6, 5" for uniform weights, otherwise "60 × 6, 62.5 × 5". Reps only: "12, 10 reps". */
+function fmtScheme(rows: { weight_kg: number; reps: number }[], units: Units, repsOnly: boolean) {
+  if (!rows.length) return null;
+  const reps = rows.map((r) => r.reps).join(", ");
+  if (repsOnly) return { w: null, rest: `${reps} reps` };
+  const same = rows.every((r) => r.weight_kg === rows[0].weight_kg);
+  if (same) return { w: rows[0].weight_kg === 0 ? "BW" : fmtWeight(rows[0].weight_kg, units), rest: ` × ${reps}` };
+  return { w: null, rest: rows.map((r) => `${fmtNumber(toDisplay(r.weight_kg, units))} × ${r.reps}`).join(", ") };
+}
+
+function ExerciseList({
+  title,
+  rows,
+  units,
+  onGo,
+  className,
+}: {
+  title: string;
+  rows: { it: LocalItem; i: number }[];
+  units: Units;
+  onGo: (i: number) => void;
+  className?: string;
+}) {
+  return (
+    <div className={className}>
+      <p className="label mb-1.5">{title}</p>
+      <ul>
+        {rows.map(({ it, i }) => {
+          const done = it.sets.filter((x) => x.is_completed).length;
+          const scheme = fmtScheme(it.sets, units, it.exercise.reps_only);
+          const skipped = it.se.status === "skipped";
+          return (
+            <li key={it.se.id} className="border-b border-line">
+              <button type="button" onClick={() => onGo(i)} className="flex min-h-[52px] w-full items-center gap-3.5 text-left active:bg-surface">
+                <span
+                  className={cx(
+                    "num grid size-[26px] shrink-0 place-items-center rounded-full text-[11.5px] font-bold",
+                    done > 0 ? "bg-surface-2 text-accent" : "border border-line text-dim",
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <span className={cx("min-w-0 flex-1 truncate text-[15px] font-medium", skipped && "text-dim line-through decoration-ink/20")}>{it.exercise.name}</span>
+                {done > 0 ? (
+                  <span className="num shrink-0 text-[12.5px] text-dim">
+                    <b className="font-semibold text-muted">{done}</b>/{it.sets.length} sets
+                  </span>
+                ) : (
+                  scheme && (
+                    <span className="num shrink-0 text-[12.5px] text-dim">
+                      {scheme.w && <b className="font-semibold text-muted">{scheme.w}</b>}
+                      {scheme.rest}
+                    </span>
+                  )
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 function ExerciseCard({
   it,
@@ -433,147 +529,202 @@ function ExerciseCard({
   const prev = it.history[0];
   const prevSets = prev ? prev.sets.filter((x) => x.is_completed) : [];
   const step = displayStep(it.se.increment_kg, units);
-  const recTone =
-    rec?.state === "increase" ? "border-accent/40 bg-accent/10" : rec?.state === "reduce" ? "border-warn/40 bg-warn/10" : "border-line bg-surface-2";
+  const repsOnly = it.exercise.reps_only;
+  const target = rec ? fmtScheme(rec.targets, units, repsOnly) : null;
+  const activeIdx = it.sets.findIndex((x) => !x.is_completed);
+  const cols = repsOnly ? "grid-cols-[30px_52px_1fr_44px]" : "grid-cols-[30px_52px_1fr_1fr_44px]";
 
   return (
-    <section aria-label={it.exercise.name} className="mt-4 flex flex-col gap-3">
+    <section aria-label={it.exercise.name} className="mt-5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className={cx("text-2xl font-bold leading-tight tracking-tight", it.se.status === "skipped" && "line-through opacity-60")}>{it.exercise.name}</h2>
-          <p className="text-sm text-muted">
-            {it.se.progression_mode === "manual" ? `${it.se.target_sets} sets` : `${it.se.target_sets} × ${it.se.min_reps === it.se.max_reps ? it.se.min_reps : `${it.se.min_reps}–${it.se.max_reps}`}`}
-            {it.exercise.reps_only ? (
+          <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{it.exercise.name}</h2>
+          <p className="mt-1 text-[13px] text-dim">
+            <span className="num">
+              {it.se.progression_mode === "manual" ? `${it.se.target_sets} sets` : `${it.se.target_sets} × ${it.se.min_reps === it.se.max_reps ? it.se.min_reps : `${it.se.min_reps}–${it.se.max_reps}`}`}
+            </span>
+            {repsOnly ? (
               " · bodyweight, reps only"
             ) : (
               <>
                 {" · +"}
-                {fmtWeight(it.se.increment_kg, units)} steps
+                <span className="num">{fmtWeight(it.se.increment_kg, units)}</span> steps
                 {it.exercise.is_bodyweight && " · weight = added load (negative = assistance)"}
               </>
             )}
           </p>
         </div>
-        <button onClick={onMenu} aria-label="Exercise options" className="grid size-11 place-items-center rounded-full border border-line text-xl text-muted">
-          ⋯
+        <button onClick={onMenu} aria-label="Exercise options" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
+          <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
+            <circle cx="5" cy="12" r="1.6" />
+            <circle cx="12" cy="12" r="1.6" />
+            <circle cx="19" cy="12" r="1.6" />
+          </svg>
         </button>
       </div>
 
-      {/* Previous performance */}
-      <Card className="p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Last time{prev ? ` · ${fmtDate(prev.date)} (${relativeDays(prev.date)})` : ""}</p>
-        {prev ? (
-          <p className="num mt-1 text-base font-semibold">
-            {prevSets.map((x, i) => (
-              <span key={i} className={cx("mr-2 inline-block", x.set_type !== "working" && "text-muted")}>
-                {fmtSet(x.weight_kg, x.reps, units)}
-                {x.set_type !== "working" && <sup className="ml-0.5 text-[10px]">{SET_TYPES.find((t) => t.value === x.set_type)?.short}</sup>}
-                {i < prevSets.length - 1 ? "," : ""}
-              </span>
-            ))}
-          </p>
-        ) : (
-          <p className="mt-1 text-sm text-muted">No history yet.</p>
+      {/* Target + last time */}
+      <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        {target && (
+          <span className="num rounded-md bg-accent/15 px-2 py-1 text-[13px] font-semibold text-[#ff8a80]">
+            Target {target.w}
+            {target.rest}
+          </span>
         )}
-      </Card>
+        <span className="num text-[12.5px] text-dim">
+          {prev ? (
+            <>
+              Last{" "}
+              <b className="font-semibold text-muted">
+                {prevSets.map((x, i) => (
+                  <span key={i} className={cx(x.set_type !== "working" && "font-normal text-dim")}>
+                    {fmtSet(x.weight_kg, x.reps, units)}
+                    {x.set_type !== "working" && <sup className="ml-0.5 text-[9px]">{SET_TYPES.find((t) => t.value === x.set_type)?.short}</sup>}
+                    {i < prevSets.length - 1 ? ", " : ""}
+                  </span>
+                ))}
+              </b>
+              {" · "}
+              {fmtDate(prev.date)} ({relativeDays(prev.date)})
+            </>
+          ) : (
+            "No history yet"
+          )}
+        </span>
+      </div>
 
-      {/* Recommendation */}
+      {/* Recommendation detail */}
       {rec && (
-        <div className={cx("rounded-3xl border p-3", recTone)}>
+        <div className="mt-2">
           <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Today&apos;s target · {rec.title}</p>
-              <p className="mt-1 font-semibold">{rec.message}</p>
-            </div>
-            <button onClick={() => setWhy((w) => !w)} className="min-h-11 shrink-0 px-2 text-sm font-semibold text-accent" aria-expanded={why}>
+            <p className="text-[13px] text-muted">
+              <span className={cx("font-semibold", rec.state === "reduce" ? "text-warn" : "text-ink")}>{rec.title}</span>
+              {" · "}
+              {rec.message}
+            </p>
+            <button onClick={() => setWhy((w) => !w)} className="-my-2 min-h-11 shrink-0 px-1 text-[13px] font-semibold text-muted underline decoration-line underline-offset-4" aria-expanded={why}>
               Why?
             </button>
           </div>
           {why && (
-            <p className="mt-2 text-sm text-muted">
+            <p className="mt-1 text-[13px] text-dim">
               {rec.reason} Suggestions are pre-filled below; change any number to override.
             </p>
           )}
         </div>
       )}
 
-      {/* Sets */}
-      <ol className="flex flex-col gap-2">
-        {it.sets.map((st, i) => {
-          const type = SET_TYPES.find((t) => t.value === st.set_type)!;
-          const target = rec?.targets[i];
-          return (
-            <li key={st.id} className={cx("rounded-3xl border p-2", st.is_completed ? "border-accent/40 bg-accent/5" : "border-line bg-surface")}>
-              <div className="mb-1.5 flex items-center justify-between px-1">
+      {/* Set table */}
+      <div className="mt-4">
+        <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)} aria-hidden>
+          <span>Set</span>
+          <span>Prev</span>
+          {!repsOnly && <span className="text-center">{units}</span>}
+          <span className="text-center">Reps</span>
+          <span />
+        </div>
+        <ol>
+          {it.sets.map((st, i) => {
+            const type = SET_TYPES.find((t) => t.value === st.set_type)!;
+            // Compare like with like: the Nth working set against last time's Nth working set.
+            const nth = it.sets.slice(0, i).filter((x) => x.set_type === st.set_type).length;
+            const p = prevSets.filter((x) => x.set_type === st.set_type)[nth];
+            const isActive = i === activeIdx;
+            return (
+              <li key={st.id} className={cx("grid min-h-[62px] items-center gap-2 border-b border-line py-2", cols)}>
                 <button
-                  className="min-h-9 rounded-full px-2 text-xs font-bold uppercase tracking-wide text-muted"
+                  className={cx(
+                    "num -ml-1 flex min-h-11 flex-col items-start justify-center px-1 text-sm font-bold",
+                    st.is_completed ? "text-accent" : isActive ? "text-ink" : "text-muted",
+                  )}
                   onClick={() => {
                     const n = SET_TYPES[(SET_TYPES.findIndex((t) => t.value === st.set_type) + 1) % SET_TYPES.length];
                     onSet(st, { set_type: n.value });
                   }}
                   aria-label={`Set ${i + 1} type: ${type.label}. Tap to change.`}
                 >
-                  Set {i + 1}
-                  {st.set_type !== "working" && <span className="ml-1.5 rounded bg-warn/20 px-1.5 py-0.5 text-warn">{type.label}</span>}
+                  {i + 1}
+                  {st.set_type !== "working" && <span className="text-[10px] font-bold leading-none text-warn">{type.short}</span>}
                 </button>
-                <div className="flex items-center gap-1">
-                  {target && st.set_type === "working" && (
-                    <span className="num text-xs text-muted">
-                      target {it.exercise.reps_only ? `${target.reps} reps` : `${fmtNumber(toDisplay(target.weight_kg, units))} × ${target.reps}`}
-                    </span>
-                  )}
+                <div className="flex min-w-0 flex-col items-start">
+                  <span className="num truncate text-[12.5px] text-dim">{p ? (repsOnly ? `${p.reps}` : `${p.weight_kg === 0 ? "BW" : fmtNumber(toDisplay(p.weight_kg, units))} × ${p.reps}`) : "–"}</span>
                   {!st.is_completed && (
-                    <button onClick={() => onRemoveSet(st)} aria-label={`Remove set ${i + 1}`} className="grid size-9 place-items-center rounded-full text-muted">
-                      ✕
+                    <button onClick={() => onRemoveSet(st)} aria-label={`Remove set ${i + 1}`} className="-ml-1 min-h-6 px-1 text-[11px] font-medium text-dim active:text-ink">
+                      Remove
                     </button>
                   )}
                 </div>
-              </div>
-              <div className={cx("grid items-stretch gap-2", it.exercise.reps_only ? "grid-cols-[1fr_auto]" : "grid-cols-[1fr_1fr_auto]")}>
-                {!it.exercise.reps_only && <Stepper
-                  label={`Set ${i + 1} weight (${units})`}
-                  value={toDisplay(st.weight_kg, units)}
-                  step={step}
-                  min={-500}
-                  max={units === "kg" ? 1000 : 2200}
-                  suffix={units}
+                {!repsOnly && (
+                  <Stepper
+                    variant="cell"
+                    active={isActive}
+                    label={`Set ${i + 1} weight (${units})`}
+                    value={toDisplay(st.weight_kg, units)}
+                    step={step}
+                    min={-500}
+                    max={units === "kg" ? 1000 : 2200}
+                    suffix={units}
+                    done={st.is_completed}
+                    onChange={(v) => onSet(st, { weight_kg: fromDisplay(v, units) })}
+                  />
+                )}
+                <Stepper
+                  variant="cell"
+                  active={isActive && repsOnly}
+                  label={`Set ${i + 1} reps`}
+                  value={st.reps}
+                  step={1}
+                  min={0}
+                  max={200}
+                  decimals={0}
+                  suffix="reps"
                   done={st.is_completed}
-                  onChange={(v) => onSet(st, { weight_kg: fromDisplay(v, units) })}
-                />}
-                <Stepper label={`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix="reps" done={st.is_completed} onChange={(v) => onSet(st, { reps: v })} />
+                  onChange={(v) => onSet(st, { reps: v })}
+                />
                 <button
                   onClick={() => onToggle(st)}
                   aria-pressed={st.is_completed}
                   aria-label={st.is_completed ? `Set ${i + 1} done. Tap to undo.` : `Complete set ${i + 1}`}
                   disabled={!st.is_completed && st.reps <= 0}
                   className={cx(
-                    "grid w-14 place-items-center rounded-2xl text-2xl font-black transition active:scale-95 disabled:opacity-30",
-                    st.is_completed ? "bg-accent text-accent-ink" : "border-2 border-line bg-surface-2 text-muted",
+                    "grid size-11 place-items-center rounded-[10px] transition active:scale-95 disabled:opacity-30",
+                    st.is_completed ? "bg-accent text-accent-ink" : "border-[1.5px] border-ink/15 text-dim",
                   )}
                 >
-                  ✓
+                  <CheckIcon bold={st.is_completed} />
                 </button>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      <Button onClick={onAddSet}>+ Add set</Button>
+              </li>
+            );
+          })}
+        </ol>
+        <button type="button" onClick={onAddSet} className="flex min-h-12 w-full items-center justify-center gap-1.5 border-b border-line text-sm font-semibold text-muted active:text-ink">
+          <PlusIcon />
+          Add set
+        </button>
+      </div>
 
       {/* Optional flags & notes, kept unobtrusive */}
-      <div className="flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         <Toggle on={it.se.felt_hard} onClick={() => onItem({ felt_hard: !it.se.felt_hard })} label="Felt unusually hard" />
         <Toggle on={it.se.hold_load} onClick={() => onItem({ hold_load: !it.se.hold_load })} label="Hold weight next time" />
-        <Toggle on={showNotes} onClick={() => setShowNotes((v) => !v)} label={it.se.notes ? "Note ✎" : "Add note"} />
+        <Toggle on={showNotes} onClick={() => setShowNotes((v) => !v)} label={it.se.notes ? "Edit note" : "Add note"} />
       </div>
-      {showNotes && <NoteField value={it.se.notes ?? ""} onSave={(v) => onItem({ notes: v || null })} />}
+      {showNotes && (
+        <div className="mt-3">
+          <NoteField value={it.se.notes ?? ""} onSave={(v) => onItem({ notes: v || null })} />
+        </div>
+      )}
     </section>
   );
 }
 
 function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
   return (
-    <button onClick={onClick} aria-pressed={on} className={cx("min-h-11 rounded-full border px-3 text-sm font-medium", on ? "border-accent/50 bg-accent/15 text-ink" : "border-line text-muted")}>
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className={cx("min-h-11 rounded-full border px-3.5 text-[13px] font-medium transition-colors", on ? "border-ink/30 bg-surface-2 text-ink" : "border-line text-dim active:text-ink")}
+    >
       {label}
     </button>
   );
@@ -607,16 +758,23 @@ function totals(s: LocalSession) {
   return { sets, volume, exercises };
 }
 
+function StatRow({ s, units }: { s: LocalSession; units: Units }) {
+  const t = totals(s);
+  return (
+    <div className="grid grid-cols-3 border-y border-line">
+      <Mini label="Exercises" value={String(t.exercises)} />
+      <Mini label="Sets" value={String(t.sets)} />
+      <Mini label="Volume" value={fmtVolume(t.volume, units)} />
+    </div>
+  );
+}
+
 function FinishPreview({ s, units }: { s: LocalSession; units: Units }) {
   const t = totals(s);
   const unfinished = s.items.filter((it) => it.se.status !== "skipped" && it.sets.every((x) => !x.is_completed)).length;
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <Mini label="Exercises" value={String(t.exercises)} />
-        <Mini label="Sets" value={String(t.sets)} />
-        <Mini label="Volume" value={fmtVolume(t.volume, units)} />
-      </div>
+      <StatRow s={s} units={units} />
       {unfinished > 0 && <p className="text-sm text-warn">{unfinished} exercise{unfinished > 1 ? "s have" : " has"} no completed sets and will be marked skipped.</p>}
       {t.sets === 0 && <p className="text-sm text-muted">You haven&apos;t completed any sets yet.</p>}
     </div>
@@ -625,65 +783,63 @@ function FinishPreview({ s, units }: { s: LocalSession; units: Units }) {
 
 function Mini({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-surface-2 px-2 py-3">
-      <p className="num truncate text-lg font-bold">{value}</p>
-      <p className="text-xs text-muted">{label}</p>
+    <div className="min-w-0 py-3 pr-3 [&+&]:border-l [&+&]:border-line [&+&]:pl-4">
+      <p className="num truncate text-lg font-bold tracking-[-0.02em]">{value}</p>
+      <p className="label mt-0.5 truncate text-[10.5px]">{label}</p>
     </div>
   );
 }
 
 function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs: Record<string, PR[]>; onDone: () => void }) {
-  const t = totals(s);
   const prCount = Object.values(prs).reduce((a, l) => a + l.length, 0);
   return (
-    <div className="pt-safe flex flex-col gap-4 py-6">
+    <div className="pt-safe flex flex-col gap-6 py-6">
       <div>
-        <p className="text-sm font-semibold text-accent">{s.session.status === "completed" ? "Workout complete" : "Workout"}</p>
-        <h1 className="text-3xl font-bold tracking-tight">{s.session.name}</h1>
+        <p className="label">{s.session.status === "completed" ? "Workout complete" : "Workout"}</p>
+        <h1 className="mt-1 text-[34px] font-extrabold leading-tight tracking-[-0.035em]">{s.session.name}</h1>
       </div>
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <Mini label="Exercises" value={String(t.exercises)} />
-        <Mini label="Sets" value={String(t.sets)} />
-        <Mini label="Volume" value={fmtVolume(t.volume, units)} />
-      </div>
+      <StatRow s={s} units={units} />
       {prCount > 0 && (
-        <Card className="border-accent/40 bg-accent/10">
-          <p className="font-bold text-accent">
+        <div className="rounded-xl bg-accent/10 p-4">
+          <p className="num font-bold text-[#ff8a80]">
             {prCount} personal record{prCount > 1 ? "s" : ""}
           </p>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {s.items.flatMap((it) =>
               (prs[it.se.id] ?? []).map((p, i) => (
-                <li key={it.se.id + i}>
-                  <span className="font-semibold">{it.exercise.name}</span>: {p.label}, {fmtSet(p.weight_kg, p.reps, units)}
-                  {p.kind === "e1rm" && <span className="text-muted"> (est. {fmtWeight(p.value, units)})</span>}
+                <li key={it.se.id + i} className="num text-muted">
+                  <span className="font-semibold text-ink">{it.exercise.name}</span>: {p.label}, {fmtSet(p.weight_kg, p.reps, units)}
+                  {p.kind === "e1rm" && <span className="text-dim"> (est. {fmtWeight(p.value, units)})</span>}
                 </li>
               )),
             )}
           </ul>
-        </Card>
+        </div>
       )}
-      <ul className="flex flex-col gap-2">
-        {s.items.map((it) => {
-          const done = it.sets.filter((x) => x.is_completed);
-          return (
-            <li key={it.se.id}>
-              <Card className="p-3">
-                <p className="font-semibold">{it.exercise.name}</p>
+      <div>
+        <p className="label mb-1.5">Exercises</p>
+        <ul>
+          {s.items.map((it) => {
+            const done = it.sets.filter((x) => x.is_completed);
+            return (
+              <li key={it.se.id} className="border-b border-line py-3">
+                <p className="text-[15px] font-medium">{it.exercise.name}</p>
                 {done.length ? (
-                  <p className="num text-sm text-muted">{done.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")}</p>
+                  <p className="num mt-0.5 text-[13px] text-muted">{done.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")}</p>
                 ) : (
-                  <p className="text-sm text-muted">Skipped</p>
+                  <p className="mt-0.5 text-[13px] text-dim">Skipped</p>
                 )}
-              </Card>
-            </li>
-          );
-        })}
-      </ul>
-      <Button variant="primary" size="lg" onClick={onDone}>
-        Done
-      </Button>
-      <LinkButton href={`/history/session?id=${s.session.id}`}>View in history</LinkButton>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <div className="flex flex-col gap-2">
+        <Button variant="primary" size="lg" onClick={onDone}>
+          Done
+        </Button>
+        <LinkButton href={`/history/session?id=${s.session.id}`}>View in history</LinkButton>
+      </div>
     </div>
   );
 }

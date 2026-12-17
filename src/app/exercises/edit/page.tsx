@@ -1,7 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Button, Card, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Segmented, Spinner } from "@/components/ui";
+import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getExercises } from "@/lib/data";
 import { exerciseSchema, removeExercise, saveExercise } from "@/lib/plans";
@@ -37,16 +37,21 @@ function BuiltIn({ ex, units }: { ex: Exercise; units: Units }) {
   return (
     <>
       <PageHeader title={ex.name} subtitle="Built-in exercise" back="/exercises" />
-      <Card className="flex flex-col gap-2">
+      <div className="border-t border-line">
         <Row k="Muscles" v={ex.muscle_groups.join(", ") || "—"} />
         <Row k="Equipment" v={ex.equipment} />
         <Row k="Movement" v={ex.movement_type} />
         {ex.default_increment_kg && !ex.reps_only && <Row k="Default increment" v={fmtWeight(ex.default_increment_kg, units)} />}
         {ex.reps_only ? <Row k="Bodyweight" v="Reps only" /> : ex.is_bodyweight && <Row k="Bodyweight" v="Log added load (negative for assistance)" />}
-        {ex.instructions && <p className="text-sm text-muted">{ex.instructions}</p>}
-      </Card>
-      <p className="mt-3 text-sm text-muted">Built-in exercises can&apos;t be edited. Create a custom exercise for your own variation (e.g. a specific machine).</p>
-      <LinkButton href="/exercises/edit" className="mt-3 w-full">
+      </div>
+      {ex.instructions && (
+        <section className="mt-6">
+          <h2 className="label mb-2">Instructions</h2>
+          <p className="text-sm leading-relaxed text-muted">{ex.instructions}</p>
+        </section>
+      )}
+      <p className="mt-6 text-xs text-dim">Built-in exercises can&apos;t be edited. Create a custom exercise for your own variation (e.g. a specific machine).</p>
+      <LinkButton href="/exercises/edit" className="mt-4 w-full">
         Create custom exercise
       </LinkButton>
     </>
@@ -55,9 +60,9 @@ function BuiltIn({ ex, units }: { ex: Exercise; units: Units }) {
 
 function Row({ k, v }: { k: string; v: string }) {
   return (
-    <div className="flex justify-between gap-4 text-sm">
-      <span className="text-muted">{k}</span>
-      <span className="text-right font-medium capitalize">{v}</span>
+    <div className="flex min-h-12 items-center justify-between gap-4 border-b border-line text-[15px]">
+      <span className="text-dim">{k}</span>
+      <span className="text-right font-medium capitalize text-ink">{v}</span>
     </div>
   );
 }
@@ -152,18 +157,18 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
             ]}
           />
         </div>
-        <label className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 px-4">
+        <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3">
           <span>
             <span className="block font-medium">Bodyweight exercise</span>
-            <span className="block text-xs text-muted">Weight is logged as added load; use negative numbers for assistance.</span>
+            <span className="mt-0.5 block text-xs text-dim">Weight is logged as added load; use negative numbers for assistance.</span>
           </span>
           <input type="checkbox" className="size-6 accent-[var(--accent)]" checked={bodyweight} onChange={(e) => setBodyweight(e.target.checked)} />
         </label>
         {bodyweight && (
-          <label className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 px-4">
+          <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3">
             <span>
               <span className="block font-medium">Reps only</span>
-              <span className="block text-xs text-muted">No weight field; progress by adding reps.</span>
+              <span className="mt-0.5 block text-xs text-dim">No weight field; progress by adding reps.</span>
             </span>
             <input type="checkbox" className="size-6 accent-[var(--accent)]" checked={repsOnly} onChange={(e) => setRepsOnly(e.target.checked)} />
           </label>
@@ -179,12 +184,12 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
           <textarea className={`${inputCls} min-h-24 py-3`} value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={2000} placeholder="Seat height, grip, cues…" />
         </Field>
         {err && (
-          <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+          <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
             {err}
           </p>
         )}
         {info && (
-          <p role="status" className="rounded-2xl bg-warn/15 px-4 py-3 text-sm text-warn">
+          <p role="status" className="rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
             {info}
           </p>
         )}

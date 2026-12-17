@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ActionsSheet, NameSheet, ReorderButtons } from "@/components/RowActions";
-import { Button, Card, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
+import { IconMore, IconPlus } from "@/components/LineIcons";
+import { Button, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getPlanTree, type PlanTree } from "@/lib/data";
 import { createDay, deleteDay, duplicateDay, reorder, updateDay } from "@/lib/plans";
@@ -65,13 +66,14 @@ function SplitView() {
         back="/plan"
         action={
           <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-            + Day
+            <IconPlus className="size-4" />
+            Day
           </Button>
         }
       />
       <StaleBanner show={stale} />
       {opError && (
-        <p role="alert" className="mb-3 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+        <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {opError}
         </p>
       )}
@@ -86,41 +88,40 @@ function SplitView() {
           }
         />
       ) : (
-        <ul className="flex flex-col gap-2">
-          {days.map((d, i) => (
-            <li key={d.id}>
-              <Card className="flex items-center gap-2 p-2">
+        <section>
+          <h2 className="label mb-2">Workout days</h2>
+          <ul className="border-t border-line">
+            {days.map((d, i) => (
+              <li key={d.id} className="flex items-center gap-1 border-b border-line py-1">
                 <ReorderButtons index={i} count={days.length} label={d.name} onMove={(dir) => move(d, dir)} />
-                <Link href={`/plan/day?id=${d.id}`} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center">
-                  <span className="truncate text-lg font-bold">{d.name}</span>
-                  <span className="text-sm text-muted">
-                    {d.planned.length} exercise{d.planned.length === 1 ? "" : "s"}
+                <Link href={`/plan/day?id=${d.id}`} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center pl-1">
+                  <span className="truncate text-[17px] font-semibold tracking-[-0.01em]">{d.name}</span>
+                  <span className="text-[13px] text-muted">
+                    <span className="num font-medium text-ink">{d.planned.length}</span> exercise{d.planned.length === 1 ? "" : "s"}
                   </span>
                 </Link>
-                <button onClick={() => setMenu(d)} aria-label={`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-xl text-muted">
-                  ⋯
+                <button onClick={() => setMenu(d)} aria-label={`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-dim hover:bg-surface-2 hover:text-muted">
+                  <IconMore />
                 </button>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
-      {archived.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-2 text-sm font-semibold text-muted">Archived days</p>
-          <ul className="flex flex-col gap-2">
-            {archived.map((d) => (
-              <li key={d.id}>
-                <Card className="flex items-center gap-2 p-3 opacity-70">
-                  <span className="min-w-0 flex-1 truncate font-semibold">{d.name}</span>
-                  <button onClick={() => setMenu(d)} aria-label={`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-xl text-muted">
-                    ⋯
-                  </button>
-                </Card>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
+      )}
+      {archived.length > 0 && (
+        <section className="mt-6">
+          <h2 className="label mb-2">Archived days</h2>
+          <ul className="border-t border-line">
+            {archived.map((d) => (
+              <li key={d.id} className="flex min-h-14 items-center gap-2 border-b border-line">
+                <span className="min-w-0 flex-1 truncate font-medium text-muted">{d.name}</span>
+                <button onClick={() => setMenu(d)} aria-label={`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-dim hover:bg-surface-2 hover:text-muted">
+                  <IconMore />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <NameSheet

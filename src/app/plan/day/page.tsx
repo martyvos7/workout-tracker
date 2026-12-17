@@ -4,7 +4,8 @@ import { Suspense, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { ReorderButtons } from "@/components/RowActions";
 import { Stepper } from "@/components/Stepper";
-import { Button, Card, ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { IconChevronRight, IconPlus } from "@/components/LineIcons";
+import { Button, ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getExercises, getPlanTree } from "@/lib/data";
 import { addPlanned, deletePlanned, prescriptionSchema, reorder, updatePlanned } from "@/lib/plans";
@@ -90,13 +91,14 @@ function DayView() {
         back={`/plan/split?id=${split.id}`}
         action={
           <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
-            + Exercise
+            <IconPlus className="size-4" />
+            Exercise
           </Button>
         }
       />
       <StaleBanner show={stale} />
       {opError && (
-        <p role="alert" className="mb-3 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+        <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {opError}
         </p>
       )}
@@ -111,34 +113,38 @@ function DayView() {
           }
         />
       ) : (
-        <ul className="flex flex-col gap-2">
-          {planned.map((p, i) => {
-            const ex = exById.get(p.exercise_id);
-            return (
-              <li key={p.id}>
-                <Card className="flex items-center gap-2 p-2">
+        <section>
+          <h2 className="label mb-2">
+            <span className="num">{planned.length}</span> exercise{planned.length === 1 ? "" : "s"}
+          </h2>
+          <ul className="border-t border-line">
+            {planned.map((p, i) => {
+              const ex = exById.get(p.exercise_id);
+              return (
+                <li key={p.id} className="flex items-center gap-1 border-b border-line py-1">
                   <ReorderButtons index={i} count={planned.length} label={ex?.name ?? "exercise"} onMove={(d) => move(p, d)} />
-                  <button onClick={() => setEditing(p)} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center text-left" aria-label={`Edit ${ex?.name ?? "exercise"} targets`}>
-                    <span className="truncate font-bold">
+                  <button onClick={() => setEditing(p)} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center pl-1 text-left" aria-label={`Edit ${ex?.name ?? "exercise"} targets`}>
+                    <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">
                       {ex?.name ?? "Unknown exercise"}
-                      {ex?.archived_at && <span className="ml-1 text-xs font-normal text-muted">(archived)</span>}
+                      {ex?.archived_at && <span className="ml-1 text-xs font-normal text-dim">(archived)</span>}
                     </span>
-                    <span className="truncate text-sm text-muted">
-                      {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`} · {modeLabel(p.progression_mode)}
-                      {!ex?.reps_only && ` · +${fmtWeight(p.increment_kg, units)}`}
+                    <span className="num truncate text-[13px] text-muted">
+                      <span className="font-semibold text-ink">
+                        {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`}
+                      </span>
+                      <span className="text-dim"> · {modeLabel(p.progression_mode)}</span>
+                      {!ex?.reps_only && <span className="text-dim">{` · +${fmtWeight(p.increment_kg, units)}`}</span>}
                     </span>
                   </button>
-                  <span className="pr-2 text-muted" aria-hidden>
-                    ›
-                  </span>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
+                  <IconChevronRight className="mr-1 size-4 text-dim" />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="mt-5 flex flex-col gap-2">
         <Button variant="primary" size="lg" onClick={start} disabled={starting || planned.length === 0}>
           {starting ? "Starting…" : "Start this workout"}
         </Button>
@@ -214,7 +220,7 @@ function PrescriptionForm({ p, units, repsOnly, onSave, onRemove }: { p: Planned
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="mb-1.5 text-sm font-medium text-muted">Progression</p>
+        <p className="label mb-2">Progression</p>
         <Segmented
           label="Progression method"
           value={v.progression_mode}
@@ -225,7 +231,7 @@ function PrescriptionForm({ p, units, repsOnly, onSave, onRemove }: { p: Planned
             { value: "manual", label: "Manual" },
           ]}
         />
-        <p className="mt-1.5 text-xs text-muted">
+        <p className="mt-2 text-xs text-dim">
           {v.progression_mode === "double"
             ? "Keep the weight while you build reps; add weight once every set hits the top of the range."
             : v.progression_mode === "fixed"
@@ -273,7 +279,7 @@ function PrescriptionForm({ p, units, repsOnly, onSave, onRemove }: { p: Planned
         {busy ? "Saving…" : "Save targets"}
       </Button>
       <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
-      <p className="text-xs text-muted">Removing it from the plan keeps all past history for this exercise.{!repsOnly && ` Step size for the +/- buttons is about ${displayStep(fromDisplay(v.increment, units), units)} ${units}.`}</p>
+      <p className="text-xs text-dim">Removing it from the plan keeps all past history for this exercise.{!repsOnly && ` Step size for the +/- buttons is about ${displayStep(fromDisplay(v.increment, units), units)} ${units}.`}</p>
     </div>
   );
 }
@@ -281,7 +287,7 @@ function PrescriptionForm({ p, units, repsOnly, onSave, onRemove }: { p: Planned
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-sm font-medium text-muted">{label}</p>
+      <p className="label mb-2">{label}</p>
       {children}
     </div>
   );

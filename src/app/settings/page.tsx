@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 import { Stepper } from "@/components/Stepper";
-import { Button, Card, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
+import { Button, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
 import type { Profile, Units } from "@/lib/types";
@@ -61,11 +61,11 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" subtitle={saved ? "Saved" : `Signed in as ${displayLogin(user.email)}`} />
       {err && (
-        <p role="alert" className="mb-3 rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+        <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {err}
         </p>
       )}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-8">
         <Section title="Display">
           <Segmented
             label="Theme"
@@ -117,7 +117,7 @@ export default function SettingsPage() {
               ]}
             />
           </Row>
-          <p className="text-xs text-muted">
+          <p className="text-xs leading-relaxed text-dim">
             {(profile.progression_style ?? "push") === "push"
               ? "Push me: adds a rep to every set when building, aims for more reps after a weight jump, and allows bigger jumps on big lifts when you've improved two sessions in a row."
               : profile.progression_style === "standard"
@@ -128,7 +128,7 @@ export default function SettingsPage() {
           <Row label="Suggest reducing after this many regressions in a row">
             <Stepper label="Regressions before reduce" value={profile.regressions_before_reduce} step={1} min={0} max={10} decimals={0} suffix={profile.regressions_before_reduce === 0 ? "never" : "sessions"} onChange={(v) => save({ regressions_before_reduce: v })} />
           </Row>
-          <p className="text-xs text-muted">
+          <p className="text-xs leading-relaxed text-dim">
             A regression is a session where working volume dropped 10% or more without a weight increase. One bad day only means &quot;repeat the target&quot;. Set to 0 to never suggest reducing.
           </p>
         </Section>
@@ -145,11 +145,12 @@ export default function SettingsPage() {
               ]}
             />
           </Row>
-          <p className="text-xs text-muted">Scores each workout out of 100 in History, strictly, on hitting your targets and beating last time.</p>
+          <p className="text-xs leading-relaxed text-dim">Scores each workout out of 100 in History, strictly, on hitting your targets and beating last time.</p>
         </Section>
 
         <Section title="Sync">
-          <p className="text-xs text-muted">
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <span aria-hidden className={`size-1.5 rounded-full ${sync.state === "offline" || sync.state === "error" ? "bg-warn" : sync.pending ? "bg-muted" : "bg-dim"}`} />
             Sync: {sync.state === "offline" ? "offline" : sync.state === "error" ? "problem, retrying" : sync.pending ? "saving" : "up to date"}
             {sync.pending > 0 && ` · ${sync.pending} change${sync.pending > 1 ? "s" : ""} waiting`}
           </p>
@@ -158,7 +159,7 @@ export default function SettingsPage() {
         <Section title="Account">
           {signOutBlocked ? (
             <div className="flex flex-col gap-2">
-              <p className="rounded-2xl bg-warn/15 px-4 py-3 text-sm text-warn">
+              <p className="rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
                 {sync.pending} change{sync.pending === 1 ? " hasn't" : "s haven't"} synced yet. Signing out now will delete {sync.pending === 1 ? "it" : "them"} from this device. Reconnect and wait for &quot;Saved&quot; to keep them.
               </p>
               <ConfirmButton label="Sign out anyway" confirmLabel="Tap again: lose unsynced changes" onConfirm={() => doSignOut(true)} />
@@ -169,7 +170,7 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        <p className="pb-4 text-center text-xs text-muted">SCARSPLIT {displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn"} v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
+        <p className="num pb-4 text-center text-xs text-dim">SCARSPLIT {displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn"} v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
       </div>
     </>
   );
@@ -177,17 +178,17 @@ export default function SettingsPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card>
-      <h2 className="mb-3 text-lg font-bold">{title}</h2>
-      <div className="flex flex-col gap-3">{children}</div>
-    </Card>
+    <section>
+      <h2 className="label mb-3 border-b border-line pb-2">{title}</h2>
+      <div className="flex flex-col gap-4">{children}</div>
+    </section>
   );
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-muted">{label}</span>
+      <span className="text-sm font-medium text-ink">{label}</span>
       {children}
     </div>
   );

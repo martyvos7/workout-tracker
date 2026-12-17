@@ -17,6 +17,8 @@ export function Stepper({
   suffix,
   disabled,
   done,
+  variant = "default",
+  active,
 }: {
   value: number;
   onChange: (v: number) => void;
@@ -28,6 +30,10 @@ export function Stepper({
   suffix?: string;
   disabled?: boolean;
   done?: boolean;
+  /** "cell": compact table cell for the workout set table (big number, small -/+). */
+  variant?: "default" | "cell";
+  /** Highlights the control as the current input (red outline). */
+  active?: boolean;
 }) {
   const fmt = (v: number) => {
     const r = Math.round(v * 10 ** decimals) / 10 ** decimals;
@@ -56,34 +62,69 @@ export function Stepper({
     onChange(v);
   };
 
+  const input = (
+    <input
+      aria-label={label}
+      inputMode={decimals > 0 ? "decimal" : "numeric"}
+      enterKeyHint="done"
+      disabled={disabled}
+      value={text}
+      onFocus={(e) => {
+        setFocused(true);
+        e.currentTarget.select();
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        commit(e.currentTarget.value);
+      }}
+      onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+      onChange={(e) => setText(e.target.value)}
+      className={cx(
+        "num w-full min-w-0 bg-transparent text-center font-bold leading-tight tracking-[-0.02em] text-ink focus:outline-none",
+        variant === "cell" ? (text.length > 4 ? "text-base" : "text-[19px]") : text.length > 4 ? "text-xl" : "text-2xl",
+      )}
+    />
+  );
+  const btn = "shrink-0 font-medium text-dim transition active:text-ink active:bg-line disabled:opacity-30";
+
+  if (variant === "cell") {
+    return (
+      <div
+        className={cx(
+          "flex h-12 items-stretch overflow-hidden rounded-[10px] border transition-colors focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgba(239,35,60,0.18)]",
+          done ? "border-transparent bg-transparent" : active ? "border-accent bg-accent/[0.06] shadow-[0_0_0_3px_rgba(239,35,60,0.18)]" : "border-line bg-surface-2",
+        )}
+      >
+        <button type="button" aria-label={`Decrease ${label}`} disabled={disabled} onClick={() => bump(-1)} className={cx(btn, "w-7 text-lg", done && "opacity-40")}>
+          −
+        </button>
+        <label className="flex min-w-0 flex-1 items-center justify-center">
+          <span className="sr-only">{label}</span>
+          {input}
+        </label>
+        <button type="button" aria-label={`Increase ${label}`} disabled={disabled} onClick={() => bump(1)} className={cx(btn, "w-7 text-lg", done && "opacity-40")}>
+          +
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className={cx("flex items-stretch overflow-hidden rounded-2xl border", done ? "border-accent/40 bg-accent/10" : "border-line bg-surface-2")}>
-      <button type="button" aria-label={`Decrease ${label}`} disabled={disabled} onClick={() => bump(-1)} className="w-10 shrink-0 text-2xl font-semibold text-muted active:bg-line/50 disabled:opacity-30">
+    <div
+      className={cx(
+        "flex min-h-14 items-stretch overflow-hidden rounded-xl border transition-colors focus-within:border-accent",
+        done ? "border-accent/40 bg-accent/10" : active ? "border-accent" : "border-line bg-surface-2",
+      )}
+    >
+      <button type="button" aria-label={`Decrease ${label}`} disabled={disabled} onClick={() => bump(-1)} className={cx(btn, "w-11 text-2xl")}>
         −
       </button>
       <label className="flex min-w-0 flex-1 flex-col items-center justify-center py-1">
         <span className="sr-only">{label}</span>
-        <input
-          aria-label={label}
-          inputMode={decimals > 0 ? "decimal" : "numeric"}
-          enterKeyHint="done"
-          disabled={disabled}
-          value={text}
-          onFocus={(e) => {
-            setFocused(true);
-            e.currentTarget.select();
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            commit(e.currentTarget.value);
-          }}
-          onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-          onChange={(e) => setText(e.target.value)}
-          className={cx("num w-full min-w-0 bg-transparent text-center font-bold leading-tight text-ink focus:outline-none", text.length > 4 ? "text-xl" : "text-2xl")}
-        />
-        {suffix && <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">{suffix}</span>}
+        {input}
+        {suffix && <span className="label text-[10px]">{suffix}</span>}
       </label>
-      <button type="button" aria-label={`Increase ${label}`} disabled={disabled} onClick={() => bump(1)} className="w-10 shrink-0 text-2xl font-semibold text-muted active:bg-line/50 disabled:opacity-30">
+      <button type="button" aria-label={`Increase ${label}`} disabled={disabled} onClick={() => bump(1)} className={cx(btn, "w-11 text-2xl")}>
         +
       </button>
     </div>

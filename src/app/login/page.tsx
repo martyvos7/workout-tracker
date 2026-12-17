@@ -53,7 +53,7 @@ export default function LoginPage() {
       <div>
         <Logo size="lg" className="mb-6 items-start" />
         <h1 className="sr-only">SCARSPLIT</h1>
-        <p className="mt-1 text-muted">Log sets in seconds. Always know your next target.</p>
+        <p className="mt-1 text-[15px] leading-relaxed text-muted">Log sets in seconds. Always know your next target.</p>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <Segmented
@@ -83,7 +83,7 @@ export default function LoginPage() {
           <input className={inputCls} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         {error && (
-          <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+          <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
             {error}
           </p>
         )}
@@ -91,7 +91,7 @@ export default function LoginPage() {
           {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
         </Button>
       </form>
-      <p className="text-center text-xs text-muted">Your training data is private to your account.</p>
+      <p className="text-center text-xs text-dim">Your training data is private to your account.</p>
     </main>
   );
 }

@@ -2,7 +2,8 @@
 import { searchExercises } from "@/lib/search";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Card, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
+import { IconChevronRight, IconPlus, IconSearch } from "@/components/LineIcons";
+import { cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getExercises } from "@/lib/data";
 import { useLoad } from "@/lib/useLoad";
@@ -33,13 +34,17 @@ export default function ExercisesPage() {
         back="/plan"
         action={
           <LinkButton href="/exercises/edit" variant="primary" size="sm">
-            + New
+            <IconPlus className="size-4" />
+            New
           </LinkButton>
         }
       />
       <StaleBanner show={stale} />
-      <div className="mb-3 flex flex-col gap-2">
-        <input className={inputCls} placeholder="Search name, muscle or equipment" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" />
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="relative">
+          <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-dim" />
+          <input className={cx(inputCls, "pl-10")} placeholder="Search name, muscle or equipment" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" />
+        </div>
         <div className="flex gap-2" role="radiogroup" aria-label="Filter">
           {(["all", "custom", ...(hasArchived ? ["archived"] : [])] as const).map((f) => (
             <button
@@ -47,7 +52,7 @@ export default function ExercisesPage() {
               role="radio"
               aria-checked={filter === f}
               onClick={() => setFilter(f as typeof filter)}
-              className={cx("min-h-11 rounded-full border px-4 text-sm font-semibold capitalize", filter === f ? "border-accent bg-accent/15 text-ink" : "border-line text-muted")}
+              className={cx("min-h-10 rounded-full border px-4 text-[13px] font-semibold capitalize transition", filter === f ? "border-accent/60 bg-accent/10 text-ink" : "border-line text-dim hover:text-muted")}
             >
               {f}
             </button>
@@ -65,22 +70,18 @@ export default function ExercisesPage() {
           }
         />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="border-t border-line">
           {list.map((e) => (
-            <li key={e.id}>
-              <Link href={`/exercises/edit?id=${e.id}`}>
-                <Card className="flex min-h-16 items-center gap-3 p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{e.name}</p>
-                    <p className="truncate text-sm text-muted">
-                      {e.muscle_groups.join(", ") || "—"} · {e.equipment}
-                    </p>
-                  </div>
-                  {e.is_custom && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent">Custom</span>}
-                  <span className="text-muted" aria-hidden>
-                    ›
-                  </span>
-                </Card>
+            <li key={e.id} className="border-b border-line">
+              <Link href={`/exercises/edit?id=${e.id}`} className="flex min-h-15 items-center gap-3 py-2 active:bg-surface">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-medium tracking-[-0.01em]">{e.name}</p>
+                  <p className="truncate text-[13px] capitalize text-dim">
+                    {e.muscle_groups.join(", ") || "—"} · {e.equipment}
+                  </p>
+                </div>
+                {e.is_custom && <span className="rounded-full border border-line px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">Custom</span>}
+                <IconChevronRight className="size-4 text-dim" />
               </Link>
             </li>
           ))}

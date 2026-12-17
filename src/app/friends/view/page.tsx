@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { Card, EmptyState, ErrorState, PageHeader, Spinner } from "@/components/ui";
+import { EmptyState, ErrorState, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, relativeDays } from "@/lib/dates";
 import { friendWorkouts } from "@/lib/friends";
@@ -33,27 +33,27 @@ function FriendView() {
       ) : !data || data.length === 0 ? (
         <EmptyState title="No workouts yet" body={`Finished workouts from ${username} show up here.`} />
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-8">
           {data.map((w) => (
             <li key={w.session_id}>
-              <Card>
-                <div className="min-w-0">
-                  <p className="truncate text-lg font-bold">{w.name}</p>
-                  <p className="text-sm text-muted">
-                    {fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })} · {relativeDays(w.started_at)}
-                  </p>
-                </div>
-                {w.exercises.length > 0 && (
-                  <ul className="mt-3 flex flex-col divide-y divide-line/60">
-                    {w.exercises.map((e, i) => (
-                      <li key={i} className="flex items-baseline justify-between gap-3 py-2">
-                        <span className="min-w-0 truncate font-medium">{e.name}</span>
-                        <span className="num shrink-0 text-sm text-muted">{e.reps.join(" · ")} reps</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Card>
+              <div className="flex min-w-0 items-baseline justify-between gap-3">
+                <p className="truncate text-[20px] font-bold tracking-[-0.02em]">{w.name}</p>
+                <p className="shrink-0 text-[13px] text-dim">
+                  {fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })} · {relativeDays(w.started_at)}
+                </p>
+              </div>
+              {w.exercises.length > 0 && (
+                <ul className="mt-3 border-t border-line">
+                  {w.exercises.map((e, i) => (
+                    <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line">
+                      <span className="min-w-0 truncate text-[15px] font-medium">{e.name}</span>
+                      <span className="num shrink-0 text-[13px] text-dim">
+                        <span className="font-semibold text-muted">{e.reps.join(" · ")}</span> reps
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

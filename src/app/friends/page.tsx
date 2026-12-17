@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
+import { IconChat, IconChevronRight } from "@/components/LineIcons";
+import { Button, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { type Friendship, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
@@ -61,8 +62,8 @@ export default function FriendsPage() {
   return (
     <>
       <PageHeader title="Friends" subtitle="See what your friends train" back="/" />
-      <div className="flex flex-col gap-4">
-        <Card>
+      <div className="flex flex-col gap-7">
+        <section>
           <form onSubmit={send} className="flex flex-col gap-3">
             <Field label="Add a friend">
               <input
@@ -85,9 +86,9 @@ export default function FriendsPage() {
                 {msg.text}
               </p>
             )}
-            <p className="text-xs text-muted">Friends see your exercises and reps. Your weights stay private.</p>
+            <p className="text-xs text-dim">Friends see your exercises and reps. Your weights stay private.</p>
           </form>
-        </Card>
+        </section>
 
         {loading && !data ? (
           <Spinner />
@@ -100,15 +101,15 @@ export default function FriendsPage() {
             {incoming.length > 0 && (
               <Section title="Requests">
                 {incoming.map((f) => (
-                  <Card key={f.id} className="flex items-center gap-2 p-3">
-                    <span className="min-w-0 flex-1 truncate font-bold">{label(f)}</span>
+                  <li key={f.id} className="flex min-h-16 items-center gap-2 border-b border-line">
+                    <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{label(f)}</span>
                     <Button size="sm" variant="primary" disabled={busy} onClick={() => act(() => respondFriendRequest(f.id, true))}>
                       Accept
                     </Button>
                     <Button size="sm" disabled={busy} onClick={() => act(() => respondFriendRequest(f.id, false))}>
                       Decline
                     </Button>
-                  </Card>
+                  </li>
                 ))}
               </Section>
             )}
@@ -116,25 +117,27 @@ export default function FriendsPage() {
             {friends.length > 0 && (
               <Section title="Friends">
                 {friends.map((f) => (
-                  <Card key={f.id} className="flex items-center gap-2 p-2">
-                    <Link href={`/friends/view?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`} className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-2">
-                      <span className="min-w-0 flex-1 truncate font-bold">{label(f)}</span>
-                      <span className="text-xl text-muted" aria-hidden>
-                        ›
-                      </span>
+                  <li key={f.id} className="flex min-h-16 items-center gap-2 border-b border-line">
+                    <Link href={`/friends/view?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`} className="flex min-h-14 min-w-0 flex-1 items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{label(f)}</span>
+                      <IconChevronRight className="size-4 text-dim" />
                     </Link>
                     <Link
                       href={`/friends/chat?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`}
                       aria-label={`Message ${label(f)}${unread?.[f.friend_id] ? `, ${unread[f.friend_id]} unread` : ""}`}
-                      className="relative grid min-h-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] px-4 text-sm font-bold text-white active:scale-95"
+                      className={cx(
+                        "relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 text-sm font-semibold active:scale-[0.98]",
+                        unread?.[f.friend_id] ? "text-ink" : "text-muted",
+                      )}
                     >
+                      <IconChat className="size-4" />
                       Message
                       {!!unread?.[f.friend_id] && (
-                        <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full border-2 border-surface bg-white px-1 text-[10px] font-bold text-[#c1121f]">{unread[f.friend_id]}</span>
+                        <span className="num absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-bg bg-accent px-1 text-[10px] font-bold text-accent-ink">{unread[f.friend_id]}</span>
                       )}
                     </Link>
                     <ConfirmButton size="sm" label="Remove" confirmLabel="Confirm" onConfirm={() => act(() => removeFriendship(f.id))} />
-                  </Card>
+                  </li>
                 ))}
               </Section>
             )}
@@ -142,13 +145,13 @@ export default function FriendsPage() {
             {outgoing.length > 0 && (
               <Section title="Sent">
                 {outgoing.map((f) => (
-                  <Card key={f.id} className="flex items-center gap-2 p-3">
-                    <span className="min-w-0 flex-1 truncate font-bold">{label(f)}</span>
-                    <span className="text-xs text-muted">Pending</span>
+                  <li key={f.id} className="flex min-h-16 items-center gap-3 border-b border-line">
+                    <span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-muted">{label(f)}</span>
+                    <span className="label">Pending</span>
                     <Button size="sm" disabled={busy} onClick={() => act(() => removeFriendship(f.id))}>
                       Cancel
                     </Button>
-                  </Card>
+                  </li>
                 ))}
               </Section>
             )}
@@ -161,9 +164,9 @@ export default function FriendsPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h2>
-      {children}
+    <section>
+      <h2 className="label mb-2">{title}</h2>
+      <ul className="border-t border-line">{children}</ul>
     </section>
   );
 }

@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { Button, cx, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
-import { fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
+import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { getActiveId, loadLocal, startSession } from "@/lib/workout";
@@ -85,34 +85,124 @@ export default function TodayPage() {
   const thisWeek = weeks.get(weekStart(new Date().toISOString())) ?? 0;
   const last28 = completed.filter((s) => Date.now() - new Date(s.started_at).getTime() < 28 * 86400000).length;
 
+  // Week strip (Mon–Sun) marking days with a completed session.
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const doneDays = new Set(completed.map((s) => new Date(s.started_at).toDateString()));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return { date: d, isToday: d.getTime() === today.getTime(), done: doneDays.has(d.toDateString()) };
+  });
+
+  // Last weight used per exercise (top completed working set of the most recent session that had it).
+  const lastWeight = new Map<string, number>();
+  for (const s of completed) {
+    for (const e of s.exercises) {
+      if (lastWeight.has(e.exercise_id)) continue;
+      const w = e.sets.filter((x) => x.is_completed && x.set_type === "working").reduce((m, x) => Math.max(m, x.weight_kg), 0);
+      if (w > 0) lastWeight.set(e.exercise_id, w);
+    }
+  }
+  const nextSplitDays = next ? splits.find((s) => s.id === next!.split_id)?.days.filter((d) => !d.archived_at) ?? [] : [];
+  const nextIndex = next ? nextSplitDays.findIndex((d) => d.id === next!.id) : -1;
+  const nextSets = next ? next.planned.reduce((a, p) => a + p.target_sets, 0) : 0;
+  const lastOfNext = next ? completed.find((s) => s.workout_day_id === next!.id) : undefined;
+
   return (
     <>
       <PageHeader title="Today" subtitle={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} action={<FriendsButton />} />
       <StaleBanner show={stale} />
-      <div className="flex flex-col gap-4">
+
+      <div className="-mx-4 mb-5 flex justify-between border-b border-line px-4 pb-4" aria-hidden>
+        {week.map((d) => (
+          <div key={d.date.toISOString()} className="w-10 text-center">
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-dim">{d.date.toLocaleDateString(undefined, { weekday: "narrow" })}</div>
+            <div
+              className={cx(
+                "num mx-auto mt-1.5 grid size-8 place-items-center rounded-full text-[13px] font-semibold",
+                d.isToday ? "bg-ink text-bg" : d.done ? "bg-surface-2 text-ink" : "text-muted",
+              )}
+            >
+              {d.date.getDate()}
+            </div>
+            <span className={cx("mx-auto mt-1 block size-1 rounded-full", d.done ? "bg-accent" : "bg-transparent")} />
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col">
         {active ? (
-          <Card className="border-accent/40 bg-accent/10">
-            <p className="text-sm font-semibold text-accent">Workout in progress</p>
-            <p className="mt-1 text-2xl font-bold">{active.name}</p>
-            <LinkButton href={`/workout?id=${active.id}`} variant="primary" size="lg" className="mt-4 w-full">
+          <section>
+            <p className="label text-accent!">Workout in progress</p>
+            <p className="mt-2 text-[40px] font-extrabold leading-none tracking-[-0.04em]">{active.name}</p>
+            <LinkButton href={`/workout?id=${active.id}`} variant="primary" size="lg" className="mt-5 w-full">
               Resume workout
+              <ArrowIcon />
             </LinkButton>
-          </Card>
+          </section>
         ) : next ? (
-          <Card>
-            <p className="text-sm font-semibold text-muted">{last ? "Up next" : "Start here"} · {next.splitName}</p>
-            <p className="mt-1 text-3xl font-bold tracking-tight">{next.name}</p>
-            <p className="mt-1 text-sm text-muted">
+          <section>
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="label truncate">
+                {last ? "Up next" : "Start here"} · {next.splitName}
+              </p>
+              {nextIndex >= 0 && nextSplitDays.length > 1 && (
+                <span className="num shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-muted">
+                  Day {nextIndex + 1} of {nextSplitDays.length}
+                </span>
+              )}
+            </div>
+            <p className="mt-2 text-[40px] font-extrabold leading-none tracking-[-0.04em]">{next.name}</p>
+            <p className="num mt-2.5 text-[13px] text-muted">
               {next.planned.length} exercise{next.planned.length === 1 ? "" : "s"}
-              {next.planned.length > 0 && <> · {next.planned.slice(0, 3).map((p) => exercises.find((e) => e.id === p.exercise_id)?.name).filter(Boolean).join(", ")}{next.planned.length > 3 ? "…" : ""}</>}
+              {nextSets > 0 && (
+                <>
+                  <span className="mx-1.5 text-dim">·</span>
+                  {nextSets} sets
+                </>
+              )}
+              {lastOfNext && (
+                <>
+                  <span className="mx-1.5 text-dim">·</span>
+                  Last: {fmtDate(lastOfNext.started_at)}
+                </>
+              )}
             </p>
+            {next.planned.length > 0 && (
+              <ol className="mt-4 border-t border-line">
+                {next.planned.map((p, i) => {
+                  const w = lastWeight.get(p.exercise_id);
+                  return (
+                    <li key={p.id} className="flex min-h-11 items-center gap-3.5 border-b border-line py-2">
+                      <span className="num w-4 shrink-0 text-xs font-semibold text-dim">{i + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-medium tracking-[-0.01em]">{exercises.find((e) => e.id === p.exercise_id)?.name ?? "Exercise"}</span>
+                      {w !== undefined && (
+                        <span className="num shrink-0 text-[13px] text-muted">
+                          <span className="font-semibold text-ink">{fmtWeight(w, profile.preferred_units, false)}</span> {profile.preferred_units}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
             <Button variant="primary" size="lg" className="mt-4 w-full" disabled={!!starting} onClick={() => start(next!)}>
-              {starting === next.id ? "Starting…" : "Start workout"}
+              {starting === next.id ? (
+                "Starting…"
+              ) : (
+                <>
+                  Start {next.name}
+                  <ArrowIcon />
+                </>
+              )}
             </Button>
-            <Button className="mt-2 w-full" onClick={() => setPicker(true)} disabled={!!starting}>
+            <Button className="mt-2.5 w-full" onClick={() => setPicker(true)} disabled={!!starting}>
               Choose a different day
             </Button>
-          </Card>
+          </section>
         ) : (
           <EmptyState
             title="Build your first plan"
@@ -133,60 +223,56 @@ export default function TodayPage() {
           <button
             onClick={() => start(null)}
             disabled={!!starting}
-            className="flex min-h-20 w-full items-center gap-4 rounded-3xl border border-line bg-surface px-5 text-left active:scale-[0.99] disabled:opacity-60"
+            className="mt-2.5 flex min-h-14 w-full items-center gap-3.5 rounded-xl border border-line px-4 text-left transition active:scale-[0.99] disabled:opacity-60"
           >
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-2xl" aria-hidden>
-              ⚡
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-muted" aria-hidden>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3z" />
+              </svg>
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-lg font-bold">{starting === "free" ? "Starting…" : "Wing it"}</span>
-              <span className="block text-sm text-muted">Empty workout. Add exercises as you go.</span>
+              <span className="block text-[15px] font-semibold">{starting === "free" ? "Starting…" : "Wing it"}</span>
+              <span className="block text-[13px] text-dim">Empty workout. Add exercises as you go.</span>
             </span>
-            <span className="text-2xl text-muted" aria-hidden>
-              ›
-            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-dim" aria-hidden>
+              <path d="m9 6 6 6-6 6" />
+            </svg>
           </button>
         )}
         {startError && (
-          <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-sm text-danger">
+          <p role="alert" className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
             Couldn&apos;t start: {startError}
           </p>
         )}
 
         {last && (
-          <Card>
+          <section className="mt-8">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="text-sm font-semibold text-muted">Last session</p>
-              <Link href={`/history/session?id=${last.id}`} className="text-sm font-semibold text-accent">
+              <p className="label">Last session</p>
+              <Link href={`/history/session?id=${last.id}`} className="-my-2 py-2 text-[13px] font-semibold text-accent">
                 Details
               </Link>
             </div>
-            <p className="mt-1 text-lg font-bold">{last.name}</p>
-            <p className="text-sm text-muted">
+            <p className="mt-2 text-lg font-bold tracking-tight">{last.name}</p>
+            <p className="text-[13px] text-muted">
               {fmtDateLong(last.started_at)} · {relativeDays(last.started_at)}
             </p>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="mt-3 grid grid-cols-3 divide-x divide-line border-y border-line">
               <Stat label="Exercises" value={String(last.exercise_count)} />
               <Stat label="Sets" value={String(last.set_count)} />
               <Stat label="Volume" value={fmtVolume(last.volume_kg, profile.preferred_units)} />
             </div>
-          </Card>
+          </section>
         )}
 
         {completed.length > 0 && (
-          <Card>
-            <p className="text-sm font-semibold text-muted">Recent activity</p>
-            <div className="mt-2 flex gap-6">
-              <div>
-                <p className="num text-2xl font-bold">{thisWeek}</p>
-                <p className="text-xs text-muted">this week</p>
-              </div>
-              <div>
-                <p className="num text-2xl font-bold">{last28}</p>
-                <p className="text-xs text-muted">last 4 weeks</p>
-              </div>
+          <section className="mt-8">
+            <p className="label">Recent activity</p>
+            <div className="mt-2 grid grid-cols-2 divide-x divide-line border-y border-line">
+              <Stat label="This week" value={String(thisWeek)} />
+              <Stat label="Last 4 weeks" value={String(last28)} />
             </div>
-          </Card>
+          </section>
         )}
       </div>
 
@@ -194,23 +280,25 @@ export default function TodayPage() {
         {allDays.length === 0 ? (
           <EmptyState title="No workout days yet" action={<LinkButton href="/plan">Go to Plan</LinkButton>} />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="border-t border-line">
             {allDays.map((d) => (
-              <li key={d.id}>
+              <li key={d.id} className="border-b border-line">
                 <button
-                  className="flex min-h-14 w-full items-center justify-between rounded-2xl border border-line bg-surface-2 px-4 text-left"
+                  className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left active:opacity-70"
                   onClick={() => {
                     setPicker(false);
                     void start(d);
                   }}
                 >
-                  <span>
-                    <span className="block font-semibold">{d.name}</span>
-                    <span className="block text-xs text-muted">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{d.name}</span>
+                    <span className="num block text-[13px] text-muted">
                       {d.splitName} · {d.planned.length} exercises
                     </span>
                   </span>
-                  <span className="text-muted">›</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-dim" aria-hidden>
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
                 </button>
               </li>
             ))}
@@ -221,11 +309,19 @@ export default function TodayPage() {
   );
 }
 
+function ArrowIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-surface-2 px-2 py-2">
-      <p className="num truncate text-lg font-bold">{value}</p>
-      <p className="text-xs text-muted">{label}</p>
+    <div className="min-w-0 py-3 pl-4 first:pl-0">
+      <p className="num truncate text-[22px] font-bold leading-tight tracking-[-0.03em]">{value}</p>
+      <p className="label mt-0.5 truncate">{label}</p>
     </div>
   );
 }

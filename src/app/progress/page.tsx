@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchMuscleSets, RANGES, rangeStart, type RangeKey } from "@/components/progress/queries";
-import { Card, EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { IconCheck, IconChevronDown } from "@/components/LineIcons";
+import { EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchExerciseSets, fetchExercisesWithHistory, fetchSessions, getExercises } from "@/lib/data";
 import { fmtDate, fmtDateLong, weekStart } from "@/lib/dates";
@@ -15,9 +16,9 @@ import { useLoad } from "@/lib/useLoad";
 type View = "exercise" | "consistency" | "muscles";
 type Metric = "weight" | "e1rm" | "volume";
 
-const axisTick = { fill: "var(--muted)", fontSize: 12 };
+const axisTick = { fill: "var(--dim)", fontSize: 11 };
 const tooltipStyle = {
-  contentStyle: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, color: "var(--text)" },
+  contentStyle: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--text)" },
   labelStyle: { color: "var(--muted)" },
   itemStyle: { color: "var(--text)" },
 };
@@ -28,7 +29,7 @@ export default function ProgressPage() {
   return (
     <>
       <PageHeader title="Progress" />
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
         <Segmented
           label="Progress view"
           value={view}
@@ -40,6 +41,7 @@ export default function ProgressPage() {
           ]}
         />
         <Segmented label="Time range" value={range} onChange={setRange} options={RANGES} />
+        <div className="h-3" aria-hidden />
         {view === "exercise" && <ExerciseView range={range} />}
         {view === "consistency" && <ConsistencyView range={range} />}
         {view === "muscles" && <MusclesView range={range} />}
@@ -126,12 +128,12 @@ function ExerciseView({ range }: { range: RangeKey }) {
   return (
     <div className="flex flex-col gap-3">
       <StaleBanner show={list.stale || hist.stale} />
-      <button onClick={() => setPicker(true)} className="flex min-h-14 items-center justify-between rounded-2xl border border-line bg-surface px-4 text-left" aria-haspopup="dialog">
+      <button onClick={() => setPicker(true)} className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 text-left active:bg-surface-2" aria-haspopup="dialog">
         <span className="min-w-0">
-          <span className="block text-xs text-muted">Exercise</span>
-          <span className="block truncate text-lg font-bold">{exercise?.name}</span>
+          <span className="label block">Exercise</span>
+          <span className="mt-0.5 block truncate text-lg font-bold tracking-[-0.02em]">{exercise?.name}</span>
         </span>
-        <span className="text-muted">▾</span>
+        <IconChevronDown className="text-dim" />
       </button>
       <Segmented
         label="Metric"
@@ -144,14 +146,14 @@ function ExerciseView({ range }: { range: RangeKey }) {
         ]}
       />
 
-      <Card>
-        <p className="mb-2 text-sm font-semibold text-muted">{metricLabel}</p>
+      <section className="mt-3">
+        <h2 className="label mb-3">{metricLabel}</h2>
         {hist.loading && !hist.data ? (
           <Spinner />
         ) : hist.error ? (
           <ErrorState error={hist.error} onRetry={hist.reload} />
         ) : points.length < 2 ? (
-          <p className="py-10 text-center text-sm text-muted">Log at least two sessions{start ? " in this range" : ""} to see a trend.</p>
+          <p className="border-y border-line py-10 text-center text-sm text-muted">Log at least two sessions{start ? " in this range" : ""} to see a trend.</p>
         ) : (
           <div className="h-60 w-full" role="img" aria-label={`${metricLabel} over time for ${exercise?.name}`}>
             <ResponsiveContainer width="100%" height="100%">
@@ -167,16 +169,17 @@ function ExerciseView({ range }: { range: RangeKey }) {
                     return p ? `${fmtDateLong(p.date)} · ${p.context}` : "";
                   }}
                 />
-                <Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={3} dot={{ r: 4, fill: "var(--accent)" }} activeDot={{ r: 6 }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3.5, fill: "var(--accent)", strokeWidth: 0 }} activeDot={{ r: 5.5 }} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         )}
-        {metric === "e1rm" && <p className="mt-2 text-xs text-muted">Estimated with the Epley formula from sets of 1–12 reps. It&apos;s an estimate, not a tested max.</p>}
-      </Card>
+        {metric === "e1rm" && <p className="mt-2 text-xs text-dim">Estimated with the Epley formula from sets of 1–12 reps. It&apos;s an estimate, not a tested max.</p>}
+      </section>
 
       {/* Personal records */}
-      <div className="grid grid-cols-3 gap-2">
+      <h2 className="label mt-4">Records</h2>
+      <div className="grid grid-cols-3 border-y border-line">
         <RecordCard label="Heaviest" value={records.heaviest ? fmtWeight(records.heaviest.weight_kg, units) : "—"} sub={records.heaviest ? `× ${records.heaviest.reps} · ${fmtDate(records.heaviest.date)}` : ""} />
         <RecordCard label="Best e1RM (est.)" value={records.bestE1rm ? fmtWeight(records.bestE1rm.value, units) : "—"} sub={records.bestE1rm ? fmtSet(records.bestE1rm.weight_kg, records.bestE1rm.reps, units) : ""} />
         <RecordCard
@@ -186,17 +189,17 @@ function ExerciseView({ range }: { range: RangeKey }) {
         />
       </div>
 
-      {/* History cards */}
-      <h2 className="mt-2 text-lg font-bold">History</h2>
+      {/* History rows */}
+      <h2 className="label mt-4">History</h2>
       {sessions.length === 0 ? (
         <p className="text-sm text-muted">No sessions in this range.</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="border-t border-line">
           {[...sessions].reverse().map((s) => (
-            <li key={s.session_id}>
-              <Link href={`/history/session?id=${s.session_id}`} className="block rounded-3xl border border-line bg-surface p-3">
-                <p className="text-sm font-semibold text-muted">{fmtDateLong(s.date)}</p>
-                <p className="num mt-1 font-semibold">
+            <li key={s.session_id} className="border-b border-line">
+              <Link href={`/history/session?id=${s.session_id}`} className="block py-3 active:bg-surface">
+                <p className="text-[13px] font-medium text-dim">{fmtDateLong(s.date)}</p>
+                <p className="num mt-1 text-[15px] font-semibold">
                   {s.sets.map((x) => fmtSet(x.weight_kg, x.reps, units) + (x.set_type !== "working" ? ` (${x.set_type})` : "")).join(", ")}
                 </p>
                 {s.notes && <p className="mt-1 text-sm text-muted">“{s.notes}”</p>}
@@ -207,18 +210,19 @@ function ExerciseView({ range }: { range: RangeKey }) {
       )}
 
       <Sheet open={picker} onClose={() => setPicker(false)} title="Choose exercise">
-        <ul className="flex flex-col gap-1.5">
+        <ul className="border-t border-line">
           {options.map((e: Exercise) => (
-            <li key={e.id}>
+            <li key={e.id} className="border-b border-line">
               <button
                 onClick={() => {
                   setSelected(e.id);
                   setPicker(false);
                 }}
                 aria-current={e.id === exId ? "true" : undefined}
-                className={`flex min-h-14 w-full items-center rounded-2xl px-4 text-left font-semibold ${e.id === exId ? "bg-accent/15 text-ink" : "bg-surface-2"}`}
+                className={`flex min-h-13 w-full items-center justify-between gap-3 text-left font-medium ${e.id === exId ? "text-ink" : "text-muted"}`}
               >
-                {e.name}
+                <span className="min-w-0 truncate">{e.name}</span>
+                {e.id === exId && <IconCheck className="text-accent" />}
               </button>
             </li>
           ))}
@@ -230,10 +234,10 @@ function ExerciseView({ range }: { range: RangeKey }) {
 
 function RecordCard({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-3">
-      <p className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted">{label}</p>
-      <p className="num mt-1 truncate text-lg font-bold">{value}</p>
-      <p className="num truncate text-xs text-muted">{sub}</p>
+    <div className="min-w-0 border-line py-3 pr-2 not-first:border-l not-first:pl-3">
+      <p className="num truncate text-[22px] font-bold leading-tight tracking-[-0.03em]">{value}</p>
+      <p className="mt-1 text-[10.5px] font-semibold uppercase leading-tight tracking-[0.1em] text-dim">{label}</p>
+      {sub && <p className="num mt-1 truncate text-xs text-muted">{sub}</p>}
     </div>
   );
 }
@@ -270,12 +274,12 @@ function ConsistencyView({ range }: { range: RangeKey }) {
   return (
     <div className="flex flex-col gap-3">
       <StaleBanner show={stale} />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 border-y border-line">
         <RecordCard label="Workouts" value={String(weeks.total)} sub="in range" />
         <RecordCard label="Per week" value={fmtNumber(Math.round(avg * 10) / 10)} sub="average" />
       </div>
-      <Card>
-        <p className="mb-2 text-sm font-semibold text-muted">Completed workouts per week</p>
+      <section className="mt-3">
+        <h2 className="label mb-3">Completed workouts per week</h2>
         <div className="h-60 w-full" role="img" aria-label="Completed workouts per week">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={weeks.out} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
@@ -283,11 +287,11 @@ function ConsistencyView({ range }: { range: RangeKey }) {
               <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={24} />
               <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={40} />
               <Tooltip {...tooltipStyle} cursor={{ fill: "var(--surface-2)" }} formatter={(v) => [String(v), "Workouts"]} labelFormatter={(l) => `Week of ${l}`} />
-              <Bar dataKey="count" fill="var(--accent)" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="count" fill="var(--accent)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </Card>
+      </section>
     </div>
   );
 }
@@ -326,9 +330,9 @@ function MusclesView({ range }: { range: RangeKey }) {
   return (
     <div className="flex flex-col gap-3">
       <StaleBanner show={stale} />
-      <Card>
-        <p className="mb-1 text-sm font-semibold text-muted">Working sets by muscle group</p>
-        <p className="mb-2 text-xs text-muted">Each set counts toward every muscle group tagged on its exercise. Average over {groups.weeks} week{groups.weeks > 1 ? "s" : ""}.</p>
+      <section>
+        <h2 className="label mb-1">Working sets by muscle group</h2>
+        <p className="mb-3 text-xs text-dim">Each set counts toward every muscle group tagged on its exercise. Average over {groups.weeks} week{groups.weeks > 1 ? "s" : ""}.</p>
         <div className="w-full" style={{ height: Math.max(200, groups.list.length * 40) }} role="img" aria-label="Working sets by muscle group">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={groups.list} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 8 }}>
@@ -336,17 +340,17 @@ function MusclesView({ range }: { range: RangeKey }) {
               <XAxis type="number" tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} />
               <YAxis type="category" dataKey="group" tick={axisTick} tickLine={false} axisLine={false} width={96} />
               <Tooltip {...tooltipStyle} cursor={{ fill: "var(--surface-2)" }} formatter={(v, _n, item) => [`${v} sets (${(item?.payload as { perWeek: number })?.perWeek}/week)`, "Working sets"]} />
-              <Bar dataKey="sets" fill="var(--accent)" radius={[0, 6, 6, 0]} isAnimationActive={false} />
+              <Bar dataKey="sets" fill="var(--accent)" radius={[0, 4, 4, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </Card>
-      <ul className="flex flex-col gap-1.5">
+      </section>
+      <ul className="mt-2 border-t border-line">
         {groups.list.map((g) => (
-          <li key={g.group} className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3">
-            <span className="font-semibold">{g.group}</span>
-            <span className="num text-sm text-muted">
-              {g.sets} sets · {fmtNumber(g.perWeek)}/week
+          <li key={g.group} className="flex min-h-12 items-center justify-between border-b border-line">
+            <span className="font-medium">{g.group}</span>
+            <span className="num text-[13px] text-dim">
+              <span className="text-[15px] font-semibold text-ink">{g.sets}</span> sets · <span className="text-muted">{fmtNumber(g.perWeek)}</span>/week
             </span>
           </li>
         ))}

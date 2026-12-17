@@ -3,31 +3,34 @@
 @custom-variant light (&:where(.light, .light *));
 
 :root {
-  --bg: #0b0d10;
-  --surface: #14171c;
-  --surface-2: #1c2027;
-  --border: #2a2f38;
-  --text: #f2f4f7;
-  --muted: #9aa3b2;
-  --accent: #3ddc97;
-  --accent-ink: #04140c;
-  --warn: #f5b546;
-  --danger: #ff6b6b;
-  --info: #6cb4ff;
+  /* Iron: near-black, one accent (SCARSPLIT red), three text greys. */
+  --bg: #09090b;
+  --surface: #121215;
+  --surface-2: #1b1b20;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --dim: #63636b;
+  --accent: #ef233c;
+  --accent-ink: #ffffff;
+  --warn: #f5a524;
+  --danger: #ff5a5f;
+  --info: #a1a1aa;
 }
 
 .light {
-  --bg: #f5f6f8;
+  --bg: #fafafa;
   --surface: #ffffff;
-  --surface-2: #eef0f3;
-  --border: #d9dde3;
-  --text: #0f1216;
-  --muted: #5b6472;
-  --accent: #0f9d63;
+  --surface-2: #f1f1f3;
+  --border: rgba(0, 0, 0, 0.08);
+  --text: #0b0b0d;
+  --muted: #5f5f68;
+  --dim: #9a9aa3;
+  --accent: #e11d35;
   --accent-ink: #ffffff;
   --warn: #b26a00;
   --danger: #d03535;
-  --info: #1f6fd1;
+  --info: #5f5f68;
 }
 
 @theme inline {
@@ -37,12 +40,13 @@
   --color-line: var(--border);
   --color-ink: var(--text);
   --color-muted: var(--muted);
+  --color-dim: var(--dim);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
   --color-info: var(--info);
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-geist-sans), "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
@@ -56,6 +60,20 @@ body {
 
 body {
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.005em;
+}
+
+@layer components {
+/* Small uppercase section label (Iron). */
+.label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
 }
 
 /* Large tabular numbers for weights and reps. */

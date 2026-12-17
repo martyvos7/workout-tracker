@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { IconChevronLeft, IconHeart, IconSend } from "@/components/LineIcons";
 import { cx, ErrorState, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getChat, markChatRead, sendChatMessage, toggleMessageHeart, type ChatMessage } from "@/lib/friends";
@@ -111,13 +112,13 @@ function Chat() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="pt-safe sticky top-0 z-20 -mx-4 border-b border-line/60 bg-bg/90 px-4 backdrop-blur">
+      <header className="pt-safe sticky top-0 z-20 -mx-4 border-b border-line bg-bg/85 px-4 backdrop-blur-xl">
         <div className="flex min-h-16 items-center gap-2 py-2">
-          <Link href="/friends" aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2">
-            ‹
+          <Link href="/friends" aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
+            <IconChevronLeft className="size-6" />
           </Link>
-          <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">{username}</h1>
-          <Link href={`/friends/view?id=${id}&u=${encodeURIComponent(username)}`} className="shrink-0 rounded-full border border-line px-3 py-2 text-sm font-semibold text-muted">
+          <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-[-0.02em]">{username}</h1>
+          <Link href={`/friends/view?id=${id}&u=${encodeURIComponent(username)}`} className="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-muted">
             Workouts
           </Link>
         </div>
@@ -129,40 +130,41 @@ function Chat() {
         ) : error && !msgs ? (
           <ErrorState error={error} onRetry={load} />
         ) : msgs && msgs.length === 0 ? (
-          <p className="mt-10 text-center text-muted">No messages yet. Say hi to {username} 👋</p>
+          <p className="mt-10 text-center text-muted">No messages yet. Say hi to {username}.</p>
         ) : (
           msgs?.map((m, i) => {
             const prev = msgs[i - 1];
             const showTime = !prev || new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() > 10 * 60 * 1000;
             return (
               <div key={m.id} className="flex flex-col">
-                {showTime && <p className="my-2 text-center text-xs text-muted">{timeLabel(m.created_at)}</p>}
+                {showTime && <p className="label num my-3 text-center">{timeLabel(m.created_at)}</p>}
                 <div className={cx("relative max-w-[80%]", m.mine ? "self-end" : "self-start", (m.hearted_by_me || m.hearted_by_them) && "mb-3")}>
                   <p
                     onClick={() => onTap(m)}
                     style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
                     aria-label={`${m.body}. Double-tap to ${m.hearted_by_me ? "remove heart" : "heart"}.`}
                     className={cx(
-                      "cursor-pointer whitespace-pre-wrap break-words rounded-3xl px-4 py-2.5 text-[15px] leading-snug",
-                      m.mine ? "rounded-br-lg bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-white" : "rounded-bl-lg bg-surface-2",
+                      "cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
+                      m.mine ? "rounded-br-md bg-accent text-accent-ink" : "rounded-bl-md border border-line bg-surface-2 text-ink",
                     )}
                   >
                     {m.body}
                   </p>
                   {popId === m.id && (
-                    <span aria-hidden className="pointer-events-none absolute inset-0 grid animate-[heartpop_.7s_ease-out_forwards] place-items-center text-4xl">
-                      ❤️
+                    <span aria-hidden className="pointer-events-none absolute inset-0 grid animate-[heartpop_.7s_ease-out_forwards] place-items-center text-accent">
+                      <IconHeart filled className="size-10 drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]" />
                     </span>
                   )}
                   {(m.hearted_by_me || m.hearted_by_them) && (
                     <span
                       aria-label={m.hearted_by_me && m.hearted_by_them ? "Hearted by you both" : m.hearted_by_me ? "You hearted this" : "They hearted this"}
                       className={cx(
-                        "absolute -bottom-3 flex items-center rounded-full border-2 border-bg bg-surface px-1.5 py-0.5 text-xs leading-none",
+                        "absolute -bottom-3 flex items-center rounded-full border-2 border-bg bg-surface-2 px-1.5 py-0.5 text-xs leading-none text-accent",
                         m.mine ? "left-2" : "right-2",
                       )}
                     >
-                      ❤️{m.hearted_by_me && m.hearted_by_them && <span className="ml-0.5 text-[10px] font-bold text-muted">2</span>}
+                      <IconHeart filled className="size-3" />
+                      {m.hearted_by_me && m.hearted_by_them && <span className="num ml-0.5 text-[10px] font-bold text-muted">2</span>}
                     </span>
                   )}
                 </div>
@@ -173,7 +175,7 @@ function Chat() {
         <div ref={bottom} />
       </div>
 
-      <form onSubmit={send} className="pb-safe sticky bottom-0 -mx-4 border-t border-line/60 bg-bg/95 px-4 pt-2 backdrop-blur">
+      <form onSubmit={send} className="pb-safe sticky bottom-0 -mx-4 border-t border-line bg-bg/90 px-4 pt-2 backdrop-blur-xl">
         {sendErr && (
           <p role="alert" className="pb-1 text-sm text-danger">
             {sendErr}
@@ -193,12 +195,10 @@ function Chat() {
             maxLength={1000}
             placeholder={`Message ${username}`}
             aria-label={`Message ${username}`}
-            className="max-h-32 min-h-11 flex-1 resize-none rounded-3xl border border-line bg-surface-2 px-4 py-2.5 text-base outline-none focus:border-accent"
+            className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-line bg-surface-2 px-4 py-2.5 text-base text-ink outline-none placeholder:text-dim focus:border-accent"
           />
-          <button type="submit" disabled={!text.trim() || sending} aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-white disabled:opacity-40">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M12 19V5M5 12l7-7 7 7" />
-            </svg>
+          <button type="submit" disabled={!text.trim() || sending} aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink disabled:opacity-40">
+            <IconSend className="size-5" />
           </button>
         </div>
       </form>

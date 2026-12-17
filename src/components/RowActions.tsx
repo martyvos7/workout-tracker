@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { IconChevronDown, IconChevronUp } from "./LineIcons";
 import { Button, ConfirmButton, Field, inputCls, Sheet } from "./ui";
 
 /** Name prompt in a bottom sheet (used for create/rename). */
@@ -45,12 +46,12 @@ function NameForm({ initial, cta, onSubmit }: { initial: string; cta: string; on
 
 export function ReorderButtons({ index, count, onMove, label }: { index: number; count: number; onMove: (dir: -1 | 1) => void; label: string }) {
   return (
-    <div className="flex flex-col">
-      <button className="grid h-6 w-10 place-items-center text-muted disabled:opacity-20" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Move ${label} up`}>
-        ▲
+    <div className="flex shrink-0 flex-col">
+      <button className="grid h-6 w-9 place-items-center text-dim hover:text-muted disabled:opacity-25" disabled={index === 0} onClick={() => onMove(-1)} aria-label={`Move ${label} up`}>
+        <IconChevronUp className="size-4" />
       </button>
-      <button className="grid h-6 w-10 place-items-center text-muted disabled:opacity-20" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={`Move ${label} down`}>
-        ▼
+      <button className="grid h-6 w-9 place-items-center text-dim hover:text-muted disabled:opacity-25" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={`Move ${label} down`}>
+        <IconChevronDown className="size-4" />
       </button>
     </div>
   );
@@ -71,12 +72,14 @@ export function ActionsSheet({
 }) {
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      <div className="flex flex-col gap-2">
-        {actions.map((a) => (
-          <Button key={a.label} onClick={a.onClick} className="justify-start">
-            {a.label}
-          </Button>
-        ))}
+      <div className="flex flex-col">
+        <div className="mb-4 border-t border-line">
+          {actions.map((a) => (
+            <button key={a.label} type="button" onClick={a.onClick} className="flex min-h-13 w-full items-center border-b border-line text-left text-base font-medium text-ink active:bg-surface-2">
+              {a.label}
+            </button>
+          ))}
+        </div>
         {destructive && <ConfirmButton label={destructive.label} onConfirm={destructive.onConfirm} />}
       </div>
     </Sheet>

@@ -2,7 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Stepper } from "@/components/Stepper";
-import { Button, Card, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
+import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fetchSessionDetail, getExercises, getSessions, type SessionDetail } from "@/lib/data";
 import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
@@ -10,7 +10,7 @@ import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
 import { enqueue } from "@/lib/sync";
 import type { Exercise, SetRow, SetType, Units } from "@/lib/types";
-import { displayStep, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
+import { displayStep, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { uid } from "@/lib/uid";
 
 export default function SessionDetailPage() {
@@ -159,129 +159,140 @@ function Detail() {
         }
       />
       {s.status === "in_progress" && (
-        <Card className="mb-3 border-accent/40 bg-accent/10">
-          <p className="font-semibold">This workout is still in progress.</p>
-          <LinkButton href={`/workout?id=${s.id}`} variant="primary" className="mt-2 w-full">
+        <section className="mb-5">
+          <p className="label text-accent!">In progress</p>
+          <p className="mt-1 text-[15px] text-muted">This workout is still in progress.</p>
+          <LinkButton href={`/workout?id=${s.id}`} variant="primary" className="mt-3 w-full">
             Resume workout
           </LinkButton>
-        </Card>
+        </section>
       )}
-      <div className="num mb-4 grid grid-cols-2 gap-2 text-center">
-        <div className="rounded-2xl bg-surface-2 py-3">
-          <p className="text-lg font-bold">{allDone.filter((x) => x.set_type !== "warmup").length}</p>
-          <p className="text-xs text-muted">Sets</p>
+      <div className={cx("-mx-4 grid divide-x divide-line border-y border-line", rating && profile?.show_ratings ? "grid-cols-3" : "grid-cols-2")}>
+        <div className="min-w-0 px-4 py-3">
+          <p className="num text-[22px] font-bold leading-tight tracking-[-0.03em]">{allDone.filter((x) => x.set_type !== "warmup").length}</p>
+          <p className="label mt-0.5 truncate">Sets</p>
         </div>
-        <div className="rounded-2xl bg-surface-2 py-3">
-          <p className="text-lg font-bold">{fmtVolume(volume, units)}</p>
-          <p className="text-xs text-muted">Working volume</p>
-        </div>
-      </div>
-
-      {rating && profile?.show_ratings && (
-        <Card className="mb-4 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-lg font-bold">{rating.label}</p>
-            <p className="text-sm text-muted">Scored strictly on hitting your targets and beating last time on each exercise.</p>
-          </div>
-          <p className="num shrink-0 leading-none">
-            <span className={cx("text-4xl font-black tracking-tight", RATING_TEXT[rating.grade])}>{rating.score}</span>
-            <span className="text-sm text-muted">/100</span>
+        <div className="min-w-0 px-4 py-3">
+          <p className="num truncate text-[22px] font-bold leading-tight tracking-[-0.03em]">
+            {Math.round(toDisplay(volume, units)).toLocaleString()}
+            <span className="ml-0.5 text-[13px] font-semibold text-dim">{units}</span>
           </p>
-        </Card>
+          <p className="label mt-0.5 truncate">Volume</p>
+        </div>
+        {rating && profile?.show_ratings && (
+          <div className="min-w-0 px-4 py-3">
+            <p className="num leading-tight">
+              <span className={cx("text-[22px] font-extrabold tracking-[-0.03em]", RATING_TEXT[rating.grade])}>{rating.score}</span>
+              <span className="text-[13px] font-semibold text-dim">/100</span>
+            </p>
+            <p className="label mt-0.5 truncate">{rating.label}</p>
+          </div>
+        )}
+      </div>
+      {rating && profile?.show_ratings && (
+        <p className="mt-2 text-[12.5px] text-dim">Scored strictly on hitting your targets and beating last time on each exercise.</p>
       )}
 
-      <ul className="flex flex-col gap-3">
+      <ul className="mt-2 flex flex-col">
         {detail.exercises.map((e) => {
           const ex = exMap.get(e.exercise_id);
           const er = profile?.show_ratings ? rating?.exercises.find((r) => r.exercise_id === e.exercise_id) : undefined;
           const rec = e.recommendation_snapshot;
           const visible = editing ? e.sets : e.sets.filter((x) => x.is_completed);
           return (
-            <li key={e.id}>
-              <Card>
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-bold">{ex?.name ?? "Exercise"}</h2>
-                  {e.status === "skipped" && <span className="text-xs font-semibold text-muted">Skipped</span>}
+            <li key={e.id} className="border-b border-line py-5 last:border-b-0">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2 className="text-[19px] font-bold leading-tight tracking-[-0.025em]">{ex?.name ?? "Exercise"}</h2>
+                {e.status === "skipped" && <span className="label shrink-0">Skipped</span>}
+              </div>
+              {er && !er.skipped && (
+                <p className="num mt-1 text-[12.5px] text-dim">
+                  <span className="font-bold text-ink">{er.score}</span>/100 · <span className="text-muted">{er.targetHit}/{er.targetTotal}</span> sets on target ·{" "}
+                  {er.trend === "up" ? <span className="font-semibold text-accent">beat last time</span> : er.trend === "same" ? "same as last time" : er.trend === "down" ? "below last time" : "first time"}
+                </p>
+              )}
+              {rec && (
+                <details className="mt-1 text-[13px]">
+                  <summary className="min-h-11 cursor-pointer py-2 text-dim">
+                    Target was: <span className="font-semibold text-muted">{rec.title}</span>
+                  </summary>
+                  <p className="text-ink">{rec.message}</p>
+                  <p className="mt-1 text-muted">Why: {rec.reason}</p>
+                </details>
+              )}
+              {visible.length === 0 ? (
+                <p className="mt-3 text-[13px] text-dim">No completed sets.</p>
+              ) : editing ? (
+                <ol className="mt-3 border-t border-line">
+                  {visible.map((st, i) => (
+                    <li key={st.id} className={cx("border-b border-line py-3", !st.is_completed && "opacity-70")}>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <button
+                          className={cx("min-h-9 text-[11px] font-bold uppercase tracking-[0.1em]", st.is_completed ? "text-accent" : "text-dim")}
+                          onClick={() => updateSet(e.id, st.id, { set_type: TYPES[(TYPES.indexOf(st.set_type) + 1) % TYPES.length] })}
+                          aria-label={`Set ${i + 1} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
+                        >
+                          Set {i + 1} · {TYPE_LABEL[st.set_type]}
+                        </button>
+                        <div className="flex gap-1">
+                          <Button size="sm" variant={st.is_completed ? "primary" : "secondary"} onClick={() => updateSet(e.id, st.id, { is_completed: !st.is_completed })} aria-pressed={st.is_completed}>
+                            {st.is_completed ? "Done ✓" : "Not done"}
+                          </Button>
+                          <ConfirmButton size="sm" label="Delete" confirmLabel="Confirm" onConfirm={() => deleteSet(e.id, st.id)} />
+                        </div>
+                      </div>
+                      <div className={cx("grid gap-2", ex?.reps_only ? "grid-cols-1" : "grid-cols-2")}>
+                        {!ex?.reps_only && <Stepper
+                          label={`Set ${i + 1} weight (${units})`}
+                          value={toDisplay(st.weight_kg, units)}
+                          step={displayStep(e.increment_kg, units)}
+                          min={-500}
+                          max={units === "kg" ? 1000 : 2200}
+                          suffix={units}
+                          onChange={(v) => updateSet(e.id, st.id, { weight_kg: fromDisplay(v, units) })}
+                        />}
+                        <Stepper label={`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix="reps" onChange={(v) => updateSet(e.id, st.id, { reps: v })} />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <div className="mt-3">
+                  <div className="grid grid-cols-[40px_1fr_72px_56px] items-center gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim" aria-hidden>
+                    <span>Set</span>
+                    <span />
+                    <span className="text-right">{units}</span>
+                    <span className="text-right">Reps</span>
+                  </div>
+                  <ol className="num">
+                    {visible.map((st, i) => (
+                      <li key={st.id} className="grid min-h-11 grid-cols-[40px_1fr_72px_56px] items-center gap-2 border-b border-line">
+                        <span className="text-sm font-bold text-muted"><span className="sr-only">Set </span>{i + 1}</span>
+                        <span className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">{st.set_type !== "working" ? TYPE_LABEL[st.set_type] : ""}</span>
+                        <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.weight_kg === 0 ? "BW" : <>{fmtWeight(st.weight_kg, units, false)}<span className="sr-only"> {units} ×</span></>}</span>
+                        <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.reps}<span className="sr-only"> reps</span></span>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
-                {er && !er.skipped && (
-                  <p className="num mt-0.5 text-xs text-muted">
-                    <span className="font-bold text-ink">{er.score}</span>/100 · {er.targetHit}/{er.targetTotal} sets on target ·{" "}
-                    {er.trend === "up" ? "beat last time" : er.trend === "same" ? "same as last time" : er.trend === "down" ? "below last time" : "first time"}
-                  </p>
-                )}
-                {rec && (
-                  <details className="mt-1 text-sm">
-                    <summary className="min-h-11 cursor-pointer py-2 text-muted">
-                      Target was: <span className="font-semibold text-ink">{rec.title}</span>
-                    </summary>
-                    <p>{rec.message}</p>
-                    <p className="mt-1 text-muted">Why: {rec.reason}</p>
-                  </details>
-                )}
-                {visible.length === 0 ? (
-                  <p className="mt-2 text-sm text-muted">No completed sets.</p>
-                ) : editing ? (
-                  <ol className="mt-2 flex flex-col gap-2">
-                    {visible.map((st, i) => (
-                      <li key={st.id} className={cx("rounded-2xl border p-2", st.is_completed ? "border-accent/30" : "border-line opacity-80")}>
-                        <div className="mb-1 flex items-center justify-between gap-2 px-1">
-                          <button
-                            className="min-h-9 text-xs font-bold uppercase tracking-wide text-muted"
-                            onClick={() => updateSet(e.id, st.id, { set_type: TYPES[(TYPES.indexOf(st.set_type) + 1) % TYPES.length] })}
-                            aria-label={`Set ${i + 1} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
-                          >
-                            Set {i + 1} · {TYPE_LABEL[st.set_type]}
-                          </button>
-                          <div className="flex gap-1">
-                            <Button size="sm" variant={st.is_completed ? "primary" : "secondary"} onClick={() => updateSet(e.id, st.id, { is_completed: !st.is_completed })} aria-pressed={st.is_completed}>
-                              {st.is_completed ? "Done ✓" : "Not done"}
-                            </Button>
-                            <ConfirmButton size="sm" label="Delete" confirmLabel="Confirm" onConfirm={() => deleteSet(e.id, st.id)} />
-                          </div>
-                        </div>
-                        <div className={cx("grid gap-2", ex?.reps_only ? "grid-cols-1" : "grid-cols-2")}>
-                          {!ex?.reps_only && <Stepper
-                            label={`Set ${i + 1} weight (${units})`}
-                            value={toDisplay(st.weight_kg, units)}
-                            step={displayStep(e.increment_kg, units)}
-                            min={-500}
-                            max={units === "kg" ? 1000 : 2200}
-                            suffix={units}
-                            onChange={(v) => updateSet(e.id, st.id, { weight_kg: fromDisplay(v, units) })}
-                          />}
-                          <Stepper label={`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix="reps" onChange={(v) => updateSet(e.id, st.id, { reps: v })} />
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <ol className="num mt-2 flex flex-col gap-1">
-                    {visible.map((st, i) => (
-                      <li key={st.id} className="flex justify-between text-base">
-                        <span className="text-muted">
-                          Set {i + 1}
-                          {st.set_type !== "working" && <span className="ml-1 text-warn">· {TYPE_LABEL[st.set_type]}</span>}
-                        </span>
-                        <span className="font-semibold">{fmtSet(st.weight_kg, st.reps, units)}</span>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-                {editing && (
-                  <Button size="sm" className="mt-2 w-full" onClick={() => addSet(e.id)}>
-                    + Add set
-                  </Button>
-                )}
-                {e.notes && <p className="mt-2 rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted">{e.notes}</p>}
-              </Card>
+              )}
+              {editing && (
+                <Button size="sm" variant="ghost" className="mt-2 w-full text-muted" onClick={() => addSet(e.id)}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  Add set
+                </Button>
+              )}
+              {e.notes && <p className="mt-3 border-l-2 border-line pl-3 text-[13px] text-muted">{e.notes}</p>}
             </li>
           );
         })}
       </ul>
 
-      <section className="mt-4 flex flex-col gap-2">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-muted">Session notes</span>
+      <section className="mt-2 flex flex-col gap-2 border-t border-line pt-5">
+        <label className="flex flex-col gap-2">
+          <span className="label">Session notes</span>
           <textarea className={cx(inputCls, "min-h-20 py-3")} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} placeholder="How did it go?" />
         </label>
         {editing && <ConfirmButton label="Delete this session" confirmLabel="Tap again to delete permanently" onConfirm={deleteSession} className="mt-4" />}

@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <DailyNote />
       {!isWorkout && !isChat && <SyncBadge />}
       {!isWorkout && !isChat && (
-        <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur">
+        <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/85 backdrop-blur-xl">
           <ul className="mx-auto grid max-w-2xl grid-cols-5">
             {tabs.map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={t.href}
                     aria-current={active ? "page" : undefined}
-                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold", active ? "text-accent" : "text-muted")}
+                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
                   >
                     <t.icon />
                     {t.label}

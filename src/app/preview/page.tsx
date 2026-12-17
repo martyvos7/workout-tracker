@@ -32,9 +32,9 @@ export default function PreviewPage() {
 
   const sel = "h-10 rounded-xl border border-line bg-surface-2 px-3 text-sm text-ink";
   return (
-    <div className="flex min-h-dvh flex-col items-center gap-4 bg-[#05060a] p-4 text-ink">
+    <div className="flex min-h-dvh flex-col items-center gap-4 bg-[#050506] p-4 text-ink">
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <strong className="mr-2">Phone preview</strong>
+        <strong className="label mr-2">Phone preview</strong>
         <select className={sel} value={device} onChange={(e) => setDevice(Number(e.target.value))} aria-label="Device">
           {DEVICES.map((x, i) => (
             <option key={x.name} value={i}>
@@ -64,7 +64,7 @@ export default function PreviewPage() {
       </div>
       <div style={{ width: (d.w + 24) * zoom, height: (d.h + 24) * zoom }}>
         <div
-          className="origin-top-left rounded-[56px] border border-[#2a2f38] bg-black p-3 shadow-2xl"
+          className="origin-top-left rounded-[56px] border border-[#2a2a2f] bg-black p-3 shadow-2xl"
           style={{ width: d.w + 24, height: d.h + 24, transform: `scale(${zoom})` }}
         >
           <div className="relative h-full w-full overflow-hidden rounded-[44px] bg-bg">
@@ -73,7 +73,7 @@ export default function PreviewPage() {
           </div>
         </div>
       </div>
-      <p className="max-w-md text-center text-xs text-muted">
+      <p className="max-w-md text-center text-xs text-dim">
         Edits to files in <code>src/</code> show up here instantly. For true iPhone behaviour (safe areas, install to Home Screen), open your computer&apos;s network address on your phone, e.g. http://192.168.x.x:3000.
       </p>
     </div>
