@@ -120,9 +120,11 @@ export default function TodayPage() {
     <>
       <header className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-bg/85 px-4 backdrop-blur-xl">
         <div className="flex min-h-16 items-center gap-3 pb-2 pt-3">
-          <FriendsButton />
           <Logo align="start" className="[&>span:first-child]:text-[26px]" />
-          <div className="ml-auto text-right leading-tight">
+          <div className="ml-auto">
+            <FriendsButton />
+          </div>
+          <div className="text-right leading-tight">
             <h1 className="text-[15px] font-semibold">{new Date().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}</h1>
             {trainingWeek > 0 && (
               <p className="num text-[12.5px] text-dim">
