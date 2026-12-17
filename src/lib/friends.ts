@@ -50,6 +50,7 @@ export interface ChatMessage {
   mine: boolean;
   body: string;
   created_at: string;
+  delivered_at: string | null;
   read_at: string | null;
   hearted_by_me: boolean;
   hearted_by_them: boolean;
@@ -65,7 +66,7 @@ export async function sendChatMessage(friendId: string, body: string): Promise<s
 }
 
 export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
-  return must(await sb().rpc("get_chat", { p_friend: friendId, p_limit: limit })) ?? [];
+  return must(await sb().rpc("get_chat_v2", { p_friend: friendId, p_limit: limit })) ?? [];
 }
 
 export async function markChatRead(friendId: string): Promise<void> {
@@ -76,4 +77,15 @@ export async function markChatRead(friendId: string): Promise<void> {
 export async function unreadMessageCounts(): Promise<Record<string, number>> {
   const rows: { friend_id: string; unread: number }[] = must(await sb().rpc("unread_message_counts")) ?? [];
   return Object.fromEntries(rows.map((r) => [r.friend_id, r.unread]));
+}
+
+/** Typing indicator: heartbeat while typing (throttle on the caller), cleared on send. */
+export async function setTyping(friendId: string): Promise<void> {
+  must(await sb().rpc("set_typing", { p_friend: friendId }));
+}
+export async function clearTyping(friendId: string): Promise<void> {
+  must(await sb().rpc("clear_typing", { p_friend: friendId }));
+}
+export async function friendTyping(friendId: string): Promise<boolean> {
+  return !!must(await sb().rpc("friend_typing", { p_friend: friendId }));
 }

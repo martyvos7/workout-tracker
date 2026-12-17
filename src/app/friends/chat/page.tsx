@@ -5,7 +5,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { IconChevronLeft, IconHeart, IconSend } from "@/components/LineIcons";
 import { cx, ErrorState, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getChat, markChatRead, sendChatMessage, toggleMessageHeart, type ChatMessage } from "@/lib/friends";
+import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage } from "@/lib/friends";
 
 export default function ChatPage() {
   return (
@@ -15,7 +15,8 @@ export default function ChatPage() {
   );
 }
 
-const POLL_MS = 4000;
+const POLL_MS = 2500;
+const TYPING_BEAT_MS = 2500;
 
 function timeLabel(iso: string) {
   const d = new Date(iso);
@@ -37,6 +38,8 @@ function Chat() {
   const lastCount = useRef(0);
   const lastTap = useRef<{ id: string; t: number }>({ id: "", t: 0 });
   const [popId, setPopId] = useState<string | null>(null);
+  const [theyTyping, setTheyTyping] = useState(false);
+  const lastBeat = useRef(0);
 
   // Double-tap a bubble to heart / un-heart it. Optimistic; reverts if the server refuses.
   const heart = async (m: ChatMessage) => {
@@ -64,8 +67,9 @@ function Chat() {
   const load = useCallback(async () => {
     if (!id || !navigator.onLine) return;
     try {
-      const m = await getChat(id);
+      const [m, typing] = await Promise.all([getChat(id), friendTyping(id).catch(() => false)]);
       setMsgs(m);
+      setTheyTyping(typing);
       setError(null);
       if (m.some((x) => !x.mine && !x.read_at)) void markChatRead(id).catch(() => {});
     } catch (e) {
@@ -86,12 +90,29 @@ function Chat() {
   }, [load, user]);
 
   useEffect(() => {
-    const n = msgs?.length ?? 0;
+    const n = (msgs?.length ?? 0) + (theyTyping ? 1 : 0);
     if (n !== lastCount.current) {
       bottom.current?.scrollIntoView({ block: "end" });
       lastCount.current = n;
     }
-  }, [msgs]);
+  }, [msgs, theyTyping]);
+
+  const onType = (v: string) => {
+    setText(v);
+    const now = Date.now();
+    if (v.trim() && now - lastBeat.current > TYPING_BEAT_MS) {
+      lastBeat.current = now;
+      void setTyping(id).catch(() => {});
+    } else if (!v.trim() && lastBeat.current) {
+      lastBeat.current = 0;
+      void clearTyping(id).catch(() => {});
+    }
+  };
+
+  // Last message I sent gets the iMessage-style receipt underneath.
+  const lastMineId = msgs ? [...msgs].reverse().find((m) => m.mine)?.id : undefined;
+  const receipt = (m: ChatMessage) =>
+    m.read_at ? `Read ${new Date(m.read_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : m.delivered_at ? "Delivered" : "Sent";
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,7 +120,9 @@ function Chat() {
     if (!body || sending) return;
     setSending(true);
     setSendErr(null);
+    lastBeat.current = 0;
     try {
+      void clearTyping(id).catch(() => {});
       await sendChatMessage(id, body);
       setText("");
       await load();
@@ -168,9 +191,23 @@ function Chat() {
                     </span>
                   )}
                 </div>
+                {m.id === lastMineId && (
+                  <p className={cx("mr-1 mt-1 self-end text-[11px] font-medium", m.read_at ? "text-muted" : "text-dim")} aria-live="polite">
+                    {receipt(m)}
+                  </p>
+                )}
               </div>
             );
           })
+        )}
+        {theyTyping && (
+          <div className="mt-1 flex self-start" aria-live="polite" aria-label={`${username} is typing`}>
+            <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-surface-2 px-4 py-3.5">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="size-1.5 animate-[typing_1.2s_ease-in-out_infinite] rounded-full bg-muted" style={{ animationDelay: `${i * 0.15}s` }} />
+              ))}
+            </div>
+          </div>
         )}
         <div ref={bottom} />
       </div>
@@ -184,7 +221,7 @@ function Chat() {
         <div className="flex items-end gap-2 pb-2">
           <textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => onType(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) {
                 e.preventDefault();
