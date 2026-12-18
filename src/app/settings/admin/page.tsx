@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ErrorState, PageHeader, Spinner } from "@/components/ui";
-import { adminStats, resetTeQuiero, type AdminStats } from "@/lib/admin";
+import { adminAccounts, adminStats, resetTeQuiero, type AdminStats } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useLoad } from "@/lib/useLoad";
 
@@ -84,6 +84,8 @@ function Stats({ s }: { s: AdminStats }) {
         </ul>
       </section>
 
+      <Accounts />
+
       <TeQuiero />
 
       {s.top_exercises.length > 0 && (
@@ -124,6 +126,51 @@ function Bars({ title, days }: { title: string; days: { d: string; n: number }[]
         ))}
       </div>
     </div>
+  );
+}
+
+function Accounts() {
+  const { user } = useAuth();
+  const { data, error } = useLoad(() => adminAccounts(), [user?.id]);
+  const [q, setQ] = useState("");
+  const list = (data ?? []).filter((a) => a.username.includes(q.trim().toLowerCase()));
+  return (
+    <section>
+      <h2 className="label mb-3 flex items-baseline justify-between border-b border-line pb-2">
+        <span>Accounts</span>
+        {data && <span className="num normal-case tracking-normal text-dim">{data.length}</span>}
+      </h2>
+      {error ? (
+        <p className="text-sm text-danger">{(error as Error).message}</p>
+      ) : !data ? (
+        <Spinner />
+      ) : (
+        <>
+          {data.length > 8 && (
+            <input
+              className="mb-2 min-h-11 w-full rounded-xl border border-line bg-surface-2 px-3 text-[15px] outline-none placeholder:text-dim focus:border-accent"
+              placeholder="Search usernames"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          )}
+          <ul>
+            {list.map((a) => (
+              <li key={a.username} className="flex min-h-11 items-center gap-3 border-b border-line">
+                <span className="min-w-0 flex-1 truncate font-medium">{a.username}</span>
+                <span className="num shrink-0 text-[13px] text-dim">
+                  {new Date(a.created_at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}
+                </span>
+              </li>
+            ))}
+            {list.length === 0 && <li className="py-3 text-sm text-dim">No matches.</li>}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 

@@ -38,3 +38,10 @@ export async function resetTeQuiero(): Promise<string> {
   if (r.error) throw new Error(r.error.message);
   return r.data as string;
 }
+
+/** Every account's username and sign-up time (demo left out). Names only, no training data. */
+export async function adminAccounts(): Promise<{ username: string; created_at: string }[]> {
+  const r = await sb().rpc("admin_accounts");
+  if (r.error) throw new Error(r.error.message);
+  return (r.data ?? []) as { username: string; created_at: string }[];
+}
