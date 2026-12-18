@@ -124,3 +124,39 @@ input[type="number"] {
 .brand-load { display: none; }
 html[data-brand="load"] .brand-load { display: inline; }
 html[data-brand="load"] .brand-scar { display: none; }
+
+/* Muscle map: per-muscle lighting for a 3D look (filter defined in MuscleMap.tsx). */
+.mm3d path { filter: url(#mm3d); }
+
+/* Muscle map "status window": dark HUD panel, red aura, scanlines, rising sparks. */
+.hud {
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+    radial-gradient(60% 45% at 50% 55%, rgba(239,35,60,.22), transparent 70%),
+    linear-gradient(180deg, #0d0d11, #070709);
+  box-shadow: inset 0 0 40px rgba(239,35,60,.12), 0 0 24px rgba(239,35,60,.12);
+}
+.hud-corner { position: absolute; width: 14px; height: 14px; border-color: var(--accent); }
+.hud-rank {
+  color: #fff;
+  text-shadow: 0 0 6px #ef233c, 0 0 16px #ef233c, 0 0 32px rgba(239,35,60,.6);
+}
+.hud-body > .mm3d { filter: drop-shadow(0 0 3px rgba(255,70,90,.55)) drop-shadow(0 0 14px rgba(239,35,60,.35)); }
+.hud-floor {
+  border: 1.5px solid rgba(239,35,60,.7);
+  background: radial-gradient(closest-side, rgba(239,35,60,.35), transparent);
+  box-shadow: 0 0 18px rgba(239,35,60,.6);
+  animation: hud-pulse 2.6s ease-in-out infinite;
+}
+@keyframes hud-pulse { 50% { opacity: .55; scale: .94; } }
+.hud-spark {
+  position: absolute; bottom: 0; width: 3px; height: 3px; border-radius: 9999px;
+  background: #ff5a6b; box-shadow: 0 0 6px 1px #ef233c; opacity: 0;
+  animation: hud-rise 4.2s linear infinite;
+}
+@keyframes hud-rise {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: .9; }
+  100% { transform: translateY(-340px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .hud-floor, .hud-spark { animation: none; } }

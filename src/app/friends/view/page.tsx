@@ -1,10 +1,11 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { Avatar } from "@/components/Avatar";
 import { EmptyState, ErrorState, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, relativeDays } from "@/lib/dates";
-import { friendLiveWorkout, friendWorkouts, type LiveWorkout } from "@/lib/friends";
+import { friendLiveWorkout, friendWorkouts, type LiveWorkout, useFriendAvatars } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 
 export default function FriendViewPage() {
@@ -20,6 +21,7 @@ function FriendView() {
   const id = params.get("id");
   const username = params.get("u") || "Friend";
   const { user } = useAuth();
+  const avatars = useFriendAvatars();
   // Friends only ever see exercises and reps; weights never leave the database.
   const { data, error, loading, reload } = useLoad(() => (id ? friendWorkouts(id, 30) : Promise.resolve([])), [id, user?.id]);
 
@@ -44,7 +46,7 @@ function FriendView() {
 
   return (
     <>
-      <PageHeader title={username} subtitle="Workouts · weights hidden" back="/friends" />
+      <PageHeader title={username} subtitle="Workouts · weights hidden" back="/friends" action={id ? <Avatar src={avatars[id]} name={username} size={44} /> : undefined} />
       {live && <LiveCard live={live} />}
       {loading && !data ? (
         <Spinner />

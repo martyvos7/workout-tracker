@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { sb } from "./supabase";
 
 export interface Friendship {
@@ -108,4 +109,35 @@ export async function friendLiveWorkout(friendId: string): Promise<LiveWorkout |
 export async function friendsLive(): Promise<Record<string, { name: string; started_at: string }>> {
   const rows: { friend_id: string; name: string; started_at: string }[] = must(await sb().rpc("friends_live")) ?? [];
   return Object.fromEntries(rows.map((r) => [r.friend_id, { name: r.name, started_at: r.started_at }]));
+}
+
+// Profile pictures of accepted friends (friend id -> small data URL). Fetched once per page load.
+let avatarsP: Promise<Record<string, string>> | null = null;
+export function friendAvatars(refresh = false): Promise<Record<string, string>> {
+  if (!avatarsP || refresh) {
+    const p = (async () => {
+      const r = await sb().rpc("friend_avatars");
+      if (r.error) throw new Error(r.error.message);
+      return Object.fromEntries(((r.data ?? []) as { friend_id: string; avatar_url: string }[]).map((a) => [a.friend_id, a.avatar_url]));
+    })();
+    p.catch(() => {
+      if (avatarsP === p) avatarsP = null;
+    });
+    avatarsP = p;
+  }
+  return avatarsP;
+}
+
+export function useFriendAvatars(refresh = false): Record<string, string> {
+  const [m, setM] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    friendAvatars(refresh)
+      .then((x) => alive && setM(x))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [refresh]);
+  return m;
 }

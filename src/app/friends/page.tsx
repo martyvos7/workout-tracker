@@ -1,10 +1,11 @@
 "use client";
+import { Avatar } from "@/components/Avatar";
 import Link from "next/link";
 import { useState } from "react";
 import { IconChat, IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { type Friendship, friendsLive, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts } from "@/lib/friends";
+import { type Friendship, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 
 const RESULT_TEXT: Record<string, (u: string) => string> = {
@@ -19,6 +20,7 @@ export default function FriendsPage() {
   const { data, error, loading, reload } = useLoad(() => listFriendships(), [user?.id]);
   const { data: unread } = useLoad(() => unreadMessageCounts().catch(() => ({}) as Record<string, number>), [user?.id]);
   const { data: live } = useLoad(() => friendsLive().catch(() => ({}) as Awaited<ReturnType<typeof friendsLive>>), [user?.id]);
+  const avatars = useFriendAvatars(true);
   const [name, setName] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,7 +121,8 @@ export default function FriendsPage() {
               <Section title="Friends">
                 {friends.map((f) => (
                   <li key={f.id} className="flex min-h-16 items-center gap-2 border-b border-line">
-                    <Link href={`/friends/view?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`} className="flex min-h-14 min-w-0 flex-1 items-center gap-2">
+                    <Link href={`/friends/view?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`} className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5">
+                      <Avatar src={avatars[f.friend_id]} name={label(f)} size={36} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[16px] font-semibold">{label(f)}</span>
                         {live?.[f.friend_id] && (

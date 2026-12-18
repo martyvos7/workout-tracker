@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { IconChevronLeft, IconHeart, IconSend } from "@/components/LineIcons";
+import { Avatar } from "@/components/Avatar";
 import { cx, ErrorState, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage } from "@/lib/friends";
+import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, useFriendAvatars } from "@/lib/friends";
 
 export default function ChatPage() {
   return (
@@ -29,6 +30,7 @@ function Chat() {
   const id = params.get("id") ?? "";
   const username = params.get("u") || "Friend";
   const { user } = useAuth();
+  const avatars = useFriendAvatars();
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [text, setText] = useState("");
@@ -140,6 +142,7 @@ function Chat() {
           <Link href="/friends" aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
             <IconChevronLeft className="size-6" />
           </Link>
+          {id && <Avatar src={avatars[id]} name={username} size={34} />}
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-[-0.02em]">{username}</h1>
           <Link href={`/friends/view?id=${id}&u=${encodeURIComponent(username)}`} className="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-muted">
             Workouts
