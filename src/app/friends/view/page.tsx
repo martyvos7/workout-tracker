@@ -46,7 +46,7 @@ function FriendView() {
 
   return (
     <>
-      <PageHeader title={username} subtitle="Workouts · weights hidden" back="/friends" action={id ? <Avatar src={avatars[id]} name={username} size={44} /> : undefined} />
+      <PageHeader title={username} subtitle="Workouts" back="/friends" action={id ? <Avatar src={avatars[id]} name={username} size={44} /> : undefined} />
       {live && <LiveCard live={live} />}
       {loading && !data ? (
         <Spinner />
