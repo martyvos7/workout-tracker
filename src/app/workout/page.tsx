@@ -14,6 +14,7 @@ import { workingSets } from "@/lib/recommend";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
+import { warmupPlan, type WarmupPlan, type WarmupSet } from "@/lib/warmup";
 import {
   buildItem,
   cardioDefaults,
@@ -194,6 +195,29 @@ function Workout() {
     queueMicrotask(() => next && void saveLocal(user.id, next));
   };
 
+  /** Put suggested warm-up sets in front of the working sets. */
+  const addWarmups = (it: LocalItem, ws: WarmupSet[]) => {
+    const rows: SetRow[] = ws.map((w) => ({
+      id: uid(),
+      session_exercise_id: it.se.id,
+      user_id: user.id,
+      set_number: 0,
+      weight_kg: w.weight_kg,
+      reps: w.reps,
+      set_type: "warmup",
+      is_completed: false,
+      completed_at: null,
+      notes: null,
+    }));
+    const next = mutate((d) => {
+      const di = d.items.find((i) => i.se.id === it.se.id);
+      if (!di) return;
+      di.sets = [...rows, ...di.sets];
+      di.sets.forEach((x, i) => (x.set_number = i + 1));
+    });
+    queueMicrotask(() => next && void saveLocal(user.id, next));
+  };
+
   const removeSet = (it: LocalItem, st: SetRow) => {
     const wasSaved = Boolean(st.completed_at);
     const next = mutate((d) => {
@@ -287,8 +311,8 @@ function Workout() {
     return <Summary s={s} units={units} prs={summary?.prs ?? {}} onDone={() => router.push("/")} />;
   }
 
-  const doneSets = s.items.reduce((a, it) => a + it.sets.filter((x) => x.is_completed).length, 0);
-  const totalSets = s.items.reduce((a, it) => a + it.sets.length, 0);
+  const doneSets = s.items.reduce((a, it) => a + it.sets.filter((x) => x.is_completed && x.set_type !== "warmup").length, 0);
+  const totalSets = s.items.reduce((a, it) => a + it.sets.filter((x) => x.set_type !== "warmup").length, 0);
   const live = totals(s);
   const later = s.items.map((it, i) => ({ it, i })).filter(({ i }) => i > idx);
   const earlier = s.items.map((it, i) => ({ it, i })).filter(({ i }) => i < idx);
@@ -348,6 +372,8 @@ function Workout() {
           onToggle={(st) => toggleComplete(item, st)}
           onAddSet={() => addSet(item)}
           onRemoveSet={(st) => removeSet(item, st)}
+          warmup={warmupFor(s.items, idx)}
+          onAddWarmups={(ws) => addWarmups(item, ws)}
           onItem={(patch) => updateItem(item.se.id, patch)}
           onMenu={() => setSheet("menu")}
         />
@@ -525,6 +551,26 @@ function ExerciseList({
   );
 }
 
+/** Warm-up suggestion for the exercise at idx, or null when it doesn't need one / is already under way. */
+function warmupFor(items: LocalItem[], idx: number): WarmupPlan | null {
+  const it = items[idx];
+  if (!it) return null;
+  if (it.sets.some((x) => x.set_type === "warmup" || (x.set_type === "working" && x.is_completed))) return null;
+  const first = it.sets.find((x) => x.set_type === "working");
+  const muscles = new Set(it.exercise.muscle_groups.map((g) => g.toLowerCase()));
+  const alreadyWarm = items.some(
+    (o, i) => i !== idx && o.sets.some((x) => x.is_completed && x.set_type !== "warmup") && !o.exercise.cardio_metrics && o.exercise.muscle_groups.some((g) => muscles.has(g.toLowerCase())),
+  );
+  const last = it.history[0];
+  return warmupPlan({
+    exercise: it.exercise,
+    workingKg: first?.weight_kg ?? 0,
+    increment: it.se.increment_kg,
+    lastWarmupCount: last ? last.sets.filter((x) => x.is_completed && x.set_type === "warmup").length : null,
+    alreadyWarm,
+  });
+}
+
 function ExerciseCard({
   it,
   units,
@@ -532,9 +578,13 @@ function ExerciseCard({
   onToggle,
   onAddSet,
   onRemoveSet,
+  warmup,
+  onAddWarmups,
   onItem,
   onMenu,
 }: {
+  warmup: WarmupPlan | null;
+  onAddWarmups: (ws: WarmupSet[]) => void;
   it: LocalItem;
   units: Units;
   onSet: (st: SetRow, patch: Partial<SetRow>) => void;
@@ -607,6 +657,22 @@ function ExerciseCard({
         <p className="num mt-1.5 text-[13px] text-dim">
           Last <span className="font-semibold text-muted">{lastLine}</span> · {relativeDays(prev!.date)}
         </p>
+      )}
+      {warmup && (
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-warn">Warm-up</p>
+            {warmup.sets.length > 0 && (
+              <p className="num mt-0.5 text-[14px] font-semibold text-ink">{warmup.sets.map((w) => `${fmtNumber(toDisplay(w.weight_kg, units))}×${w.reps}`).join("  ·  ")} <span className="text-[12px] font-medium text-dim">{units}</span></p>
+            )}
+            <p className="mt-0.5 text-[12px] leading-snug text-dim">{warmup.note}</p>
+          </div>
+          {warmup.sets.length > 0 && (
+            <button type="button" onClick={() => onAddWarmups(warmup.sets)} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-[13px] font-semibold text-ink active:bg-line">
+              Add
+            </button>
+          )}
+        </div>
       )}
       {why && (
         <div className="mt-2 flex flex-col gap-1 border-l-2 border-line pl-3 text-[13px] text-dim">
