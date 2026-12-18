@@ -115,14 +115,6 @@ export function MuscleMap({ totals, weeks, gender }: { totals: Map<string, numbe
     }
   };
 
-  // Overall rank from how evenly hard the main muscles are trained (E lowest, S highest).
-  const rank = useMemo(() => {
-    const main: Slug[] = ["chest", "deltoids", "upper-back", "biceps", "triceps", "quadriceps", "hamstring", "gluteal", "calves", "abs"];
-    const avg = main.reduce((t, m) => t + level((perSlug.get(m) ?? 0) / weeks), 0) / main.length;
-    return avg >= 4.5 ? "S" : avg >= 3.6 ? "A" : avg >= 2.7 ? "B" : avg >= 1.8 ? "C" : avg >= 0.9 ? "D" : "E";
-  }, [perSlug, weeks]);
-  const trainedCount = data.filter((d) => d.intensity).length;
-
   const sel = picked ? { name: LABEL[picked] ?? picked, sets: perSlug.get(picked) ?? 0 } : null;
   const common = {
     data,
@@ -138,21 +130,7 @@ export function MuscleMap({ totals, weeks, gender }: { totals: Map<string, numbe
   return (
     <section aria-label="Muscle heat map">
       <Shading />
-      <div className="hud relative overflow-hidden rounded-2xl border border-accent/30 px-3 pb-5 pt-3">
-        <span aria-hidden className="hud-corner left-1.5 top-1.5 border-l-2 border-t-2" />
-        <span aria-hidden className="hud-corner right-1.5 top-1.5 border-r-2 border-t-2" />
-        <span aria-hidden className="hud-corner bottom-1.5 left-1.5 border-b-2 border-l-2" />
-        <span aria-hidden className="hud-corner bottom-1.5 right-1.5 border-b-2 border-r-2" />
-        <div className="relative mb-2 flex items-start justify-between px-1">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-accent">◆ Body status</p>
-            <p className="num mt-0.5 text-[11px] uppercase tracking-[0.18em] text-muted">{trainedCount} muscle groups active</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[9px] font-bold uppercase tracking-[0.3em] text-dim">Rank</p>
-            <p className="hud-rank text-[34px] font-black italic leading-none">{rank}</p>
-          </div>
-        </div>
+      <div className="hud relative overflow-hidden rounded-2xl px-3 pb-6 pt-3">
       <div className="relative mb-3 flex justify-center">
         <div role="radiogroup" aria-label="Body side" className="flex gap-1 rounded-full bg-surface-2 p-1 text-[13px] font-semibold">
           {(["front", "back"] as const).map((sd) => (
@@ -182,11 +160,8 @@ export function MuscleMap({ totals, weeks, gender }: { totals: Map<string, numbe
           }
         }}
       >
-        {/* glowing floor ring + rising sparks */}
+        {/* glowing floor ring */}
         <div aria-hidden className="hud-floor absolute bottom-0 left-1/2 h-7 w-[85%] -translate-x-1/2 rounded-[50%]" />
-        {[12, 28, 46, 63, 80, 90].map((l, i) => (
-          <span key={l} aria-hidden className="hud-spark" style={{ left: `${l}%`, animationDelay: `${i * 0.7}s` }} />
-        ))}
         <div
           className={cx("hud-body relative grid [transform-style:preserve-3d] [&_svg]:h-auto [&_svg]:w-full", !drag && "transition-transform duration-500 ease-out")}
           style={{ transform: `rotateY(${angle}deg) rotateX(4deg)` }}
@@ -199,7 +174,6 @@ export function MuscleMap({ totals, weeks, gender }: { totals: Map<string, numbe
           </div>
         </div>
       </div>
-      <p className="relative mt-4 text-center text-[10px] uppercase tracking-[0.25em] text-dim">Drag to spin</p>
       </div>
       <p aria-live="polite" className="mt-3 min-h-5 text-center text-sm">
         {sel ? (
