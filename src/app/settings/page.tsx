@@ -1,11 +1,12 @@
 "use client";
 import { displayLogin } from "@/lib/username";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { AvatarPicker } from "@/components/Avatar";
 import { Stepper } from "@/components/Stepper";
-import { BrandWord, Button, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
+import { BrandWord, Button, LinkButton, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
+import { isAppAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
 import type { Profile, Units } from "@/lib/types";
@@ -37,6 +38,10 @@ export default function SettingsPage() {
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [signOutBlocked, setSignOutBlocked] = useState(false);
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    if (user) isAppAdmin().then(setAdmin, () => setAdmin(false));
+  }, [user]);
 
   if (!profile || !user) return <Spinner />;
   const units: Units = profile.preferred_units;
@@ -179,6 +184,15 @@ export default function SettingsPage() {
               />
             </Row>
             <p className="text-xs text-dim">Only the martyn and demo accounts see this switch, and it only changes the logo on this account.</p>
+          </Section>
+        )}
+
+        {admin && (
+          <Section title="Admin">
+            <LinkButton href="/settings/admin" className="w-full">
+              Open admin page
+            </LinkButton>
+            <p className="text-xs text-dim">App-wide usage numbers. Only you see this.</p>
           </Section>
         )}
 
