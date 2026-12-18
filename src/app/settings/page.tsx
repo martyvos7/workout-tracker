@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
 import { Stepper } from "@/components/Stepper";
-import { Button, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
+import { BrandWord, Button, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
 import type { Profile, Units } from "@/lib/types";
@@ -188,7 +188,7 @@ export default function SettingsPage() {
           )}
         </Section>
 
-        <p className="num pb-4 text-center text-xs text-dim">SCARSPLIT {displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn"} v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
+        <p className="num pb-4 text-center text-xs text-dim"><BrandWord /> {displayLogin(user?.email).toLowerCase() === "scar" ? "by martyn & scar" : "by martyn"} v{process.env.NEXT_PUBLIC_APP_VERSION ?? "0.1.0"}</p>
       </div>
     </>
   );

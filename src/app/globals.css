@@ -119,3 +119,8 @@ input[type="number"] {
   0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
   30% { opacity: 1; transform: translateY(-3px); }
 }
+
+/* LOAD link: the same app opened from a "load…" domain shows LOAD instead of SCARSPLIT. */
+.brand-load { display: none; }
+html[data-brand="load"] .brand-load { display: inline; }
+html[data-brand="load"] .brand-scar { display: none; }

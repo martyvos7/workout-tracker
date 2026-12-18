@@ -78,12 +78,22 @@ export function Logo({ className, size = "sm", align = "end" }: { className?: st
           lg ? "text-5xl" : "text-xl",
         )}
       >
-        {word}
+        {word === "LOAD" ? "LOAD" : <BrandWord />}
       </span>
       <span aria-hidden className={cx("font-medium lowercase tracking-[0.08em] text-dim", lg ? "mt-1 text-xs" : "mt-0.5 text-[8px]")}>
         {byline}
       </span>
     </div>
+  );
+}
+
+/** SCARSPLIT normally; LOAD when the app is opened from the LOAD link (html[data-brand=load], set before paint in layout.tsx). */
+export function BrandWord() {
+  return (
+    <>
+      <span className="brand-scar">SCARSPLIT</span>
+      <span className="brand-load">LOAD</span>
+    </>
   );
 }
 
