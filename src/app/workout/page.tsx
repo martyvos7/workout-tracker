@@ -537,7 +537,13 @@ function ExerciseList({
                 <span className={cx("min-w-0 flex-1 truncate text-[15px] font-medium", skipped && "text-dim line-through decoration-ink/20")}>{it.exercise.name}</span>
                 {done > 0 ? (
                   <span className="num shrink-0 text-[12.5px] text-dim">
-                    <b className="font-semibold text-muted">{done}</b>/{it.sets.length} {cardio ? (it.sets.length === 1 ? "bout" : "bouts") : "sets"}
+                    {cardio ? (
+                      <b className="font-semibold text-muted">Done</b>
+                    ) : (
+                      <>
+                        <b className="font-semibold text-muted">{done}</b>/{it.sets.length} sets
+                      </>
+                    )}
                   </span>
                 ) : (
                   scheme && (
@@ -706,7 +712,7 @@ function ExerciseCard({
       )}
 
       {cardio ? (
-        <CardioBouts it={it} metrics={cardio} onSet={onSet} onToggle={onToggle} onAddSet={onAddSet} onRemoveSet={onRemoveSet} />
+        <CardioBouts it={it} metrics={cardio} onSet={onSet} onToggle={onToggle} />
       ) : (
       <div className="mt-4">
         <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)} aria-hidden>
@@ -975,35 +981,29 @@ function CardioHeader({ it, metrics }: { it: LocalItem; metrics: CardioMetric[] 
   );
 }
 
+/** Cardio is one entry per exercise: time plus the machine's numbers, tick when done. No bouts, no overload targets. */
 function CardioBouts({
   it,
   metrics,
   onSet,
   onToggle,
-  onAddSet,
-  onRemoveSet,
 }: {
   it: LocalItem;
   metrics: CardioMetric[];
   onSet: (st: SetRow, patch: Partial<SetRow>) => void;
   onToggle: (st: SetRow) => void;
-  onAddSet: () => void;
-  onRemoveSet: (st: SetRow) => void;
 }) {
-  const prev = it.history.find((h) => h.sets.some((x) => x.is_completed && x.duration_sec));
-  const prevBouts = prev?.sets.filter((x) => x.is_completed && x.duration_sec) ?? [];
-  const activeIdx = it.sets.findIndex((x) => !x.is_completed);
   // One metric fits beside minutes; two or more drop to a second line so cells stay thumb-sized on a 390px phone.
   const inline = metrics.length <= 1;
-  const cols = inline && metrics.length === 1 ? "grid-cols-[30px_52px_1fr_1fr_44px]" : "grid-cols-[30px_52px_1fr_44px]";
+  const cols = inline && metrics.length === 1 ? "grid-cols-[1fr_1fr_44px]" : "grid-cols-[1fr_44px]";
 
-  const metricStepper = (st: SetRow, i: number, m: CardioMetric, active: boolean) => {
+  const metricStepper = (st: SetRow, m: CardioMetric) => {
     const c = METRIC[m];
     return (
       <Stepper
         variant="cell"
-        active={active}
-        label={`Bout ${i + 1} ${c.label}`}
+        active={false}
+        label={c.label}
         value={Number(st[c.field] ?? 0)}
         step={c.step}
         min={c.min}
@@ -1018,33 +1018,20 @@ function CardioBouts({
   return (
     <div className="mt-4">
       <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)} aria-hidden>
-        <span>Set</span>
-        <span>Prev</span>
         <span className="text-center">Min</span>
         {inline && metrics.map((m) => <span key={m} className="text-center">{METRIC[m].head}</span>)}
         <span />
       </div>
       <ol>
-        {it.sets.map((st, i) => {
-          const p = prevBouts[i];
-          const isActive = i === activeIdx;
+        {it.sets.map((st) => {
           const minutes = Math.round((st.duration_sec ?? 0) / 60);
           return (
             <li key={st.id} className="border-b border-line py-2">
               <div className={cx("grid min-h-[46px] items-center gap-2", cols)}>
-                <span className={cx("num text-sm font-bold", st.is_completed ? "text-accent" : isActive ? "text-ink" : "text-muted")}>{i + 1}</span>
-                <div className="flex min-w-0 flex-col items-start">
-                  <span className="num truncate text-[12.5px] text-dim">{p ? `${Math.round((p.duration_sec ?? 0) / 60)} min` : "–"}</span>
-                  {!st.is_completed && (
-                    <button onClick={() => onRemoveSet(st)} aria-label={`Remove bout ${i + 1}`} className="-ml-1 min-h-6 px-1 text-[11px] font-medium text-dim active:text-ink">
-                      Remove
-                    </button>
-                  )}
-                </div>
                 <Stepper
                   variant="cell"
-                  active={isActive}
-                  label={`Bout ${i + 1} minutes`}
+                  active={!st.is_completed}
+                  label="Minutes"
                   value={minutes}
                   step={1}
                   min={0}
@@ -1053,11 +1040,11 @@ function CardioBouts({
                   done={st.is_completed}
                   onChange={(v) => onSet(st, { duration_sec: Math.round(v) * 60 })}
                 />
-                {inline && metrics.map((m) => <div key={m}>{metricStepper(st, i, m, false)}</div>)}
+                {inline && metrics.map((m) => <div key={m}>{metricStepper(st, m)}</div>)}
                 <button
                   onClick={() => onToggle(st)}
                   aria-pressed={st.is_completed}
-                  aria-label={st.is_completed ? `Bout ${i + 1} done. Tap to undo.` : `Complete bout ${i + 1}`}
+                  aria-label={st.is_completed ? `${it.exercise.name} done. Tap to undo.` : `Complete ${it.exercise.name}`}
                   disabled={!st.is_completed && !(minutes > 0)}
                   className={cx(
                     "grid size-11 place-items-center rounded-[10px] transition active:scale-95 disabled:opacity-30",
@@ -1068,13 +1055,13 @@ function CardioBouts({
                 </button>
               </div>
               {!inline && (
-                <div className="mt-2 ml-[38px] grid grid-cols-2 gap-2">
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   {metrics.map((m) => (
                     <div key={m} className="min-w-0">
                       <p className="mb-1 text-center text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim" aria-hidden>
                         {METRIC[m].head}
                       </p>
-                      {metricStepper(st, i, m, false)}
+                      {metricStepper(st, m)}
                     </div>
                   ))}
                 </div>
@@ -1083,10 +1070,6 @@ function CardioBouts({
           );
         })}
       </ol>
-      <button type="button" onClick={onAddSet} className="flex min-h-12 w-full items-center justify-center gap-1.5 border-b border-line text-sm font-semibold text-muted active:text-ink">
-        <PlusIcon />
-        Add bout
-      </button>
     </div>
   );
 }

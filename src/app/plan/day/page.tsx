@@ -132,7 +132,7 @@ function DayView() {
                     {cardio ? (
                       <span className="num truncate text-[13px] text-muted">
                         <span className="font-semibold text-ink">Cardio</span>
-                        <span className="text-dim"> · {p.target_sets} bout{p.target_sets === 1 ? "" : "s"}</span>
+                        <span className="text-dim"> · time + machine numbers</span>
                       </span>
                     ) : (
                     <span className="num truncate text-[13px] text-muted">
@@ -229,10 +229,7 @@ function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onRemove }: { p:
   if (cardio)
     return (
       <div className="flex flex-col gap-4">
-        <Labeled label="Bouts">
-          <Stepper label="Bouts" value={v.target_sets} step={1} min={1} max={20} decimals={0} onChange={(n) => set("target_sets", n)} />
-        </Labeled>
-        <p className="text-xs text-dim">Cardio is logged as time plus the machine&apos;s numbers (speed, incline, distance…) for each bout.</p>
+        <p className="text-sm text-muted">Cardio is logged once: how long you went plus the machine&apos;s numbers (speed, incline, distance…). No sets and no overload targets.</p>
         {err && (
           <p role="alert" className="text-sm text-danger">
             {err}

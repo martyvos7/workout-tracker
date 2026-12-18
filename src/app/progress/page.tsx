@@ -134,7 +134,7 @@ function ExerciseView({ range }: { range: RangeKey }) {
           date: s.date,
           label: fmtDate(s.date),
           value: cMetric === "distance" ? s.km : s.minutes,
-          context: `${s.bouts.length} bout${s.bouts.length > 1 ? "s" : ""} · ${fmtNumber(Math.round(s.minutes))} min${hasDistance ? ` · ${fmtKm(s.km)}` : ""}`,
+          context: `${fmtNumber(Math.round(s.minutes))} min${hasDistance ? ` · ${fmtKm(s.km)}` : ""}`,
         }))
         .filter((p) => cMetric !== "distance" || p.value > 0),
     [cardioSessions, cMetric, hasDistance],

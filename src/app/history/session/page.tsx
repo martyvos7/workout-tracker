@@ -269,7 +269,7 @@ function Detail() {
                 </details>
               )}
               {visible.length === 0 ? (
-                <p className="mt-3 text-[13px] text-dim">{cardio ? "No completed bouts." : "No completed sets."}</p>
+                <p className="mt-3 text-[13px] text-dim">{cardio ? "Not completed." : "No completed sets."}</p>
               ) : editing ? (
                 <ol className="mt-3 border-t border-line">
                   {visible.map((st, i) => (
@@ -278,9 +278,9 @@ function Detail() {
                         <button
                           className={cx("min-h-9 text-[11px] font-bold uppercase tracking-[0.1em]", st.is_completed ? "text-accent" : "text-dim")}
                           onClick={() => updateSet(e.id, st.id, { set_type: TYPES[(TYPES.indexOf(st.set_type) + 1) % TYPES.length] })}
-                          aria-label={`${cardio ? "Bout" : "Set"} ${i + 1} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
+                          aria-label={`${cardio ? "Cardio" : `Set ${i + 1}`} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
                         >
-                          {cardio ? "Bout" : "Set"} {i + 1} · {TYPE_LABEL[st.set_type]}
+                          {cardio ? "Cardio" : `Set ${i + 1}`} · {TYPE_LABEL[st.set_type]}
                         </button>
                         <div className="flex gap-1">
                           <Button size="sm" variant={st.is_completed ? "primary" : "secondary"} onClick={() => updateSet(e.id, st.id, { is_completed: !st.is_completed })} aria-pressed={st.is_completed}>
@@ -292,7 +292,7 @@ function Detail() {
                       {cardio ? (
                         <div className={cx("grid gap-2", metrics.length ? "grid-cols-2" : "grid-cols-1")}>
                           <Stepper
-                            label={`Bout ${i + 1} minutes`}
+                            label="Minutes"
                             value={Math.round((st.duration_sec ?? 0) / 6) / 10}
                             step={1}
                             min={0}
@@ -306,7 +306,7 @@ function Detail() {
                             return (
                               <Stepper
                                 key={m}
-                                label={`Bout ${i + 1} ${f.label}`}
+                                label={f.label}
                                 value={st[f.key] ?? 0}
                                 step={f.step}
                                 min={0}
@@ -339,8 +339,6 @@ function Detail() {
                 <ol className="num mt-3 border-t border-line">
                   {visible.map((st, i) => (
                     <li key={st.id} className="flex min-h-11 items-center gap-2 border-b border-line py-2">
-                      <span className="shrink-0 text-sm font-bold text-muted">Bout {i + 1}</span>
-                      <span className="shrink-0 text-dim" aria-hidden>—</span>
                       <span className="min-w-0 text-[15px] font-semibold tracking-[-0.01em]">{fmtCardio(st, metrics)}</span>
                     </li>
                   ))}
@@ -365,12 +363,12 @@ function Detail() {
                   </ol>
                 </div>
               )}
-              {editing && (
+              {editing && !(cardio && visible.length > 0) && (
                 <Button size="sm" variant="ghost" className="mt-2 w-full text-muted" onClick={() => addSet(e.id)}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  {cardio ? "Add bout" : "Add set"}
+                  {cardio ? "Add time" : "Add set"}
                 </Button>
               )}
               {e.notes && <p className="mt-3 border-l-2 border-line pl-3 text-[13px] text-muted">{e.notes}</p>}
