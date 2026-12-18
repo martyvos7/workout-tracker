@@ -6,9 +6,11 @@ import { IconChevronLeft, IconHeart, IconSend } from "@/components/LineIcons";
 import { Avatar } from "@/components/Avatar";
 import { cx, ErrorState, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, useFriendAvatars } from "@/lib/friends";
+import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, useFriendAvatars, MESSAGES_ENABLED } from "@/lib/friends";
+import { EmptyState, LinkButton } from "@/components/ui";
 
 export default function ChatPage() {
+  if (!MESSAGES_ENABLED) return <EmptyState title="Messages are off" body="Messaging is turned off for now." action={<LinkButton href="/friends">Back to Friends</LinkButton>} />;
   return (
     <Suspense fallback={<Spinner />}>
       <Chat />

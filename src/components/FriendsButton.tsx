@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { listChallenges, localDay } from "@/lib/challenges";
-import { listFriendships, unreadMessageCounts } from "@/lib/friends";
+import { listFriendships, MESSAGES_ENABLED, unreadMessageCounts } from "@/lib/friends";
 
 /** Friends shortcut for the Today header (martyn moved Friends out of the tab bar). Badge = incoming friend requests + today's challenges + unread messages. */
 export function FriendsButton() {
@@ -10,7 +10,7 @@ export function FriendsButton() {
   useEffect(() => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     let live = true;
-    Promise.all([listFriendships(), unreadMessageCounts().catch(() => ({}) as Record<string, number>), listChallenges(1).catch(() => [])])
+    Promise.all([listFriendships(), (MESSAGES_ENABLED ? unreadMessageCounts() : Promise.resolve({} as Record<string, number>)).catch(() => ({}) as Record<string, number>), listChallenges(1).catch(() => [])])
       .then(([rows, unread, challenges]) => {
         if (!live) return;
         const requests = rows.filter((r) => r.status === "pending" && r.direction === "incoming").length;

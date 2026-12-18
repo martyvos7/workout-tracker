@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { sb } from "./supabase";
 
+/** Messaging switch (martyn turned it off 2026-12-18): hides the Message button, unread badges and the chat page. Flip to true to bring it back. */
+export const MESSAGES_ENABLED = false;
+
 export interface Friendship {
   id: string;
   friend_id: string;

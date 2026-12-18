@@ -6,7 +6,7 @@ import { Challenges } from "@/components/Challenges";
 import { IconChat, IconChevronRight, IconTrophy } from "@/components/LineIcons";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { type Friendship, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts } from "@/lib/friends";
+import { type Friendship, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts, MESSAGES_ENABLED } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 import { listChallenges, localDay, sendChallenge, syncChallengeScores } from "@/lib/challenges";
 
@@ -22,7 +22,7 @@ const label = (f: Friendship) => f.username ?? "unknown";
 export default function FriendsPage() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useLoad(() => listFriendships(), [user?.id]);
-  const { data: unread } = useLoad(() => unreadMessageCounts().catch(() => ({}) as Record<string, number>), [user?.id]);
+  const { data: unread } = useLoad(() => (MESSAGES_ENABLED ? unreadMessageCounts() : Promise.resolve({} as Record<string, number>)).catch(() => ({}) as Record<string, number>), [user?.id]);
   const { data: live } = useLoad(() => friendsLive().catch(() => ({}) as Awaited<ReturnType<typeof friendsLive>>), [user?.id]);
   const avatars = useFriendAvatars(true);
   // Post my latest scores first so the head-to-head is current, then load challenges.
@@ -156,7 +156,7 @@ export default function FriendsPage() {
                       </span>
                       <IconChevronRight className="size-4 text-dim" />
                     </Link>
-                    <Link
+                    {MESSAGES_ENABLED && <Link
                       href={`/friends/chat?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`}
                       aria-label={`Message ${label(f)}${unread?.[f.friend_id] ? `, ${unread[f.friend_id]} unread` : ""}`}
                       className={cx(
@@ -168,7 +168,7 @@ export default function FriendsPage() {
                       {!!unread?.[f.friend_id] && (
                         <span className="num absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-bg bg-accent px-1 text-[10px] font-bold text-accent-ink">{unread[f.friend_id]}</span>
                       )}
-                    </Link>
+                    </Link>}
                     <button
                       type="button"
                       onClick={() => challenge(f)}
