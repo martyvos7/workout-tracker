@@ -31,3 +31,10 @@ export async function adminStats(): Promise<AdminStats> {
   if (r.error) throw new Error(r.error.message);
   return r.data as AdminStats;
 }
+
+/** Make scar's "te quiero" popup show again next time scar opens the app. */
+export async function resetTeQuiero(): Promise<string> {
+  const r = await sb().rpc("admin_reset_tequiero");
+  if (r.error) throw new Error(r.error.message);
+  return r.data as string;
+}

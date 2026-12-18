@@ -1,6 +1,7 @@
 "use client";
+import { useState } from "react";
 import { ErrorState, PageHeader, Spinner } from "@/components/ui";
-import { adminStats, type AdminStats } from "@/lib/admin";
+import { adminStats, resetTeQuiero, type AdminStats } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useLoad } from "@/lib/useLoad";
 
@@ -83,6 +84,8 @@ function Stats({ s }: { s: AdminStats }) {
         </ul>
       </section>
 
+      <TeQuiero />
+
       {s.top_exercises.length > 0 && (
         <section>
           <h2 className="label mb-1 border-b border-line pb-2">Most-logged exercises</h2>
@@ -121,5 +124,39 @@ function Bars({ title, days }: { title: string; days: { d: string; n: number }[]
         ))}
       </div>
     </div>
+  );
+}
+
+function TeQuiero() {
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  const [msg, setMsg] = useState("");
+  const go = async () => {
+    setState("busy");
+    try {
+      const t = await resetTeQuiero();
+      setState("done");
+      setMsg(`Reset at ${new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}. It shows next time scar opens the app.`);
+    } catch (e) {
+      setState("error");
+      setMsg((e as Error).message);
+    }
+  };
+  return (
+    <section>
+      <h2 className="label mb-3 border-b border-line pb-2">Te quiero</h2>
+      <button
+        type="button"
+        onClick={go}
+        disabled={state === "busy"}
+        className="min-h-12 w-full rounded-xl bg-accent px-4 text-[15px] font-semibold text-accent-ink active:opacity-80 disabled:opacity-60"
+      >
+        {state === "busy" ? "Resetting…" : "Reset te quiero for scar"}
+      </button>
+      {msg && (
+        <p role="status" className={`mt-2 text-xs ${state === "error" ? "text-danger" : "text-muted"}`}>
+          {msg}
+        </p>
+      )}
+    </section>
   );
 }
