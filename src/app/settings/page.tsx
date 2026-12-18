@@ -24,6 +24,7 @@ const profileSchema = z
     theme: z.enum(["dark", "light", "system"]),
     show_ratings: z.boolean(),
     logo_load: z.boolean(),
+    show_warmups: z.boolean(),
     gender: z.enum(["male", "female"]),
     avatar_url: z.string().startsWith("data:image/").max(400000, "That photo is too big.").nullable(),
   })
@@ -150,6 +151,18 @@ export default function SettingsPage() {
           <p className="text-xs leading-relaxed text-dim">
             A regression is a session where working volume dropped 10% or more without a weight increase. One bad day only means &quot;repeat the target&quot;. Set to 0 to never suggest reducing.
           </p>
+          <Row label="Warm-up suggestions">
+            <Segmented
+              label="Warm-up suggestions"
+              value={profile.show_warmups === false ? "off" : "on"}
+              onChange={(v) => save({ show_warmups: v === "on" })}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "on", label: "On" },
+              ]}
+            />
+          </Row>
+          <p className="text-xs leading-relaxed text-dim">Suggests warm-up sets before big compound lifts like squats, bench and pulldowns, ramped to your working weight.</p>
         </Section>
 
         {["martyn", "demo"].includes(displayLogin(user?.email).toLowerCase()) && (

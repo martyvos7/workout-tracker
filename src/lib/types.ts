@@ -18,6 +18,7 @@ export interface Profile {
   tequiero_reset_at?: string | null;
   show_ratings?: boolean;
   logo_load?: boolean;
+  show_warmups?: boolean;
   /** Body model for the muscle heat map. */
   gender?: "male" | "female" | null;
   /** Small JPEG data URL, resized on the device. */

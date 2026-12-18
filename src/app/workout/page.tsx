@@ -372,7 +372,7 @@ function Workout() {
           onToggle={(st) => toggleComplete(item, st)}
           onAddSet={() => addSet(item)}
           onRemoveSet={(st) => removeSet(item, st)}
-          warmup={warmupFor(s.items, idx)}
+          warmup={profile?.show_warmups === false ? null : warmupFor(s.items, idx)}
           onAddWarmups={(ws) => addWarmups(item, ws)}
           onItem={(patch) => updateItem(item.se.id, patch)}
           onMenu={() => setSheet("menu")}
