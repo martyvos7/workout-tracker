@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchMuscleSets, RANGES, rangeStart, type RangeKey } from "@/components/progress/queries";
 import { IconCheck, IconChevronDown } from "@/components/LineIcons";
+import { MuscleMap } from "@/components/MuscleMap";
 import { EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchExerciseSets, fetchExercisesWithHistory, fetchSessions, getExercises } from "@/lib/data";
@@ -406,6 +407,7 @@ function ConsistencyView({ range }: { range: RangeKey }) {
 // Muscles view
 // ---------------------------------------------------------------------------
 function MusclesView({ range }: { range: RangeKey }) {
+  const { profile } = useAuth();
   const start = useMemo(() => rangeStart(range), [range]);
   const startIso = start?.toISOString() ?? null;
   const { data, error, loading, stale, reload } = useLoad(async () => {
@@ -414,7 +416,7 @@ function MusclesView({ range }: { range: RangeKey }) {
   }, [range]);
 
   const groups = useMemo(() => {
-    if (!data) return { list: [], weeks: 1, cardioMin: 0, cardioPerWeek: 0 };
+    if (!data) return { list: [], totals: new Map<string, number>(), weeks: 1, cardioMin: 0, cardioPerWeek: 0 };
     const byId = new Map(data.exercises.map((e) => [e.id, e]));
     const totals = new Map<string, number>();
     let cardioSec = 0;
@@ -435,7 +437,7 @@ function MusclesView({ range }: { range: RangeKey }) {
       .map(([group, sets]) => ({ group: group.charAt(0).toUpperCase() + group.slice(1), sets, perWeek: Math.round((sets / weeks) * 10) / 10 }))
       .sort((a, b) => b.sets - a.sets);
     const cardioMin = Math.round(cardioSec / 60);
-    return { list, weeks, cardioMin, cardioPerWeek: Math.round(cardioMin / weeks) };
+    return { list, totals, weeks, cardioMin, cardioPerWeek: Math.round(cardioMin / weeks) };
   }, [data, start]);
 
   if (loading && !data) return <Spinner />;
@@ -446,21 +448,11 @@ function MusclesView({ range }: { range: RangeKey }) {
     <div className="flex flex-col gap-3">
       <StaleBanner show={stale} />
       {groups.list.length > 0 && (
-      <section>
-        <h2 className="label mb-1">Working sets by muscle group</h2>
-        <p className="mb-3 text-xs text-dim">Each set counts toward every muscle group tagged on its exercise. Average over {groups.weeks} week{groups.weeks > 1 ? "s" : ""}.</p>
-        <div className="w-full" style={{ height: Math.max(200, groups.list.length * 40) }} role="img" aria-label="Working sets by muscle group">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={groups.list} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 8 }}>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" horizontal={false} />
-              <XAxis type="number" tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} />
-              <YAxis type="category" dataKey="group" tick={axisTick} tickLine={false} axisLine={false} width={96} />
-              <Tooltip {...tooltipStyle} cursor={{ fill: "var(--surface-2)" }} formatter={(v, _n, item) => [`${v} sets (${(item?.payload as { perWeek: number })?.perWeek}/week)`, "Working sets"]} />
-              <Bar dataKey="sets" fill="var(--accent)" radius={[0, 4, 4, 0]} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
+        <section>
+          <h2 className="label mb-1">Muscles trained</h2>
+          <p className="mb-3 text-xs text-dim">Redder means more working sets per week. Average over {groups.weeks} week{groups.weeks > 1 ? "s" : ""}.</p>
+          <MuscleMap totals={groups.totals} weeks={groups.weeks} gender={profile?.gender ?? "male"} />
+        </section>
       )}
       <ul className="mt-2 border-t border-line">
         {groups.list.map((g) => (

@@ -3,6 +3,7 @@ import { displayLogin } from "@/lib/username";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { z } from "zod";
+import { AvatarPicker } from "@/components/Avatar";
 import { Stepper } from "@/components/Stepper";
 import { BrandWord, Button, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -23,6 +24,8 @@ const profileSchema = z
     theme: z.enum(["dark", "light", "system"]),
     show_ratings: z.boolean(),
     logo_load: z.boolean(),
+    gender: z.enum(["male", "female"]),
+    avatar_url: z.string().startsWith("data:image/").max(400000, "That photo is too big.").nullable(),
   })
   .partial();
 
@@ -67,6 +70,21 @@ export default function SettingsPage() {
         </p>
       )}
       <div className="flex flex-col gap-8">
+        <Section title="Profile">
+          <AvatarPicker src={profile.avatar_url} name={displayLogin(user.email)} onChange={(v) => save({ avatar_url: v })} />
+          <Row label="Body model (muscle map on Progress)">
+            <Segmented
+              label="Body model"
+              value={profile.gender ?? "male"}
+              onChange={(v) => save({ gender: v })}
+              options={[
+                { value: "male", label: "Male" },
+                { value: "female", label: "Female" },
+              ]}
+            />
+          </Row>
+        </Section>
+
         <Section title="Display">
           <Segmented
             label="Theme"

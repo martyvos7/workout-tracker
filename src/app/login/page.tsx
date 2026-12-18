@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Button, Field, inputCls, Logo, Segmented } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -16,28 +16,40 @@ const schema = z.object({
 });
 
 export default function LoginPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, profile, updateProfile } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gender, setGender] = useState<"male" | "female" | null>(null);
+  const pendingGender = useRef<"male" | "female" | null>(null);
 
   useEffect(() => {
-    if (!loading && user) router.replace("/");
-  }, [user, loading, router]);
+    if (loading || !user) return;
+    // New account: save the body type picked on the form once the profile has loaded.
+    if (pendingGender.current) {
+      if (!profile) return;
+      const g = pendingGender.current;
+      pendingGender.current = null;
+      void updateProfile({ gender: g }).catch(() => {});
+    }
+    router.replace("/");
+  }, [user, loading, profile, updateProfile, router]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     const parsed = schema.safeParse({ username, password });
     if (!parsed.success) return setError(parsed.error.issues[0].message);
+    if (mode === "signup" && !gender) return setError("Pick male or female for your body model.");
     setBusy(true);
     try {
       if (mode === "signup") {
         const { error } = await sb().rpc("sign_up_with_username", { p_username: parsed.data.username, p_password: parsed.data.password });
         if (error) throw error;
+        pendingGender.current = gender;
       }
       const { error } = await sb().auth.signInWithPassword({ email: usernameToEmail(parsed.data.username), password: parsed.data.password });
       if (error) throw new Error(/invalid login/i.test(error.message) ? "Wrong username or password." : error.message);
@@ -82,6 +94,20 @@ export default function LoginPage() {
         <Field label="Password">
           <input className={inputCls} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
+        {mode === "signup" && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-muted">Body model</span>
+            <Segmented
+              label="Body model"
+              value={gender ?? ""}
+              onChange={(v) => setGender(v as "male" | "female")}
+              options={[
+                { value: "male", label: "Male" },
+                { value: "female", label: "Female" },
+              ]}
+            />
+          </div>
+        )}
         {error && (
           <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
             {error}
