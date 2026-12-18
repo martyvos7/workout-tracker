@@ -2,10 +2,10 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
-import { EmptyState, ErrorState, PageHeader, Spinner } from "@/components/ui";
+import { EmptyState, ErrorState, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, relativeDays } from "@/lib/dates";
-import { friendLiveWorkout, friendWorkouts, type LiveWorkout, useFriendAvatars } from "@/lib/friends";
+import { friendLiveWorkout, friendPlans, friendWorkouts, type FriendPlan, type LiveWorkout, useFriendAvatars } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 
 export default function FriendViewPage() {
@@ -22,6 +22,7 @@ function FriendView() {
   const username = params.get("u") || "Friend";
   const { user } = useAuth();
   const avatars = useFriendAvatars();
+  const [tab, setTab] = useState<"workouts" | "plan">(params.get("tab") === "plan" ? "plan" : "workouts");
   // Friends only ever see exercises and reps; weights never leave the database.
   const { data, error, loading, reload } = useLoad(() => (id ? friendWorkouts(id, 30) : Promise.resolve([])), [id, user?.id]);
 
@@ -46,9 +47,22 @@ function FriendView() {
 
   return (
     <>
-      <PageHeader title={username} subtitle="Workouts" back="/friends" action={id ? <Avatar src={avatars[id]} name={username} size={44} /> : undefined} />
+      <PageHeader title={username} subtitle={tab === "plan" ? "Plan" : "Workouts"} back="/friends" action={id ? <Avatar src={avatars[id]} name={username} size={44} /> : undefined} />
       {live && <LiveCard live={live} />}
-      {loading && !data ? (
+      <div className="mb-6">
+        <Segmented
+          label="Show"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "workouts", label: "Workouts" },
+            { value: "plan", label: "Plan" },
+          ]}
+        />
+      </div>
+      {tab === "plan" ? (
+        id && <PlanView id={id} username={username} />
+      ) : loading && !data ? (
         <Spinner />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
@@ -89,6 +103,56 @@ function FriendView() {
         </ul>
       )}
     </>
+  );
+}
+
+function PlanView({ id, username }: { id: string; username: string }) {
+  const { user } = useAuth();
+  const { data, error, loading, reload } = useLoad(() => friendPlans(id), [id, user?.id]);
+  if (loading && !data) return <Spinner />;
+  if (error) return <ErrorState error={error} onRetry={reload} />;
+  const plans = (data ?? []).filter((p: FriendPlan) => p.days.length > 0);
+  if (!plans.length) return <EmptyState title="No plan yet" body={`${username} hasn't set up a plan.`} />;
+  return (
+    <div className="flex flex-col gap-9">
+      {plans.map((p, pi) => (
+        <section key={pi}>
+          {plans.length > 1 && <h2 className="label mb-3">{p.name}</h2>}
+          <div className="flex flex-col gap-7">
+            {p.days.map((d, di) => (
+              <div key={di}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="truncate text-[20px] font-bold tracking-[-0.02em]">{d.name}</p>
+                  <p className="num shrink-0 text-[13px] text-dim">
+                    {d.exercises.length} exercise{d.exercises.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+                {d.exercises.length > 0 ? (
+                  <ul className="mt-3 border-t border-line">
+                    {d.exercises.map((e, i) => (
+                      <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line">
+                        <span className="min-w-0 truncate text-[15px] font-medium">{e.name}</span>
+                        <span className="num shrink-0 text-[13px] text-dim">
+                          {e.cardio ? (
+                            "Cardio"
+                          ) : (
+                            <>
+                              <span className="font-semibold text-muted">{e.sets}</span> × {e.min_reps === e.max_reps ? e.min_reps : `${e.min_reps}–${e.max_reps}`}
+                            </>
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-[13px] text-dim">No exercises yet</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }
 

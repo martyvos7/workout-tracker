@@ -141,3 +141,13 @@ export function useFriendAvatars(refresh = false): Record<string, string> {
   }, [refresh]);
   return m;
 }
+
+/** A friend's plans: splits, days and exercises with sets x rep range. Never weights. */
+export interface FriendPlan {
+  name: string;
+  days: { name: string; exercises: { name: string; sets: number; min_reps: number; max_reps: number; cardio: boolean }[] }[];
+}
+
+export async function friendPlans(friendId: string): Promise<FriendPlan[]> {
+  return must(await sb().rpc("friend_plans", { p_friend: friendId })) ?? [];
+}
