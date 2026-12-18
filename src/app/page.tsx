@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
 import { useAuth } from "@/lib/auth";
@@ -9,6 +9,7 @@ import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type P
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
+import { syncChallengeScores } from "@/lib/challenges";
 import { autoFinishIfStale, getActiveId, loadLocal, startSession } from "@/lib/workout";
 
 type Day = PlanTree["splits"][number]["days"][number];
@@ -20,6 +21,10 @@ export default function TodayPage() {
   const [starting, setStarting] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
 
+  // Keep friends' challenges current (covers workouts finished offline or auto-finished).
+  useEffect(() => {
+    if (user) void syncChallengeScores().catch(() => {});
+  }, [user]);
   const { data, error, loading, stale, reload } = useLoad(async () => {
     const [plan, sessions, exercises] = await Promise.all([getPlanTree(), getSessions(30), getExercises()]);
     // Active workout: prefer the local copy (works offline), else ask the server.
