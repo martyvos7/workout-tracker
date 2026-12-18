@@ -209,10 +209,31 @@ export async function historyFor(userId: string, exIds: string[], excludeSession
   }
 }
 
+/** A workout left open this long after its last logged set (or its start, if nothing was logged) is closed for you. */
+export const AUTO_FINISH_MS = 3 * 60 * 60 * 1000;
+
+/**
+ * Close a forgotten workout: finished at its last logged set, or dropped if nothing was logged.
+ * The server does the same every 15 minutes; this covers offline use and makes it instant on open.
+ * Returns true if it closed the workout.
+ */
+export async function autoFinishIfStale(userId: string, local: LocalSession, now = Date.now()): Promise<boolean> {
+  if (local.session.status !== "in_progress") return false;
+  const times = local.items.flatMap((it) => it.sets.filter((x) => x.is_completed && x.completed_at).map((x) => Date.parse(x.completed_at!)));
+  const last = times.length ? Math.max(...times) : null;
+  if (now - (last ?? Date.parse(local.session.started_at)) < AUTO_FINISH_MS) return false;
+  if (last === null) await discardSession(userId, local);
+  else await finishSession(userId, local, new Date(last).toISOString());
+  return true;
+}
+
 /** Load a session for the logging screen: local copy first, else rebuild from the server (another device). */
 export async function openSession(userId: string, id: string, exercises: Exercise[]): Promise<LocalSession | null> {
   const local = await loadLocal(userId, id);
-  if (local) return local;
+  if (local) {
+    await autoFinishIfStale(userId, local);
+    return local;
+  }
   const detail = await fetchSessionDetail(id);
   if (!detail) return null;
   const byId = new Map(exercises.map((e) => [e.id, e]));
@@ -225,6 +246,7 @@ export async function openSession(userId: string, id: string, exercises: Exercis
   if (detail.session.status === "in_progress") {
     await saveLocal(userId, s);
     await setActiveId(userId, id);
+    await autoFinishIfStale(userId, s);
   }
   return s;
 }
@@ -256,9 +278,9 @@ export async function persistSession(userId: string, local: LocalSession) {
   await enqueue("workout_sessions", "upsert", local.session.id, { ...local.session });
 }
 
-export async function finishSession(userId: string, local: LocalSession) {
+export async function finishSession(userId: string, local: LocalSession, completedAt?: string) {
   local.session.status = "completed";
-  local.session.completed_at = new Date().toISOString();
+  local.session.completed_at = completedAt ?? new Date().toISOString();
   for (const it of local.items) {
     const done = it.sets.some((s) => s.is_completed);
     const next = it.se.status === "skipped" ? "skipped" : done ? "done" : "skipped";

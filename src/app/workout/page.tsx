@@ -78,6 +78,8 @@ function Workout() {
         setExercises(ex.data);
         const local = await openSession(user.id, id, ex.data);
         if (!alive) return;
+        // A forgotten workout with nothing logged gets dropped on open: nothing to show.
+        if (local?.session.status === "abandoned") return router.replace("/");
         sRef.current = local;
         setS(local);
       } catch (e) {
@@ -89,7 +91,7 @@ function Workout() {
     return () => {
       alive = false;
     };
-  }, [user, id]);
+  }, [user, id, router]);
 
   /** Apply a mutation to a fresh copy of the latest state, re-render, and return it for persistence. */
   const mutate = useCallback((fn: (draft: LocalSession) => void): LocalSession | null => {
