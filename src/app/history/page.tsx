@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { cx, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
+import { cx, EmptyState, ErrorState, LinkButton, PageHeader, PrBadge, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getSessions, type SessionSummary } from "@/lib/data";
+import { getMyPRs, getSessions, type SessionSummary } from "@/lib/data";
 import { fmtDate, weekStart } from "@/lib/dates";
 import { toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
@@ -14,6 +14,7 @@ const BAR: Record<Grade, string> = { S: "bg-accent", A: "bg-accent", B: "bg-mute
 export default function HistoryPage() {
   const { profile, user } = useAuth();
   const { data, error, loading, stale, reload } = useLoad(() => getSessions(200), [user?.id]);
+  const { data: prs } = useLoad(() => getMyPRs().catch(() => ({ data: {} as Record<string, string[]>, stale: true })), [user?.id]);
   const units = profile?.preferred_units ?? "kg";
   const showRatings = !!profile?.show_ratings;
   const ratings = useMemo(() => (showRatings ? rateSessions(data ?? []) : new Map<string, Rating>()), [data, showRatings]);
@@ -85,7 +86,10 @@ export default function HistoryPage() {
                           <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-dim">{d.toLocaleDateString(undefined, { weekday: "short" })}</div>
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">{s.name}</p>
+                          <p className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">{s.name}</span>
+                            {!!prs?.[s.id]?.length && <PrBadge count={new Set(prs[s.id]).size} />}
+                          </p>
                           <p className="num mt-0.5 truncate text-[12.5px] text-dim">
                             <span className="text-muted">{s.exercise_count}</span> {s.exercise_count === 1 ? "exercise" : "exercises"} · <span className="text-muted">{s.set_count}</span> {s.set_count === 1 ? "set" : "sets"}
                             {(s.volume_kg > 0 || !(s.cardio_sec ?? 0)) && (

@@ -236,3 +236,12 @@ export async function fetchExercisesWithHistory(): Promise<string[]> {
   const rows = must<{ exercise_id: string }[]>(await sb().from("session_exercises").select("exercise_id, sets!inner(id)").eq("sets.is_completed", true).limit(5000));
   return [...new Set(rows.map((r) => r.exercise_id))];
 }
+
+/** Which exercises set a new PR in which of my workouts (worked out on the server): session id -> exercise ids. */
+export async function fetchMyPRs(): Promise<Record<string, string[]>> {
+  const rows = must<{ session_id: string; exercise_id: string }[]>(await sb().rpc("my_prs")) ?? [];
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.session_id] ??= []).push(r.exercise_id);
+  return out;
+}
+export const getMyPRs = () => cached("prs1", fetchMyPRs);

@@ -252,3 +252,12 @@ function useStateTimeout(): [boolean, (v: boolean) => void] {
   }, [v]);
   return [v, setV];
 }
+
+/** Small red "New PR" pill (History, workout details, friends' workouts). */
+export function PrBadge({ count, className }: { count?: number; className?: string }) {
+  return (
+    <span className={cx("inline-flex shrink-0 items-center rounded-md bg-accent/15 px-1.5 py-0.5 text-[10.5px] font-bold uppercase leading-none tracking-[0.08em] text-accent", className)}>
+      {count && count > 1 ? `${count} new PRs` : "New PR"}
+    </span>
+  );
+}

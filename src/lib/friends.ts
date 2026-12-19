@@ -20,7 +20,7 @@ export interface FriendWorkout {
   name: string;
   started_at: string;
   completed_at: string | null;
-  exercises: { name: string; reps: number[]; minutes?: number | null }[];
+  exercises: { name: string; reps: number[]; minutes?: number | null; pr?: boolean }[];
 }
 
 function must<T>(r: { data: T | null; error: { message: string } | null }): T {

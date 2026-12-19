@@ -2,9 +2,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Stepper } from "@/components/Stepper";
-import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
+import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, PrBadge, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { fetchSessionDetail, getExercises, getSessions, type SessionDetail } from "@/lib/data";
+import { fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail } from "@/lib/data";
 import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
@@ -51,6 +51,17 @@ function Detail() {
   const [notes, setNotes] = useState("");
   const [tick, setTick] = useState(0);
   const [rating, setRating] = useState<Rating | null>(null);
+  const [prIds, setPrIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!id || !user) return;
+    let alive = true;
+    getMyPRs()
+      .then((r) => alive && setPrIds(new Set(r.data[id] ?? [])))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id, user, tick]);
 
   useEffect(() => {
     if (!id || !user) return;
@@ -251,7 +262,7 @@ function Detail() {
             <li key={e.id} className="border-b border-line py-5 last:border-b-0">
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="text-[19px] font-bold leading-tight tracking-[-0.025em]">{ex?.name ?? "Exercise"}</h2>
-                {e.status === "skipped" && <span className="label shrink-0">Skipped</span>}
+                {e.status === "skipped" ? <span className="label shrink-0">Skipped</span> : prIds.has(e.exercise_id) && <PrBadge className="self-center" />}
               </div>
               {er && !er.skipped && (
                 <p className="num mt-1 text-[12.5px] text-dim">

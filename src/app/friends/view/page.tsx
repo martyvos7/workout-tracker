@@ -2,7 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
-import { EmptyState, ErrorState, PageHeader, Segmented, Spinner } from "@/components/ui";
+import { EmptyState, ErrorState, PageHeader, PrBadge, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, relativeDays } from "@/lib/dates";
 import { friendLiveWorkout, friendPlans, friendWorkouts, type FriendPlan, type LiveWorkout, useFriendAvatars } from "@/lib/friends";
@@ -73,7 +73,10 @@ function FriendView() {
           {data.map((w) => (
             <li key={w.session_id}>
               <div className="flex min-w-0 items-baseline justify-between gap-3">
-                <p className="truncate text-[20px] font-bold tracking-[-0.02em]">{w.name}</p>
+                <p className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-[20px] font-bold tracking-[-0.02em]">{w.name}</span>
+                  {w.exercises.some((e) => e.pr) && <PrBadge count={w.exercises.filter((e) => e.pr).length} />}
+                </p>
                 <p className="shrink-0 text-[13px] text-dim">
                   {fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })} · {relativeDays(w.started_at)}
                 </p>
@@ -82,7 +85,10 @@ function FriendView() {
                 <ul className="mt-3 border-t border-line">
                   {w.exercises.map((e, i) => (
                     <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line">
-                      <span className="min-w-0 truncate text-[15px] font-medium">{e.name}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 truncate text-[15px] font-medium">{e.name}</span>
+                        {e.pr && <PrBadge />}
+                      </span>
                       <span className="num shrink-0 text-[13px] text-dim">
                         {e.minutes != null ? (
                           <>
