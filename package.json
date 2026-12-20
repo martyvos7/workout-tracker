@@ -12,14 +12,12 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
-    "@types/three": "^0.187.0",
     "idb-keyval": "^6.3.0",
     "next": "16.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-muscle-highlighter": "^1.2.0",
     "recharts": "^3.11.3",
-    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

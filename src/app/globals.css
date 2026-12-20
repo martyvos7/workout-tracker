@@ -125,10 +125,3 @@ input[type="number"] {
 html[data-brand="load"] .brand-load { display: inline; }
 html[data-brand="load"] .brand-scar { display: none; }
 
-/* Muscle map: soft red glow behind the 3D body. */
-.hud { background: radial-gradient(55% 45% at 50% 55%, rgba(239,35,60,.16), transparent 70%); }
-.hud-floor {
-  border: 1px solid rgba(239,35,60,.5);
-  background: radial-gradient(closest-side, rgba(239,35,60,.25), transparent);
-  box-shadow: 0 0 14px rgba(239,35,60,.4);
-}
