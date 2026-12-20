@@ -125,12 +125,8 @@ input[type="number"] {
 html[data-brand="load"] .brand-load { display: inline; }
 html[data-brand="load"] .brand-scar { display: none; }
 
-/* Muscle map: per-muscle lighting for a 3D look (filter defined in MuscleMap.tsx). */
-.mm3d path { filter: url(#mm3d); }
-
-/* Muscle map: soft red glow behind the body, glowing muscles, floor ring. */
+/* Muscle map: soft red glow behind the 3D body. */
 .hud { background: radial-gradient(55% 45% at 50% 55%, rgba(239,35,60,.16), transparent 70%); }
-.hud-body > .mm3d { filter: drop-shadow(0 0 3px rgba(255,70,90,.5)) drop-shadow(0 0 12px rgba(239,35,60,.3)); }
 .hud-floor {
   border: 1px solid rgba(239,35,60,.5);
   background: radial-gradient(closest-side, rgba(239,35,60,.25), transparent);
