@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { fetchExerciseSets, getExercises } from "@/lib/data";
 import { fmtDate, relativeDays } from "@/lib/dates";
 import { detectPRs, type PR } from "@/lib/records";
+import { fatigueLine } from "@/lib/prefatigue";
 import { workingSets } from "@/lib/recommend";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
@@ -28,7 +29,10 @@ import {
   openSession,
   persistItem,
   persistSet,
+  applyFatigue,
+  fatigueFor,
   saveLocal,
+  setFatigueBaselines,
   type LocalItem,
   type LocalSession,
 } from "@/lib/workout";
@@ -102,6 +106,25 @@ function Workout() {
     setS(draft);
     return draft;
   }, []);
+
+  // Pre-fatigue: when you reach an exercise after extra work on the same muscles (e.g. the bench was
+  // taken so you did flys first), lower its targets so the session isn't judged against fresh numbers.
+  const curIdx = s ? Math.min(s.currentIndex, Math.max(0, s.items.length - 1)) : 0;
+  useEffect(() => {
+    const cur = sRef.current;
+    if (!user || !cur || cur.session.status !== "in_progress") return;
+    const info = fatigueFor(cur, curIdx);
+    const it = cur.items[curIdx];
+    if (!info || !it) return;
+    info.off = it.se.recommendation_snapshot?.fatigue?.off;
+    // Check on a copy first: mutating re-renders, which would re-run this effect.
+    if (!applyFatigue(structuredClone(it), info)) return;
+    let changed = false;
+    const next = mutate((d) => {
+      changed = applyFatigue(d.items[curIdx], info);
+    });
+    if (changed && next) void persistItem(user.id, next, next.items[curIdx].se);
+  }, [s, curIdx, user, mutate]);
 
   if (!id) return <EmptyState title="No workout selected" action={<LinkButton href="/">Back to Today</LinkButton>} />;
   if (loading) return <Spinner label="Opening workout" />;
@@ -229,6 +252,19 @@ function Workout() {
     queueMicrotask(() => next && void deleteSetRemote(user.id, next, st, wasSaved));
   };
 
+  /** Switch the current exercise between fatigue-adjusted and fresh targets. */
+  const toggleFatigue = (it: LocalItem) => {
+    const f = it.se.recommendation_snapshot?.fatigue;
+    if (!f) return;
+    let changed = false;
+    const next = mutate((d) => {
+      const di = d.items.find((x) => x.se.id === it.se.id);
+      if (di) changed = applyFatigue(di, { ...f, off: !f.off });
+    });
+    const di = next?.items.find((x) => x.se.id === it.se.id);
+    if (changed && next && di) void persistItem(user.id, next, di.se);
+  };
+
   const goTo = (i: number) => {
     const next = mutate((d) => {
       d.currentIndex = Math.max(0, Math.min(d.items.length - 1, i));
@@ -256,6 +292,8 @@ function Workout() {
     setSheet(null);
     const hist = await historyFor(user.id, [ex.id], s.session.id);
     const it = buildItem({ sessionId: s.session.id, userId: user.id, exercise: ex, planned: null, profile, history: hist[ex.id] ?? [], sortOrder: s.items.length, deload: !!s.session.is_deload });
+    // Added at the end: everything already in the workout counts as its normal lead-in.
+    setFatigueBaselines([...s.items, it], it);
     const next = mutate((d) => {
       d.items.push(it);
       d.currentIndex = d.items.length - 1;
@@ -380,6 +418,7 @@ function Workout() {
           onAddWarmups={(ws) => addWarmups(item, ws)}
           onItem={(patch) => updateItem(item.se.id, patch)}
           onMenu={() => setSheet("menu")}
+          onToggleFatigue={() => toggleFatigue(item)}
         />
       )}
 
@@ -592,7 +631,9 @@ function ExerciseCard({
   onAddWarmups,
   onItem,
   onMenu,
+  onToggleFatigue,
 }: {
+  onToggleFatigue: () => void;
   warmup: WarmupPlan | null;
   onAddWarmups: (ws: WarmupSet[]) => void;
   it: LocalItem;
@@ -683,7 +724,26 @@ function ExerciseCard({
       {lastLine && (
         <p className="num mt-1.5 text-[13px] text-dim">
           Last <span className="font-semibold text-muted">{lastLine}</span> · {relativeDays(prev!.date)}
+          {prev?.fatigue_pct ? " · pre-fatigued" : ""}
         </p>
+      )}
+      {rec?.fatigue && rec.fatigue.pct > 0 && (
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-accent">Out of order</p>
+            <p className="mt-0.5 text-[13px] leading-snug text-muted">
+              {rec.fatigue.off
+                ? `Pre-fatigued after ${rec.fatigue.after.join(" and ") || "other work"}. Using your fresh targets.`
+                : fatigueLine(rec.fatigue)}
+            </p>
+            {!rec.fatigue.off && <p className="mt-0.5 text-[12px] leading-snug text-dim">Hit this and it counts as a full session. Next time is judged as if you were fresh, so beat it and you still progress.</p>}
+          </div>
+          {!it.sets.some((x) => x.is_completed && x.set_type === "working") && (
+            <button type="button" onClick={onToggleFatigue} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-[13px] font-semibold text-ink active:bg-line">
+              {rec.fatigue.off ? "Adjust" : "Use fresh"}
+            </button>
+          )}
+        </div>
       )}
       {warmup && (
         <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5">

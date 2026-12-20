@@ -112,7 +112,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
         felt_hard: boolean | null;
         target_sets: number | null;
         min_reps: number | null;
-        recommendation_snapshot: { targets?: { weight_kg: number; reps: number }[] } | null;
+        recommendation_snapshot: { targets?: { weight_kg: number; reps: number }[]; fatigue?: { pct?: number } | null } | null;
         sets: { weight_kg: number; reps: number; is_completed: boolean; set_type: string; set_number: number; duration_sec: number | null }[];
       }[];
     })[]
@@ -139,6 +139,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
         target_sets: e.target_sets,
         min_reps: e.min_reps,
         targets: (e.recommendation_snapshot?.targets ?? []).map((t) => ({ weight_kg: num(t.weight_kg), reps: t.reps })),
+        fatigue_pct: num(e.recommendation_snapshot?.fatigue?.pct ?? 0),
         sets: e.sets.map((x) => ({ ...x, weight_kg: num(x.weight_kg), duration_sec: x.duration_sec == null ? null : num(x.duration_sec) })),
       })),
     };
@@ -172,7 +173,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   if (!exerciseIds.length) return out;
   let q = sb()
     .from("session_exercises")
-    .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
+    .select("id, exercise_id, felt_hard, hold_load, session_id, fatigue_pct:recommendation_snapshot->fatigue->pct, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
     .in("exercise_id", exerciseIds)
     .neq("workout_sessions.status", "abandoned")
     .order("created_at", { ascending: false })
@@ -183,6 +184,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
       exercise_id: string;
       felt_hard: boolean;
       hold_load: boolean;
+      fatigue_pct?: unknown;
       workout_sessions: { started_at: string; is_deload?: boolean | null } | { started_at: string; is_deload?: boolean | null }[];
       sets: { weight_kg: number; reps: number; set_type: SetRow["set_type"]; is_completed: boolean; set_number: number; duration_sec?: number | null; distance_km?: number | null; speed_kmh?: number | null; incline_pct?: number | null; level?: number | null }[];
     }[]
@@ -197,6 +199,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
         date: ws.started_at,
         felt_hard: r.felt_hard,
         hold_load: r.hold_load,
+        fatigue_pct: typeof r.fatigue_pct === "number" || typeof r.fatigue_pct === "string" ? num(r.fatigue_pct) : null,
         sets: r.sets.sort((a, b) => a.set_number - b.set_number).map((s) => ({
             ...s,
             weight_kg: num(s.weight_kg),

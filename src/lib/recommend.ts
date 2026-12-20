@@ -17,6 +17,7 @@
  *  - One bad day = repeat; reductions need a configurable streak of regressions.
  * The user can always override every number.
  */
+import { freshEquivalent } from "./prefatigue.ts";
 import type { Prescription, RecommendationSnapshot, RecommendationState, SetTarget, SetType } from "./types";
 
 export type ProgressionStyle = "conservative" | "standard" | "push";
@@ -40,6 +41,8 @@ export interface HistoryEntry {
   felt_hard: boolean;
   hold_load: boolean;
   sets: HistorySet[];
+  /** Extra fatigue that session from doing the exercise out of order (0–0.15). */
+  fatigue_pct?: number | null;
 }
 
 export interface ExerciseTraits {
@@ -205,7 +208,16 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
       generated_at,
     };
   }
-  const entries = input.history.map((h) => ({ ...h, working: workingSets(h.sets) })).filter((h) => h.working.length > 0);
+  const raw = input.history.map((h) => ({ ...h, actual: workingSets(h.sets) })).filter((h) => h.actual.length > 0);
+  // Pre-fatigued sessions (exercise done out of order) are judged as if you'd been fresh. If even
+  // that falls short of the session before, the session is left out: a busy gym isn't a regression.
+  const entries = raw
+    .map((h) => ({ ...h, working: freshEquivalent(h.actual, h.fatigue_pct ?? 0) }))
+    .filter((h, i, all) => {
+      if (!h.fatigue_pct) return true;
+      const prev = all.slice(i + 1).find((x) => !x.fatigue_pct) ?? all[i + 1];
+      return !prev || !isRegression(h.working.slice(0, input.prescription.target_sets), prev.working.slice(0, input.prescription.target_sets));
+    });
 
   const snap = (state: RecommendationState, title: string, message: string, reason: string, targets: SetTarget[]): RecommendationSnapshot => ({
     state,
@@ -213,13 +225,13 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
     message,
     reason,
     targets,
-    based_on: entries[0] ? { date: entries[0].date, sets: entries[0].working } : null,
+    based_on: entries[0] ? { date: entries[0].date, sets: entries[0].actual } : null,
     prescription: { target_sets: p.target_sets, min_reps: p.min_reps, max_reps: p.max_reps, progression_mode: p.progression_mode, increment_kg: p.increment_kg },
     generated_at,
   });
 
   if (p.progression_mode === "manual") {
-    return snap("manual", "Manual mode", "No automatic recommendation. Use your own target.", "Progression is set to manual for this exercise.", (entries[0]?.working ?? []).slice(0, p.target_sets));
+    return snap("manual", "Manual mode", "No automatic recommendation. Use your own target.", "Progression is set to manual for this exercise.", (entries[0]?.actual ?? []).slice(0, p.target_sets));
   }
   if (!entries.length) {
     return input.exercise?.reps_only

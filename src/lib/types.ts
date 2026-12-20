@@ -149,4 +149,10 @@ export interface RecommendationSnapshot {
   based_on: { date: string; sets: SetTarget[] } | null;
   prescription: Omit<Prescription, "rest_seconds">;
   generated_at: string;
+  /** Pre-fatigue from doing exercises out of order (see prefatigue.ts). */
+  fatigue?: { pct: number; units: number; baseline: number; after: string[]; off?: boolean } | null;
+  /** Plan-order sets-equivalent normally done before this exercise. */
+  fatigue_baseline?: number;
+  /** Targets before any pre-fatigue adjustment. */
+  fresh_targets?: SetTarget[];
 }
