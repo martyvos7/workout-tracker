@@ -15,6 +15,7 @@ import { workingSets } from "@/lib/recommend";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
+import { PlateSheet } from "@/components/PlateSheet";
 import { warmupPlan, type WarmupPlan, type WarmupSet } from "@/lib/warmup";
 import {
   buildItem,
@@ -607,6 +608,8 @@ function ExerciseCard({
 }) {
   const [why, setWhy] = useState(false);
   const [showNotes, setShowNotes] = useState(Boolean(it.se.notes));
+  // Plate calculator: barbell lifts only. null = closed, otherwise the weight it opens on.
+  const [plateKg, setPlateKg] = useState<number | null>(null);
   const cardio = it.exercise.cardio_metrics ?? null;
   const rec = it.se.recommendation_snapshot;
   const prev = it.history[0];
@@ -622,14 +625,32 @@ function ExerciseCard({
   const repsOnly = it.exercise.reps_only;
   const target = rec ? fmtScheme(rec.targets, units, repsOnly) : null;
   const activeIdx = it.sets.findIndex((x) => !x.is_completed);
+  const barbell = it.exercise.equipment === "barbell" && !repsOnly && !cardio;
+  const openPlates = (kg: number) => barbell && setPlateKg(kg);
   const cols = repsOnly ? "grid-cols-[30px_52px_1fr_44px]" : "grid-cols-[30px_52px_1fr_1fr_44px]";
 
   return (
     <section aria-label={it.exercise.name} className="mt-5">
+      {barbell && plateKg != null && <PlateSheet kg={plateKg} onClose={() => setPlateKg(null)} />}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{it.exercise.name}</h2>
         </div>
+        {barbell && (
+          <button
+            onClick={() => openPlates((it.sets[activeIdx] ?? it.sets[it.sets.length - 1])?.weight_kg || rec?.targets[0]?.weight_kg || 20)}
+            aria-label="Plate calculator"
+            className="grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2"
+          >
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M2 12h20" />
+              <rect x="5" y="6" width="3" height="12" rx="1" />
+              <rect x="16" y="6" width="3" height="12" rx="1" />
+              <rect x="8.5" y="8.5" width="2" height="7" rx="0.8" />
+              <rect x="13.5" y="8.5" width="2" height="7" rx="0.8" />
+            </svg>
+          </button>
+        )}
         <button onClick={onMenu} aria-label="Exercise options" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
           <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
             <circle cx="5" cy="12" r="1.6" />
@@ -646,10 +667,22 @@ function ExerciseCard({
       {/* Target, with everything else tucked behind the status button. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {target ? (
-          <span className="num rounded-md bg-accent/15 px-2 py-1 text-[13px] font-semibold text-[#ff8a80]">
-            Target {target.w}
-            {target.rest}
-          </span>
+          barbell && target.w && rec!.targets[0].weight_kg >= 20 ? (
+            <button
+              type="button"
+              onClick={() => openPlates(rec!.targets[0].weight_kg)}
+              aria-label={`Target ${target.w}${target.rest}. Show plates.`}
+              className="num rounded-md bg-accent/15 px-2 py-1 text-[13px] font-semibold text-[#ff8a80] underline decoration-dotted underline-offset-4 active:bg-accent/25"
+            >
+              Target {target.w}
+              {target.rest}
+            </button>
+          ) : (
+            <span className="num rounded-md bg-accent/15 px-2 py-1 text-[13px] font-semibold text-[#ff8a80]">
+              Target {target.w}
+              {target.rest}
+            </span>
+          )
         ) : (
           !prev && <span className="text-[13px] text-dim">First time: pick a weight you can do for {it.se.min_reps}+ reps</span>
         )}
@@ -674,7 +707,21 @@ function ExerciseCard({
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-warn">Warm-up</p>
             {warmup.sets.length > 0 && (
-              <p className="num mt-0.5 text-[14px] font-semibold text-ink">{warmup.sets.map((w) => `${fmtNumber(toDisplay(w.weight_kg, units))}×${w.reps}`).join("  ·  ")} <span className="text-[12px] font-medium text-dim">{units}</span></p>
+              barbell ? (
+                <p className="num mt-0.5 flex flex-wrap items-center gap-x-1 text-[14px] font-semibold text-ink">
+                  {warmup.sets.map((w, i) => (
+                    <span key={i} className="inline-flex items-center gap-1">
+                      {i > 0 && <span className="text-dim" aria-hidden>·</span>}
+                      <button type="button" onClick={() => openPlates(w.weight_kg)} aria-label={`${w.weight_kg} kg for ${w.reps}. Show plates.`} className="-mx-0.5 rounded px-0.5 underline decoration-dotted underline-offset-4 active:bg-surface-2">
+                        {fmtNumber(toDisplay(w.weight_kg, units))}×{w.reps}
+                      </button>
+                    </span>
+                  ))}
+                  <span className="text-[12px] font-medium text-dim">{units}</span>
+                </p>
+              ) : (
+                <p className="num mt-0.5 text-[14px] font-semibold text-ink">{warmup.sets.map((w) => `${fmtNumber(toDisplay(w.weight_kg, units))}×${w.reps}`).join("  ·  ")} <span className="text-[12px] font-medium text-dim">{units}</span></p>
+              )
             )}
             <p className="mt-0.5 text-[12px] leading-snug text-dim">{warmup.note}</p>
           </div>
