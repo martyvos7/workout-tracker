@@ -48,9 +48,9 @@ const NONE = (weeks = 0, stalled = 0, lifts = 0): DeloadAdvice => ({ level: "non
 /** Monday (local) of the week, as a day number for easy week arithmetic. */
 function weekIndex(iso: string): number {
   const d = new Date(iso);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return Math.round(d.getTime() / (7 * DAY));
+  // Whole local day number (DST-safe), then +3 so weeks start on Monday (1970-01-01 was a Thursday).
+  const dn = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+  return Math.floor((dn + 3) / 7);
 }
 
 const strengthOf = (sets: { weight_kg: number; reps: number }[]) => sets.reduce((m, s) => Math.max(m, s.weight_kg > 0 ? epley(s.weight_kg, s.reps) : s.reps), 0);
@@ -67,11 +67,14 @@ export function deloadAdvice(all: DeloadSession[], now = new Date()): DeloadAdvi
   const deloadWeek = lastDeload ? weekIndex(lastDeload.started_at) : -Infinity;
   const thisWeek = weekIndex(now.toISOString());
   let weeks = 0;
+  let oldest = thisWeek;
   // The current week may still be filling up, so it counts if it already has 2, and never breaks the run.
   if ((perWeek.get(thisWeek) ?? 0) >= 2 && thisWeek > deloadWeek) weeks++;
   for (let w = thisWeek - 1; w > deloadWeek; w--) {
-    if ((perWeek.get(w) ?? 0) >= 2) weeks++;
-    else break;
+    if ((perWeek.get(w) ?? 0) >= 2) {
+      weeks++;
+      oldest = w;
+    } else break;
   }
   // Just started, or back from a break: no deload talk yet.
   if (weeks < 4) return NONE(weeks);
@@ -79,7 +82,7 @@ export function deloadAdvice(all: DeloadSession[], now = new Date()): DeloadAdvi
   // Only look inside the current block (and at most ~12 weeks back).
   const block = real.filter((s) => {
     const w = weekIndex(s.started_at);
-    return w > deloadWeek && w >= thisWeek - weeks;
+    return w > deloadWeek && w >= oldest;
   });
 
   // --- Stalled lifts ----------------------------------------------------------------------------
@@ -108,7 +111,7 @@ export function deloadAdvice(all: DeloadSession[], now = new Date()): DeloadAdvi
 
   // --- Scores trending down -----------------------------------------------------------------------
   const ratings = rateSessions(real);
-  const scores = real.map((s) => ratings.get(s.id)?.score).filter((x): x is number => x !== undefined);
+  const scores = block.map((s) => ratings.get(s.id)?.score).filter((x): x is number => x !== undefined);
   let drop = 0;
   if (scores.length >= 6) {
     const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;

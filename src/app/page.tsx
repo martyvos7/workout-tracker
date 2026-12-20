@@ -56,7 +56,12 @@ export default function TodayPage() {
   const deloadUntil = profile?.deload_until ? Date.parse(profile.deload_until) : 0;
   const inDeloadWeek = deloadUntil > Date.now();
   async function acceptDeload(day: Day & { splitName: string }) {
-    await updateProfile({ deload_until: new Date(Date.now() + 7 * 86400000).toISOString() }).catch(() => {});
+    try {
+      await updateProfile({ deload_until: new Date(Date.now() + 7 * 86400000).toISOString() });
+    } catch {
+      setStartError("Couldn't save your deload week. Check your connection and try again.");
+      return;
+    }
     await start(day, true);
   }
   const advice = useMemo(() => (data && profile?.show_deload !== false ? deloadAdvice(data.sessions) : null), [data, profile?.show_deload]);
@@ -131,6 +136,7 @@ export default function TodayPage() {
   // Last weight used per exercise (top completed working set of the most recent session that had it).
   const lastWeight = new Map<string, number>();
   for (const s of completed) {
+    if (s.is_deload) continue; // show normal working weights, like the engine does
     for (const e of s.exercises) {
       if (lastWeight.has(e.exercise_id)) continue;
       const w = e.sets.filter((x) => x.is_completed && x.set_type === "working").reduce((m, x) => Math.max(m, x.weight_kg), 0);
@@ -359,7 +365,12 @@ export default function TodayPage() {
         )}
       </div>
 
-      <Sheet open={picker} onClose={() => setPicker(false)} title="Choose a workout">
+      <Sheet
+        open={picker}
+        onClose={() => {
+          setPicker(false);
+          setPickDeload(null);
+        }} title="Choose a workout">
         {allDays.length === 0 ? (
           <EmptyState title="No workout days yet" action={<LinkButton href="/plan">Go to Plan</LinkButton>} />
         ) : (
@@ -383,6 +394,7 @@ export default function TodayPage() {
                   className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left active:opacity-70"
                   onClick={() => {
                     setPicker(false);
+                    setPickDeload(null);
                     void start(d, pickDeload ?? inDeloadWeek);
                   }}
                 >
