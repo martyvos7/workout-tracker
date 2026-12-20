@@ -8,15 +8,16 @@ test("empty bar", () => {
 
 test("greedy largest-first per side", () => {
   assert.deepEqual(platesFor(60)?.perSide, [20]);
-  assert.deepEqual(platesFor(100)?.perSide, [25, 15]);
-  assert.deepEqual(platesFor(142.5)?.perSide, [25, 25, 10, 1.25]);
+  assert.deepEqual(platesFor(100)?.perSide, [20, 20]);
+  assert.deepEqual(platesFor(142.5)?.perSide, [20, 20, 20, 1.25]);
+  assert.ok(!platesFor(300)?.perSide.some((p) => p > 20), "no plate above 20 kg");
   assert.equal(platesFor(142.5)?.leftover, 0);
   assert.equal(platesFor(142.5)?.loaded, 142.5);
 });
 
 test("weights plates can't make leave a leftover", () => {
   const r = platesFor(101);
-  assert.deepEqual(r?.perSide, [25, 15]);
+  assert.deepEqual(r?.perSide, [20, 20]);
   assert.equal(r?.leftover, 0.5);
   assert.equal(r?.loaded, 100);
 });
