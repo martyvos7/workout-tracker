@@ -109,6 +109,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
       session_exercises: {
         exercise_id: string;
         status: string;
+        felt_hard: boolean | null;
         target_sets: number | null;
         min_reps: number | null;
         recommendation_snapshot: { targets?: { weight_kg: number; reps: number }[] } | null;
@@ -118,7 +119,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
   >(
     await sb()
       .from("workout_sessions")
-      .select("*, session_exercises(exercise_id, status, target_sets, min_reps, recommendation_snapshot, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
+      .select("*, session_exercises(exercise_id, status, felt_hard, target_sets, min_reps, recommendation_snapshot, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
       .neq("status", "abandoned")
       .order("started_at", { ascending: false })
       .range(offset, offset + limit - 1),
@@ -134,6 +135,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
       exercises: session_exercises.map((e) => ({
         exercise_id: e.exercise_id,
         status: e.status,
+        felt_hard: e.felt_hard,
         target_sets: e.target_sets,
         min_reps: e.min_reps,
         targets: (e.recommendation_snapshot?.targets ?? []).map((t) => ({ weight_kg: num(t.weight_kg), reps: t.reps })),
@@ -142,7 +144,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
     };
   });
 }
-export const getSessions = (limit = 50) => cached(`sessions3:${limit}`, () => fetchSessions(limit));
+export const getSessions = (limit = 50) => cached(`sessions4:${limit}`, () => fetchSessions(limit));
 
 export async function fetchSessionDetail(id: string): Promise<SessionDetail | null> {
   const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).maybeSingle());
@@ -170,7 +172,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   if (!exerciseIds.length) return out;
   let q = sb()
     .from("session_exercises")
-    .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
+    .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
     .in("exercise_id", exerciseIds)
     .neq("workout_sessions.status", "abandoned")
     .order("created_at", { ascending: false })
@@ -181,13 +183,15 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
       exercise_id: string;
       felt_hard: boolean;
       hold_load: boolean;
-      workout_sessions: { started_at: string } | { started_at: string }[];
+      workout_sessions: { started_at: string; is_deload?: boolean | null } | { started_at: string; is_deload?: boolean | null }[];
       sets: { weight_kg: number; reps: number; set_type: SetRow["set_type"]; is_completed: boolean; set_number: number; duration_sec?: number | null; distance_km?: number | null; speed_kmh?: number | null; incline_pct?: number | null; level?: number | null }[];
     }[]
   >(await q);
-  const entries = rows.map((r) => {
+  // Deload days are deliberately light: the engine compares against your last real session instead.
+  const entries = rows.flatMap((r) => {
     const ws = Array.isArray(r.workout_sessions) ? r.workout_sessions[0] : r.workout_sessions;
-    return {
+    if (ws.is_deload) return [];
+    return [{
       exercise_id: r.exercise_id,
       entry: {
         date: ws.started_at,
@@ -203,7 +207,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
             level: numOrNull(s.level),
           })),
       } satisfies HistoryEntry,
-    };
+    }];
   });
   entries.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
   for (const e of entries) {

@@ -88,6 +88,7 @@ export default function HistoryPage() {
                         <div className="min-w-0 flex-1">
                           <p className="flex min-w-0 items-center gap-2">
                             <span className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">{s.name}</span>
+                            {s.is_deload && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">Deload</span>}
                             {!!prs?.[s.id]?.length && <PrBadge count={new Set(prs[s.id]).size} />}
                           </p>
                           <p className="num mt-0.5 truncate text-[12.5px] text-dim">

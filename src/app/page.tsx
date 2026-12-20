@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
@@ -10,23 +10,34 @@ import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { syncChallengeScores } from "@/lib/challenges";
+import { deloadAdvice } from "@/lib/deload";
 import { autoFinishIfStale, getActiveId, loadLocal, startSession } from "@/lib/workout";
 
 type Day = PlanTree["splits"][number]["days"][number];
 
 export default function TodayPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, updateProfile } = useAuth();
   const router = useRouter();
   const [picker, setPicker] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
+  // null = follow the deload week; true/false = picked in the sheet.
+  const [pickDeload, setPickDeload] = useState<boolean | null>(null);
+  // Declining a deload suggestion snoozes it for a week (per device).
+  const snoozeKey = user ? `deload-snooze:${user.id}` : null;
+  const [snoozedUntil, setSnoozedUntil] = useState<number>(() => (snoozeKey && typeof localStorage !== "undefined" ? Number(localStorage.getItem(snoozeKey) ?? 0) : 0));
+  function declineDeload() {
+    const until = Date.now() + 7 * 86400000;
+    if (snoozeKey) localStorage.setItem(snoozeKey, String(until));
+    setSnoozedUntil(until);
+  }
 
   // Keep friends' challenges current (covers workouts finished offline or auto-finished).
   useEffect(() => {
     if (user) void syncChallengeScores().catch(() => {});
   }, [user]);
   const { data, error, loading, stale, reload } = useLoad(async () => {
-    const [plan, sessions, exercises] = await Promise.all([getPlanTree(), getSessions(30), getExercises()]);
+    const [plan, sessions, exercises] = await Promise.all([getPlanTree(), getSessions(80), getExercises()]);
     // Active workout: prefer the local copy (works offline), else ask the server.
     let active: { id: string; name: string; started_at: string } | null = null;
     const localId = await getActiveId(user!.id);
@@ -41,6 +52,14 @@ export default function TodayPage() {
     }
     return { data: { plan: plan.data, sessions: sessions.data, exercises: exercises.data, active }, stale: plan.stale || sessions.stale };
   }, [user?.id]);
+
+  const deloadUntil = profile?.deload_until ? Date.parse(profile.deload_until) : 0;
+  const inDeloadWeek = deloadUntil > Date.now();
+  async function acceptDeload(day: Day & { splitName: string }) {
+    await updateProfile({ deload_until: new Date(Date.now() + 7 * 86400000).toISOString() }).catch(() => {});
+    await start(day, true);
+  }
+  const advice = useMemo(() => (data && profile?.show_deload !== false ? deloadAdvice(data.sessions) : null), [data, profile?.show_deload]);
 
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -65,7 +84,7 @@ export default function TodayPage() {
   }
   next ??= allDays[0];
 
-  async function start(day: (Day & { splitName: string }) | null) {
+  async function start(day: (Day & { splitName: string }) | null, deload = false) {
     if (!user || !profile) return;
     setStarting(day?.id ?? "free");
     setStartError(null);
@@ -78,6 +97,7 @@ export default function TodayPage() {
         dayId: day?.id ?? null,
         planned: day?.planned ?? [],
         exercises,
+        deload,
       });
       router.push(`/workout?id=${id}`);
     } catch (e) {
@@ -171,6 +191,42 @@ export default function TodayPage() {
           </section>
         ) : next ? (
           <section>
+            {inDeloadWeek && (
+              <div className="mb-6 flex items-center gap-3 border-b border-line pb-5">
+                <div className="min-w-0 flex-1">
+                  <p className="label text-accent!">Deload week</p>
+                  <p className="mt-1 text-[13.5px] text-muted">
+                    Every workout is lighter until {new Date(deloadUntil).toLocaleDateString("en-AU", { weekday: "long" })}. 1–2 sets, 75–80% weight, 4–5 reps in reserve.
+                  </p>
+                </div>
+                <Button size="sm" onClick={() => void updateProfile({ deload_until: null }).catch(() => {})}>
+                  End early
+                </Button>
+              </div>
+            )}
+            {!inDeloadWeek && advice && advice.level !== "none" && Date.now() > snoozedUntil && (
+              <div className="mb-6 border-b border-line pb-5">
+                <p className="label text-accent!">{advice.level === "overdue" ? "Deload recommended" : "Deload suggested"}</p>
+                <p className="mt-1.5 text-[22px] font-bold leading-tight tracking-[-0.02em]">Take a deload week?</p>
+                <ul className="mt-2.5 flex flex-col gap-1">
+                  {advice.reasons.map((r) => (
+                    <li key={r} className="flex items-baseline gap-2 text-[13.5px] text-muted">
+                      <span className="size-1.5 shrink-0 translate-y-[-1px] rounded-full bg-accent" aria-hidden />
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2.5 text-[12.5px] leading-relaxed text-dim">1–2 sets per exercise at 75–80% weight, 4–5 reps in reserve, never to failure. 7 days, then your progress picks up right where you left off.</p>
+                <div className="mt-3.5 grid grid-cols-2 gap-2">
+                  <Button variant="primary" disabled={!!starting} onClick={() => acceptDeload(next!)}>
+                    {starting === next.id ? "Starting…" : "Start deload week"}
+                  </Button>
+                  <Button disabled={!!starting} onClick={declineDeload}>
+                    Not now
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-2">
               <p className="label truncate">
                 {last ? "Up next" : "Start here"} · {next.splitName}
@@ -215,12 +271,13 @@ export default function TodayPage() {
                 })}
               </ol>
             )}
-            <Button variant="primary" size="lg" className="mt-4 w-full" disabled={!!starting} onClick={() => start(next!)}>
+            <Button variant="primary" size="lg" className="mt-4 w-full" disabled={!!starting} onClick={() => start(next!, inDeloadWeek)}>
               {starting === next.id ? (
                 "Starting…"
               ) : (
                 <>
                   Start {next.name}
+                  {inDeloadWeek && " (deload)"}
                   <ArrowIcon />
                 </>
               )}
@@ -238,7 +295,7 @@ export default function TodayPage() {
                 <LinkButton href="/plan" variant="primary">
                   Create a plan
                 </LinkButton>
-                <Button onClick={() => start(null)} disabled={!!starting}>
+                <Button onClick={() => start(null, inDeloadWeek)} disabled={!!starting}>
                   {starting === "free" ? "Starting…" : "Wing it"}
                 </Button>
               </div>
@@ -247,7 +304,7 @@ export default function TodayPage() {
         )}
         {!active && next && (
           <button
-            onClick={() => start(null)}
+            onClick={() => start(null, inDeloadWeek)}
             disabled={!!starting}
             className="mt-2.5 flex min-h-14 w-full items-center gap-3.5 rounded-xl border border-line px-4 text-left transition active:scale-[0.99] disabled:opacity-60"
           >
@@ -306,6 +363,19 @@ export default function TodayPage() {
         {allDays.length === 0 ? (
           <EmptyState title="No workout days yet" action={<LinkButton href="/plan">Go to Plan</LinkButton>} />
         ) : (
+          <>
+          <div className="mb-3">
+            <Segmented
+              label="Workout type"
+              value={(pickDeload ?? inDeloadWeek) ? "deload" : "normal"}
+              onChange={(v) => setPickDeload(v === "deload")}
+              options={[
+                { value: "normal", label: "Normal" },
+                { value: "deload", label: "Deload" },
+              ]}
+            />
+            {(pickDeload ?? inDeloadWeek) && <p className="mt-2 text-[12.5px] text-dim">1–2 sets per exercise at 75–80% weight, 4–5 reps in reserve. Doesn&apos;t count against your progress.</p>}
+          </div>
           <ul className="border-t border-line">
             {allDays.map((d) => (
               <li key={d.id} className="border-b border-line">
@@ -313,7 +383,7 @@ export default function TodayPage() {
                   className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left active:opacity-70"
                   onClick={() => {
                     setPicker(false);
-                    void start(d);
+                    void start(d, pickDeload ?? inDeloadWeek);
                   }}
                 >
                   <span className="min-w-0">
@@ -329,6 +399,7 @@ export default function TodayPage() {
               </li>
             ))}
           </ul>
+          </>
         )}
       </Sheet>
     </>
