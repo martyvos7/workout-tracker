@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchProgressRows, type ProgressRow, type ProgressSet } from "@/components/progress/queries";
 import { IconChevronRight } from "@/components/LineIcons";
+import { MuscleMap } from "@/components/MuscleMap";
 import { EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { cached, getExercises } from "@/lib/data";
@@ -112,8 +113,9 @@ export default function ProgressPage() {
           {muscles && (muscles.list.length > 0 || muscles.cardioPerWeek > 0) && (
             <section>
               <h2 className="label mb-1">Sets per week</h2>
-              <p className="mb-2 text-xs text-dim">Working sets per muscle, last 4 weeks.</p>
-              <ul className="border-t border-line">
+              <p className="mb-3 text-xs text-dim">Working sets per muscle, last 4 weeks. Redder means more.</p>
+              {muscles.list.length > 0 && <MuscleMap totals={muscles.totals} weeks={4} gender={profile?.gender ?? "male"} />}
+              <ul className="mt-3 border-t border-line">
                 {muscles.list.map((m) => (
                   <li key={m.group} className="flex min-h-11 items-center gap-3 border-b border-line">
                     <span className="w-28 shrink-0 truncate text-[15px] font-medium">{m.group}</span>
@@ -407,5 +409,5 @@ function buildMuscles(exercises: Exercise[], rows: ProgressRow[]) {
   const list = [...totals.entries()]
     .map(([g, sets]) => ({ group: g.charAt(0).toUpperCase() + g.slice(1), perWeek: Math.round((sets / 4) * 10) / 10 }))
     .sort((a, b) => b.perWeek - a.perWeek);
-  return { list, max: Math.max(1, ...list.map((m) => m.perWeek)), cardioPerWeek: Math.round(cardioSec / 60 / 4) };
+  return { list, totals, max: Math.max(1, ...list.map((m) => m.perWeek)), cardioPerWeek: Math.round(cardioSec / 60 / 4) };
 }
