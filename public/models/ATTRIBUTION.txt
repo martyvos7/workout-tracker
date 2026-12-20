@@ -1,0 +1,1 @@
+3D anatomy: BodyParts3D, © The Database Center for Life Science (DBCLS), licensed CC BY-SA 2.1 Japan (https://creativecommons.org/licenses/by-sa/2.1/jp/). Modified: selected muscles and skin merged by region, simplified, converted to glTF; female model derived by reshaping.
