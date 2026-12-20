@@ -634,21 +634,6 @@ function ExerciseCard({
         <div className="min-w-0 flex-1">
           <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{it.exercise.name}</h2>
         </div>
-        {barbell && (
-          <button
-            onClick={() => openPlates((it.sets[activeIdx] ?? it.sets[it.sets.length - 1])?.weight_kg || rec?.targets[0]?.weight_kg || 20)}
-            aria-label="Plate calculator"
-            className="grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2"
-          >
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-              <path d="M2 12h20" />
-              <rect x="5" y="6" width="3" height="12" rx="1" />
-              <rect x="16" y="6" width="3" height="12" rx="1" />
-              <rect x="8.5" y="8.5" width="2" height="7" rx="0.8" />
-              <rect x="13.5" y="8.5" width="2" height="7" rx="0.8" />
-            </svg>
-          </button>
-        )}
         <button onClick={onMenu} aria-label="Exercise options" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
           <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
             <circle cx="5" cy="12" r="1.6" />
@@ -760,10 +745,28 @@ function ExerciseCard({
         <CardioBouts it={it} metrics={cardio} onSet={onSet} onToggle={onToggle} />
       ) : (
       <div className="mt-4">
-        <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)} aria-hidden>
+        <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)}>
           <span>Set</span>
           <span>Prev</span>
-          {!repsOnly && <span className="text-center">{units}</span>}
+          {!repsOnly &&
+            (barbell ? (
+              // Plate calculator lives right above the weights it explains.
+              <button
+                type="button"
+                onClick={() => openPlates((it.sets[activeIdx] ?? it.sets[it.sets.length - 1])?.weight_kg || rec?.targets[0]?.weight_kg || 20)}
+                aria-label="Plate calculator"
+                className="-my-2 mx-auto inline-flex items-center gap-1 rounded-md px-2 py-2 uppercase tracking-[0.1em] text-[#ff8a80] active:bg-surface-2"
+              >
+                <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                  <path d="M2 12h20" />
+                  <rect x="5" y="6" width="3" height="12" rx="1" />
+                  <rect x="16" y="6" width="3" height="12" rx="1" />
+                </svg>
+                Plates
+              </button>
+            ) : (
+              <span className="text-center">{units}</span>
+            ))}
           <span className="text-center">Reps</span>
           <span />
         </div>
