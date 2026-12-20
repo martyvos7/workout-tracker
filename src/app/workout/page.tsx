@@ -44,9 +44,6 @@ export default function WorkoutPage() {
 const SET_TYPES: { value: SetType; short: string; label: string }[] = [
   { value: "working", short: "", label: "Working" },
   { value: "warmup", short: "W", label: "Warm-up" },
-  { value: "drop", short: "D", label: "Drop set" },
-  { value: "partial", short: "P", label: "Partial" },
-  { value: "failure", short: "F", label: "To failure" },
 ];
 
 function Workout() {
@@ -772,7 +769,7 @@ function ExerciseCard({
         </div>
         <ol>
           {it.sets.map((st, i) => {
-            const type = SET_TYPES.find((t) => t.value === st.set_type)!;
+            const type = SET_TYPES.find((t) => t.value === st.set_type) ?? SET_TYPES[0]; // old drop/partial/failure sets show as normal
             // Compare like with like: the Nth working set against last time's Nth working set.
             const nth = it.sets.slice(0, i).filter((x) => x.set_type === st.set_type).length;
             const p = prevSets.filter((x) => x.set_type === st.set_type)[nth];
@@ -791,7 +788,7 @@ function ExerciseCard({
                   aria-label={`Set ${i + 1} type: ${type.label}. Tap to change.`}
                 >
                   {i + 1}
-                  {st.set_type !== "working" && <span className="text-[10px] font-bold leading-none text-warn">{type.short}</span>}
+                  {type.short && <span className="text-[10px] font-bold leading-none text-warn">{type.short}</span>}
                 </button>
                 <div className="flex min-w-0 flex-col items-start">
                   <span className="num truncate text-[12.5px] text-dim">{p ? (repsOnly ? `${p.reps}` : `${p.weight_kg === 0 ? "BW" : fmtNumber(toDisplay(p.weight_kg, units))} × ${p.reps}`) : "–"}</span>

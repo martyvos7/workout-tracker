@@ -21,8 +21,9 @@ export default function SessionDetailPage() {
   );
 }
 
-const TYPE_LABEL: Record<SetType, string> = { working: "Working", warmup: "Warm-up", drop: "Drop", partial: "Partial", failure: "Failure" };
-const TYPES: SetType[] = ["working", "warmup", "drop", "partial", "failure"];
+const TYPE_LABEL: Record<SetType, string> = { working: "Working", warmup: "Warm-up", drop: "Working", partial: "Working", failure: "Working" };
+// martyn removed drop/partial/failure (2026-12-20): only normal and warm-up are offered now.
+const TYPES: SetType[] = ["working", "warmup"];
 
 type CardioKey = "distance_km" | "speed_kmh" | "incline_pct" | "level";
 const METRIC_INPUT: Record<CardioMetric, { key: CardioKey; label: string; step: number; max: number; decimals: number; suffix: string }> = {
@@ -366,7 +367,7 @@ function Detail() {
                     {visible.map((st, i) => (
                       <li key={st.id} className="grid min-h-11 grid-cols-[40px_1fr_72px_56px] items-center gap-2 border-b border-line">
                         <span className="text-sm font-bold text-muted"><span className="sr-only">Set </span>{i + 1}</span>
-                        <span className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">{st.set_type !== "working" ? TYPE_LABEL[st.set_type] : ""}</span>
+                        <span className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">{st.set_type === "warmup" ? TYPE_LABEL[st.set_type] : ""}</span>
                         <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.weight_kg === 0 ? "BW" : <>{fmtWeight(st.weight_kg, units, false)}<span className="sr-only"> {units} ×</span></>}</span>
                         <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.reps}<span className="sr-only"> reps</span></span>
                       </li>
