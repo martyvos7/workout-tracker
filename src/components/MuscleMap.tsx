@@ -38,16 +38,22 @@ const BANDS = [1, 4, 8, 12, 16];
 const level = (perWeek: number) => BANDS.reduce((l, b, i) => (perWeek >= b ? i + 1 : l), perWeek > 0 ? 1 : 0);
 
 
-type Three = typeof import("three");
+type T3 = typeof import("three");
 type Scene = {
-  T: Three;
+  T: T3;
   renderer: import("three").WebGLRenderer;
-  scene: import("three").Scene;
+  composer: import("three/addons/postprocessing/EffectComposer.js").EffectComposer;
   camera: import("three").PerspectiveCamera;
   pivot: import("three").Group;
   muscles: import("three").Mesh[];
   dispose: () => void;
 };
+
+/** Hologram palette: cool blue shell + untrained muscle; trained muscles burn SCARSPLIT red. */
+const HOLO = { shell: 0x7fd4ff, base: 0x12243a, glow: 0x2b8cff, idle: "#173048" };
+const PANEL = "#020306";
+
+const norm = (a: number) => ((a % 360) + 360) % 360;
 
 /** Colour each muscle mesh by its weekly sets; the picked one glows brighter. */
 function paint(muscles: import("three").Mesh[], perSlug: Map<Slug, number>, weeks: number, picked: Slug | null) {
@@ -55,14 +61,20 @@ function paint(muscles: import("three").Mesh[], perSlug: Map<Slug, number>, week
     const slug = m.userData.slug as Slug;
     const l = level((perSlug.get(slug) ?? 0) / weeks);
     const mat = m.material as import("three").MeshStandardMaterial;
-    const c = l ? HEAT[l - 1] : UNTRAINED;
-    mat.color.set(c);
-    mat.emissive.set(l ? c : picked === slug ? "#ffffff" : "#000000");
-    mat.emissiveIntensity = l ? 0.12 + l * 0.07 + (picked === slug ? 0.45 : 0) : picked === slug ? 0.12 : 0;
+    const on = picked === slug;
+    if (l) {
+      mat.color.set(HEAT[l - 1]);
+      mat.emissive.set(HEAT[l - 1]);
+      mat.emissiveIntensity = 0.12 + l * 0.08 + (on ? 0.5 : 0);
+      mat.opacity = 1;
+    } else {
+      mat.color.set(HOLO.idle);
+      mat.emissive.setHex(HOLO.glow);
+      mat.emissiveIntensity = on ? 0.6 : 0.16;
+      mat.opacity = 0.92;
+    }
   }
 }
-
-const norm = (a: number) => ((a % 360) + 360) % 360;
 
 /** A real 3D body (three.js) you can spin; each muscle gets redder the more weekly working sets it got. */
 export function MuscleMap({
@@ -78,6 +90,7 @@ export function MuscleMap({
 }) {
   const [picked, setPicked] = useState<Slug | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [facing, setFacing] = useState<"front" | "back">(norm(initialAngle) < 90 || norm(initialAngle) > 270 ? "front" : "back");
 
   const perSlug = useMemo(() => {
@@ -97,7 +110,7 @@ export function MuscleMap({
     const s = S.current;
     if (!s) return;
     s.pivot.rotation.y = (angle.current * Math.PI) / 180;
-    s.renderer.render(s.scene, s.camera);
+    s.composer.render();
   }, []);
 
   /** Ease toward the target angle, rendering only while moving. */
@@ -117,73 +130,156 @@ export function MuscleMap({
     setFacing(n < 90 || n > 270 ? "front" : "back");
   };
 
-  // Build the WebGL scene (three.js is loaded on demand to keep the page light).
+  // Build the WebGL scene (three.js + the anatomy model load on demand to keep the page light).
   useEffect(() => {
     let alive = true;
     let cleanup = () => {};
     (async () => {
-      const [T, { buildBody }] = await Promise.all([import("three"), import("@/components/body3d")]);
+      const [T, { GLTFLoader }, { MeshoptDecoder }, { EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] =
+        await Promise.all([
+          import("three"),
+          import("three/addons/loaders/GLTFLoader.js"),
+          import("three/addons/libs/meshopt_decoder.module.js"),
+          import("three/addons/postprocessing/EffectComposer.js"),
+          import("three/addons/postprocessing/RenderPass.js"),
+          import("three/addons/postprocessing/UnrealBloomPass.js"),
+          import("three/addons/postprocessing/OutputPass.js"),
+        ]);
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const gltf = await loader.loadAsync(`/models/body-${gender}.glb`);
       const el = host.current;
       if (!alive || !el) return;
       let renderer: import("three").WebGLRenderer;
       try {
-        renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+        renderer = new T.WebGLRenderer({ antialias: true });
       } catch {
         setFailed(true);
         return;
       }
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.outputColorSpace = T.SRGBColorSpace;
+      // The composer works in linear space, so hand it the panel colour already linearised.
+      renderer.setClearColor(new T.Color(PANEL).convertSRGBToLinear());
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.15;
+      renderer.toneMappingExposure = 1.1;
+      Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%" });
       el.appendChild(renderer.domElement);
-      renderer.domElement.style.display = "block";
-      renderer.domElement.style.width = "100%";
-      renderer.domElement.style.height = "100%";
 
       const scene = new T.Scene();
-      const camera = new T.PerspectiveCamera(24, 1, 0.1, 20);
-      camera.position.set(0, 1.05, 4.6);
-      camera.lookAt(0, 0.9, 0);
+      const camera = new T.PerspectiveCamera(22, 3 / 4, 0.1, 30);
 
-      // Lights: soft fill, a warm key from the upper front, red rim lights behind for the glow.
-      scene.add(new T.HemisphereLight(0xffffff, 0x1a0a0d, 0.9));
-      const key = new T.DirectionalLight(0xffffff, 2.2);
-      key.position.set(1.5, 3, 3);
+      scene.add(new T.HemisphereLight(0xcfe8ff, 0x0a0f1a, 1.0));
+      const key = new T.DirectionalLight(0xffffff, 1.8);
+      key.position.set(1.2, 2.5, 3);
       scene.add(key);
-      const fill = new T.DirectionalLight(0xbfc6ff, 0.5);
-      fill.position.set(-2, 1, 1.5);
-      scene.add(fill);
       for (const x of [-1, 1]) {
-        const rim = new T.DirectionalLight(0xff2a40, 2.4);
-        rim.position.set(x * 2.5, 1.5, -2.5);
+        const rim = new T.DirectionalLight(0x4fb0ff, 3.2);
+        rim.position.set(x * 2.5, 1.6, -2.5);
         scene.add(rim);
       }
 
       const pivot = new T.Group();
-      pivot.rotation.x = (4 * Math.PI) / 180;
+      pivot.rotation.x = (3 * Math.PI) / 180;
       scene.add(pivot);
-      const body = buildBody(gender);
-      pivot.add(body.group);
+      const model = gltf.scene;
+      pivot.add(model);
+
+      const owned: { dispose: () => void }[] = [];
+      const muscles: import("three").Mesh[] = [];
+      // Fresnel hologram shell: transparent in the middle, glowing at the silhouette.
+      const shellMat = new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        uniforms: { color: { value: new T.Color(HOLO.shell) } },
+        vertexShader: `
+          varying vec3 vN; varying vec3 vV;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform vec3 color; varying vec3 vN; varying vec3 vV;
+          void main() {
+            float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+            float a = 0.03 + pow(f, 2.4) * 1.35;
+            gl_FragColor = vec4(color * a, a);
+          }`,
+      });
+      const fillerMat = new T.MeshStandardMaterial({
+        color: HOLO.base, emissive: HOLO.glow, emissiveIntensity: 0.1, roughness: 0.5, metalness: 0.2, transparent: true, opacity: 0.75,
+      });
+      owned.push(shellMat, fillerMat);
+      model.traverse((o) => {
+        const m = o as import("three").Mesh;
+        if (!m.isMesh) return;
+        const name = (m.name || m.parent?.name || "").toLowerCase();
+        if (name.startsWith("skin")) {
+          m.material = shellMat;
+          m.renderOrder = 2;
+        } else if (LABEL[name as Slug]) {
+          const mat = new T.MeshStandardMaterial({ roughness: 0.38, metalness: 0.15, transparent: true });
+          owned.push(mat);
+          m.material = mat;
+          m.userData.slug = name;
+          muscles.push(m);
+        } else {
+          m.material = fillerMat;
+        }
+      });
 
       // Glowing floor ring.
-      const ringGeo = new T.RingGeometry(0.3, 0.315, 96);
-      const ringMat = new T.MeshBasicMaterial({ color: 0xef233c, transparent: true, opacity: 0.75, side: T.DoubleSide });
+      const ringGeo = new T.RingGeometry(0.34, 0.352, 128);
+      const ringMat = new T.MeshBasicMaterial({ color: 0x8fd8ff, side: T.DoubleSide });
+      const discGeo = new T.CircleGeometry(0.34, 96);
+      const discMat = new T.MeshBasicMaterial({ color: 0x1a6dff, transparent: true, opacity: 0.06 });
+      owned.push(ringGeo, ringMat, discGeo, discMat);
       const ring = new T.Mesh(ringGeo, ringMat);
-      ring.rotation.x = -Math.PI / 2;
-      const discGeo = new T.CircleGeometry(0.3, 96);
-      const discMat = new T.MeshBasicMaterial({ color: 0xef233c, transparent: true, opacity: 0.12 });
       const disc = new T.Mesh(discGeo, discMat);
-      disc.rotation.x = -Math.PI / 2;
-      disc.position.y = -0.001;
+      ring.rotation.x = disc.rotation.x = -Math.PI / 2;
+      disc.position.y = -0.002;
       scene.add(ring, disc);
+
+      // Soft blue aura behind the figure.
+      const aura = document.createElement("canvas");
+      aura.width = aura.height = 128;
+      const ctx = aura.getContext("2d")!;
+      const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, "rgba(60,150,255,0.55)");
+      grad.addColorStop(1, "rgba(60,150,255,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      const auraTex = new T.CanvasTexture(aura);
+      const auraMat = new T.SpriteMaterial({ map: auraTex, transparent: true, depthWrite: false, opacity: 0.25 });
+      owned.push(auraTex, auraMat);
+      const auraSprite = new T.Sprite(auraMat);
+      auraSprite.renderOrder = -1;
+      scene.add(auraSprite);
+
+      // Frame the whole figure.
+      const box = new T.Box3().setFromObject(model);
+      const h = box.max.y - box.min.y;
+      const midY = (box.max.y + box.min.y) / 2;
+      const dist = (h * 0.56) / Math.tan(((camera.fov / 2) * Math.PI) / 180);
+      camera.position.set(0, midY + 0.05, dist);
+      camera.lookAt(0, midY - 0.01, 0);
+      auraSprite.position.set(0, midY, -0.6);
+      auraSprite.scale.set(h * 0.9, h * 1.15, 1);
+
+      const composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.7, 0.45, 0.3);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
 
       const resize = () => {
         const w = el.clientWidth;
-        const h = el.clientHeight;
-        if (!w || !h) return;
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
+        const hh = el.clientHeight;
+        if (!w || !hh) return;
+        renderer.setSize(w, hh, false);
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(w, hh);
+        camera.aspect = w / hh;
         camera.updateProjectionMatrix();
         if (S.current) render();
       };
@@ -193,22 +289,22 @@ export function MuscleMap({
       S.current = {
         T,
         renderer,
-        scene,
+        composer,
         camera,
         pivot,
-        muscles: body.muscles,
+        muscles,
         dispose: () => {
           ro.disconnect();
-          body.dispose();
-          ringGeo.dispose();
-          ringMat.dispose();
-          discGeo.dispose();
-          discMat.dispose();
+          model.traverse((o) => (o as import("three").Mesh).geometry?.dispose());
+          owned.forEach((x) => x.dispose());
+          bloom.dispose();
+          composer.dispose();
           renderer.dispose();
           renderer.domElement.remove();
         },
       };
       resize();
+      setLoading(false);
       setReady((n) => n + 1);
       cleanup = () => {
         cancelAnimationFrame(raf.current);
@@ -262,7 +358,7 @@ export function MuscleMap({
     const p = new s.T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     const ray = new s.T.Raycaster();
     ray.setFromCamera(p, s.camera);
-    const hit = ray.intersectObjects(s.pivot.children, true)[0];
+    const hit = ray.intersectObjects(s.muscles, false)[0];
     const slug = hit?.object.userData.slug as Slug | undefined;
     setPicked(slug && LABEL[slug] ? slug : null);
   };
@@ -280,8 +376,8 @@ export function MuscleMap({
 
   return (
     <section aria-label="Muscle heat map">
-      <div className="hud relative overflow-hidden rounded-2xl px-3 pb-4 pt-3">
-        <div className="relative mb-1 flex justify-center">
+      <div className="relative">
+        <div className="relative mb-2 flex justify-center">
           <div role="radiogroup" aria-label="Body side" className="flex gap-1 rounded-full bg-surface-2 p-1 text-[13px] font-semibold">
             {(["front", "back"] as const).map((sd) => (
               <button
@@ -304,12 +400,15 @@ export function MuscleMap({
             ref={host}
             role="img"
             aria-label="3D body, drag to rotate"
-            className="relative mx-auto aspect-[3/4] w-full max-w-[340px] cursor-grab touch-pan-y select-none active:cursor-grabbing"
+            className="relative mx-auto aspect-[3/4] w-full max-w-[360px] cursor-grab touch-pan-y select-none overflow-hidden rounded-2xl active:cursor-grabbing"
+            style={{ background: PANEL }}
             onPointerDown={onDown}
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={() => (start.current = null)}
-          />
+          >
+            {loading && <span className="absolute inset-0 grid place-items-center text-xs text-dim">Loading body…</span>}
+          </div>
         )}
       </div>
       <p aria-live="polite" className="mt-3 min-h-5 text-center text-sm">
@@ -326,11 +425,17 @@ export function MuscleMap({
       </p>
       <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-dim">
         <span>Less</span>
-        {[UNTRAINED, ...HEAT].map((c) => (
+        {[HOLO.idle, ...HEAT].map((c) => (
           <span key={c} className="h-2.5 w-6 rounded-sm" style={{ background: c }} />
         ))}
         <span>More</span>
       </div>
+      <p className="mt-2 text-center text-[10px] text-dim">
+        3D anatomy:{" "}
+        <a className="underline" href="/models/ATTRIBUTION.txt" target="_blank" rel="noreferrer">
+          BodyParts3D © DBCLS, CC BY-SA
+        </a>
+      </p>
     </section>
   );
 }
