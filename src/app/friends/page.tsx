@@ -6,8 +6,9 @@ import { Challenges } from "@/components/Challenges";
 import { IconChat, IconChevronRight, IconTrophy } from "@/components/LineIcons";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { type Friendship, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts, MESSAGES_ENABLED } from "@/lib/friends";
+import { type Friendship, friendsLastSeen, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts, MESSAGES_ENABLED } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
+import { lastSeenText } from "@/lib/lastseen";
 import { listChallenges, localDay, sendChallenge, syncChallengeScores } from "@/lib/challenges";
 
 const RESULT_TEXT: Record<string, (u: string) => string> = {
@@ -24,6 +25,7 @@ export default function FriendsPage() {
   const { data, error, loading, reload } = useLoad(() => listFriendships(), [user?.id]);
   const { data: unread } = useLoad(() => (MESSAGES_ENABLED ? unreadMessageCounts() : Promise.resolve({} as Record<string, number>)).catch(() => ({}) as Record<string, number>), [user?.id]);
   const { data: live } = useLoad(() => friendsLive().catch(() => ({}) as Awaited<ReturnType<typeof friendsLive>>), [user?.id]);
+  const { data: seen } = useLoad(() => friendsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
   const avatars = useFriendAvatars(true);
   // Post my latest scores first so the head-to-head is current, then load challenges.
   const { data: challenges, reload: reloadChallenges } = useLoad(
@@ -152,6 +154,9 @@ export default function FriendsPage() {
                             </span>
                             Training now · {live[f.friend_id].name}
                           </span>
+                        )}
+                        {!live?.[f.friend_id] && lastSeenText(seen?.[f.friend_id]) && (
+                          <span className="mt-0.5 block truncate text-[12px] text-dim">{lastSeenText(seen?.[f.friend_id])}</span>
                         )}
                       </span>
                       <IconChevronRight className="size-4 text-dim" />

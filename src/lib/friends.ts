@@ -154,3 +154,14 @@ export interface FriendPlan {
 export async function friendPlans(friendId: string): Promise<FriendPlan[]> {
   return must(await sb().rpc("friend_plans", { p_friend: friendId })) ?? [];
 }
+
+/** Heartbeat: mark me as active now (server ignores calls within 30s of the last one). */
+export async function touchLastSeen(): Promise<void> {
+  must(await sb().rpc("touch_last_seen"));
+}
+
+/** When each accepted friend last had the app open, keyed by friend id. */
+export async function friendsLastSeen(): Promise<Record<string, string>> {
+  const rows: { friend_id: string; last_seen_at: string }[] = must(await sb().rpc("friends_last_seen")) ?? [];
+  return Object.fromEntries(rows.map((r) => [r.friend_id, r.last_seen_at]));
+}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { touchLastSeen } from "@/lib/friends";
 import { DailyNote } from "./DailyNote";
 import { SyncBadge } from "./SyncBadge";
 import { cx, Spinner } from "./ui";
@@ -33,6 +34,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && configured && !user && !isPublic && !BARE.includes(pathname)) router.replace("/login");
   }, [loading, user, isPublic, router, configured, pathname]);
+
+  // "Last seen" for friends: ping while the app is open and in the foreground.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const ping = () => {
+      if (document.visibilityState === "visible") touchLastSeen().catch(() => {});
+    };
+    ping();
+    const iv = setInterval(ping, 60_000);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [userId]);
 
   if (!configured) {
     return (
