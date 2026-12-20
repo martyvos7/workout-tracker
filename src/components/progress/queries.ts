@@ -1,58 +1,58 @@
 "use client";
 import { sb } from "@/lib/supabase";
 
-export interface MuscleRow {
-  exercise_id: string;
-  started_at: string;
-  working_sets: number;
-  /** Total completed cardio time (seconds) for this session exercise; 0 for strength. */
-  cardio_sec: number;
+export interface ProgressSet {
+  weight_kg: number;
+  reps: number;
+  set_type: string;
+  duration_sec: number;
+  distance_km: number;
 }
 
-/** Completed working-set counts (and cardio seconds) per session exercise since `sinceIso` (null = all time). */
-export async function fetchMuscleSets(sinceIso: string | null): Promise<MuscleRow[]> {
-  let q = sb()
+export interface ProgressRow {
+  session_id: string;
+  exercise_id: string;
+  started_at: string;
+  status: string;
+  is_deload: boolean;
+  /** Completed sets only. */
+  sets: ProgressSet[];
+}
+
+/** Every logged exercise with its completed sets (abandoned workouts left out), oldest first. One query feeds the whole Progress tab. */
+export async function fetchProgressRows(): Promise<ProgressRow[]> {
+  const { data, error } = await sb()
     .from("session_exercises")
-    .select("exercise_id, workout_sessions!inner(started_at, status), sets(is_completed, set_type, duration_sec)")
+    .select("session_id, exercise_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, duration_sec, distance_km)")
     .neq("workout_sessions.status", "abandoned")
-    .limit(5000);
-  if (sinceIso) q = q.gte("workout_sessions.started_at", sinceIso);
-  const { data, error } = await q;
+    .limit(10000);
   if (error) throw error;
+  type WS = { started_at: string; status: string; is_deload: boolean | null };
   type Row = {
+    session_id: string;
     exercise_id: string;
-    workout_sessions: { started_at: string } | { started_at: string }[];
-    sets: { is_completed: boolean; set_type: string; duration_sec: number | string | null }[];
+    workout_sessions: WS | WS[];
+    sets: { weight_kg: number | string; reps: number; set_type: string; is_completed: boolean; duration_sec: number | string | null; distance_km: number | string | null }[];
   };
   return ((data ?? []) as Row[])
     .map((r) => {
       const ws = Array.isArray(r.workout_sessions) ? r.workout_sessions[0] : r.workout_sessions;
       return {
+        session_id: r.session_id,
         exercise_id: r.exercise_id,
         started_at: ws.started_at,
-        working_sets: r.sets.filter((s) => s.is_completed && s.set_type === "working").length,
-        cardio_sec: r.sets.filter((s) => s.is_completed).reduce((a, s) => a + Number(s.duration_sec ?? 0), 0),
+        status: ws.status,
+        is_deload: !!ws.is_deload,
+        sets: r.sets
+          .filter((s) => s.is_completed)
+          .map((s) => ({
+            weight_kg: Number(s.weight_kg) || 0,
+            reps: Number(s.reps) || 0,
+            set_type: s.set_type,
+            duration_sec: Number(s.duration_sec ?? 0) || 0,
+            distance_km: Number(s.distance_km ?? 0) || 0,
+          })),
       };
     })
-    .filter((r) => r.working_sets > 0 || r.cardio_sec > 0);
-}
-
-export type RangeKey = "4w" | "3m" | "6m" | "1y" | "all";
-export const RANGES: { value: RangeKey; label: string }[] = [
-  { value: "4w", label: "4W" },
-  { value: "3m", label: "3M" },
-  { value: "6m", label: "6M" },
-  { value: "1y", label: "1Y" },
-  { value: "all", label: "All" },
-];
-
-export function rangeStart(r: RangeKey): Date | null {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  if (r === "4w") d.setDate(d.getDate() - 28);
-  else if (r === "3m") d.setMonth(d.getMonth() - 3);
-  else if (r === "6m") d.setMonth(d.getMonth() - 6);
-  else if (r === "1y") d.setFullYear(d.getFullYear() - 1);
-  else return null;
-  return d;
+    .sort((a, b) => a.started_at.localeCompare(b.started_at));
 }
