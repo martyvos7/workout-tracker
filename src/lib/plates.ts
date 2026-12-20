@@ -4,7 +4,7 @@
  */
 
 export const BAR_KG = 20;
-export const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
+export const PLATES_KG = [20, 15, 10, 5, 2.5, 1.25];
 
 export interface PlateLoad {
   bar: number;
