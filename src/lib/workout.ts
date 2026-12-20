@@ -5,6 +5,7 @@
  */
 import { cacheGet, cacheSet, sessionDel, sessionGet, sessionSet } from "./localdb";
 import { fetchHistory, fetchSessionDetail } from "./data";
+import { deloadPrescription, deloadSets } from "./deload";
 import { recommend, type HistoryEntry } from "./recommend";
 import { enqueue } from "./sync";
 import type { Exercise, PlannedExercise, Prescription, Profile, SessionExercise, SetRow, WorkoutSession } from "./types";
@@ -90,21 +91,28 @@ export function buildItem(params: {
   profile: Profile;
   history: HistoryEntry[];
   sortOrder: number;
+  /** Deload day: about half the sets, lighter weight, same reps. */
+  deload?: boolean;
 }): LocalItem {
   const { exercise, planned, profile, history } = params;
-  const p = prescriptionFor(exercise, planned, profile);
+  const normal = prescriptionFor(exercise, planned, profile);
   const cardio = isCardio(exercise);
+  const deload = !!params.deload && !cardio;
+  const p = deload ? { ...normal, target_sets: deloadSets(normal.target_sets) } : normal;
+  const fmt = (kg: number) => fmtWeight(kg, profile.preferred_units);
   // Cardio has no progression engine: no recommendation snapshot, one bout to start.
   const rec = cardio
     ? null
-    : recommend({
-    prescription: p,
-    history,
-    regressionsBeforeReduce: profile.regressions_before_reduce,
-    fmt: (kg) => fmtWeight(kg, profile.preferred_units),
-    exercise,
-        style: profile.progression_style ?? "push",
-      });
+    : deload
+      ? deloadPrescription({ prescription: normal, history, exercise, fmt })
+      : recommend({
+          prescription: p,
+          history,
+          regressionsBeforeReduce: profile.regressions_before_reduce,
+          fmt,
+          exercise,
+          style: profile.progression_style ?? "push",
+        });
   const se: SessionExercise = {
     id: uid(),
     session_id: params.sessionId,
@@ -167,6 +175,7 @@ export async function startSession(opts: {
   dayId: string | null;
   planned: PlannedExercise[];
   exercises: Exercise[];
+  deload?: boolean;
 }): Promise<string> {
   const sessionId = uid();
   const session: WorkoutSession = {
@@ -179,13 +188,14 @@ export async function startSession(opts: {
     completed_at: null,
     notes: null,
     status: "in_progress",
+    ...(opts.deload ? { is_deload: true } : {}),
   };
   const exIds = opts.planned.map((p) => p.exercise_id);
   const history = await historyFor(opts.userId, exIds);
   const byId = new Map(opts.exercises.map((e) => [e.id, e]));
   const items = opts.planned
     .filter((p) => byId.has(p.exercise_id))
-    .map((p, i) => buildItem({ sessionId, userId: opts.userId, exercise: byId.get(p.exercise_id)!, planned: p, profile: opts.profile, history: history[p.exercise_id] ?? [], sortOrder: i }));
+    .map((p, i) => buildItem({ sessionId, userId: opts.userId, exercise: byId.get(p.exercise_id)!, planned: p, profile: opts.profile, history: history[p.exercise_id] ?? [], sortOrder: i, deload: opts.deload }));
   const local: LocalSession = { session, items, currentIndex: 0 };
   await saveLocal(opts.userId, local);
   await setActiveId(opts.userId, sessionId);

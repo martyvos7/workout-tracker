@@ -257,7 +257,7 @@ function Workout() {
   const addExercise = async (ex: Exercise) => {
     setSheet(null);
     const hist = await historyFor(user.id, [ex.id], s.session.id);
-    const it = buildItem({ sessionId: s.session.id, userId: user.id, exercise: ex, planned: null, profile, history: hist[ex.id] ?? [], sortOrder: s.items.length });
+    const it = buildItem({ sessionId: s.session.id, userId: user.id, exercise: ex, planned: null, profile, history: hist[ex.id] ?? [], sortOrder: s.items.length, deload: !!s.session.is_deload });
     const next = mutate((d) => {
       d.items.push(it);
       d.currentIndex = d.items.length - 1;
@@ -335,6 +335,7 @@ function Workout() {
           <div className="min-w-0 flex-1 text-center">
             <p className="truncate text-base font-bold tracking-[-0.01em]">{s.session.name}</p>
             <div className="flex items-center justify-center gap-2 text-xs text-dim">
+              {s.session.is_deload && <span className="font-bold uppercase tracking-[0.08em] text-accent">Deload</span>}
               {s.items.length > 0 && (
                 <span className="num">
                   Exercise {idx + 1} of {s.items.length}

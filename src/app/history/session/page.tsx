@@ -198,7 +198,7 @@ function Detail() {
     <>
       <PageHeader
         title={s.name}
-        subtitle={fmtDateLong(s.started_at)}
+        subtitle={s.is_deload ? `Deload day · ${fmtDateLong(s.started_at)}` : fmtDateLong(s.started_at)}
         back="/history"
         action={
           <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((v) => !v)}>

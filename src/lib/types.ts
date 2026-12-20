@@ -19,6 +19,10 @@ export interface Profile {
   show_ratings?: boolean;
   logo_load?: boolean;
   show_warmups?: boolean;
+  /** Suggest a deload day on Today when fatigue builds up. */
+  show_deload?: boolean;
+  /** Deload week in progress until this time (set when a suggestion is accepted). */
+  deload_until?: string | null;
   /** Body model for the muscle heat map. */
   gender?: "male" | "female" | null;
   /** Small JPEG data URL, resized on the device. */
@@ -92,6 +96,8 @@ export interface WorkoutSession {
   completed_at: string | null;
   notes: string | null;
   status: SessionStatus;
+  /** A lighter recovery workout: half the sets, ~15% less weight. Ignored as "last time" by the engine and ratings. */
+  is_deload?: boolean;
   updated_at?: string;
 }
 
@@ -127,7 +133,7 @@ export interface SetRow {
   level?: number | null;
 }
 
-export type RecommendationState = "build" | "increase" | "repeat" | "reduce" | "new" | "manual";
+export type RecommendationState = "build" | "increase" | "repeat" | "reduce" | "new" | "manual" | "deload";
 
 export interface SetTarget {
   weight_kg: number;

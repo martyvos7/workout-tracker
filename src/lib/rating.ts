@@ -26,6 +26,8 @@ export interface RateExercise {
   sets: RateSet[];
   /** Set when the caller knows the exercise is cardio; otherwise inferred from the sets. */
   cardio?: boolean;
+  /** Marked "felt hard" while logging (used by deload advice). */
+  felt_hard?: boolean | null;
 }
 
 export interface RateSession {
@@ -34,6 +36,8 @@ export interface RateSession {
   status: string;
   /** Same exercise on the same plan day is compared first (Upper's bench isn't Push's bench). */
   workout_day_id?: string | null;
+  /** Deload days aren't rated and never become "last time". */
+  is_deload?: boolean | null;
   exercises: RateExercise[];
 }
 
@@ -139,7 +143,7 @@ export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
   const last = new Map<string, RateSet[]>();
   const ordered = [...sessions].filter((s) => s.exercises).sort((a, b) => a.started_at.localeCompare(b.started_at));
   for (const s of ordered) {
-    if (s.status !== "completed") continue;
+    if (s.status !== "completed" || s.is_deload) continue;
     const rated: ExerciseRating[] = [];
     const seen: [string, RateSet[]][] = [];
     for (const ex of s.exercises) {

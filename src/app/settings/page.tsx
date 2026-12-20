@@ -26,6 +26,7 @@ const profileSchema = z
     show_ratings: z.boolean(),
     logo_load: z.boolean(),
     show_warmups: z.boolean(),
+    show_deload: z.boolean(),
     gender: z.enum(["male", "female"]),
     avatar_url: z.string().startsWith("data:image/").max(400000, "That photo is too big.").nullable(),
   })
@@ -168,6 +169,20 @@ export default function SettingsPage() {
             />
           </Row>
           <p className="text-xs leading-relaxed text-dim">Suggests warm-up sets before big compound lifts like squats, bench and pulldowns, ramped to your working weight.</p>
+          <Row label="Deload suggestions">
+            <Segmented
+              label="Deload suggestions"
+              value={profile.show_deload === false ? "off" : "on"}
+              onChange={(v) => save({ show_deload: v === "on" })}
+              options={[
+                { value: "off", label: "Off" },
+                { value: "on", label: "On" },
+              ]}
+            />
+          </Row>
+          <p className="text-xs leading-relaxed text-dim">
+            Every 4 to 8 weeks of training, Today offers a deload week, sooner if lifts stall or workouts feel harder. You can accept or decline it. A deload does 1–2 sets per exercise at 75–80% of your weight, stopping 4–5 reps short of failure, and your progress picks up where you left off.
+          </p>
         </Section>
 
         {["martyn", "demo"].includes(displayLogin(user?.email).toLowerCase()) && (
