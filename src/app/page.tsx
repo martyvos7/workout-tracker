@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
 import { TodayBody } from "@/components/tracking/TodayBody";
@@ -10,7 +10,6 @@ import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type P
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
-import { syncChallengeScores } from "@/lib/challenges";
 import { deloadAdvice } from "@/lib/deload";
 import { autoFinishIfStale, getActiveId, loadLocal, startSession } from "@/lib/workout";
 
@@ -33,10 +32,6 @@ export default function TodayPage() {
     setSnoozedUntil(until);
   }
 
-  // Keep friends' challenges current (covers workouts finished offline or auto-finished).
-  useEffect(() => {
-    if (user) void syncChallengeScores().catch(() => {});
-  }, [user]);
   const { data, error, loading, stale, reload } = useLoad(async () => {
     const [plan, sessions, exercises] = await Promise.all([getPlanTree(), getSessions(80), getExercises()]);
     // Active workout: prefer the local copy (works offline), else ask the server.

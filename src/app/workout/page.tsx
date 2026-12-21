@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { syncChallengeScores } from "@/lib/challenges";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { Stepper } from "@/components/Stepper";
@@ -356,8 +355,6 @@ function Workout() {
     }
     const next = structuredClone(cur);
     await finishSession(user.id, next);
-    // Update today's challenge score once the workout has synced.
-    setTimeout(() => void syncChallengeScores().catch(() => {}), 2500);
     sRef.current = next;
     setS(next);
     setSheet(null);
