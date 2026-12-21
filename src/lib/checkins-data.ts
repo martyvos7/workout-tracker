@@ -25,12 +25,22 @@ export async function listForms(trainerId: string): Promise<CheckinForm[]> {
   return must<CheckinForm[]>(await sb().from("checkin_forms").select("*").eq("trainer_id", trainerId).order("created_at")) ?? [];
 }
 
-/** A trainer with no forms gets the starter one. */
+/** A trainer with no forms gets the starter one. Concurrent calls share one seed, so it is made once. */
+const seeding = new Map<string, Promise<CheckinForm[]>>();
 export async function listFormsSeeded(trainerId: string): Promise<CheckinForm[]> {
   const forms = await listForms(trainerId);
   if (forms.length) return forms;
-  const created = must<CheckinForm>(await sb().from("checkin_forms").insert({ trainer_id: trainerId, name: DEFAULT_FORM.name, questions: DEFAULT_FORM.questions }).select("*").single());
-  return [created];
+  let p = seeding.get(trainerId);
+  if (!p) {
+    p = (async () => {
+      const again = await listForms(trainerId);
+      if (again.length) return again;
+      const created = must<CheckinForm>(await sb().from("checkin_forms").insert({ trainer_id: trainerId, name: DEFAULT_FORM.name, questions: DEFAULT_FORM.questions }).select("*").single());
+      return [created];
+    })().finally(() => seeding.delete(trainerId));
+    seeding.set(trainerId, p);
+  }
+  return p;
 }
 
 export async function getForm(id: string): Promise<CheckinForm | null> {
