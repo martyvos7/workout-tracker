@@ -1,3 +1,4 @@
+import { tr } from "./i18n.ts";
 import type { SetTarget } from "./types";
 
 /** Epley estimate. Only meaningful for 1–12 reps; returns null otherwise. */
@@ -55,7 +56,7 @@ export function detectPRs(today: SetTarget[], prior: SetTarget[]): PR[] {
 
   const top = valid.reduce((a, b) => (b.weight_kg > a.weight_kg || (b.weight_kg === a.weight_kg && b.reps > a.reps) ? b : a));
   const priorTop = Math.max(...priorValid.map((s) => s.weight_kg));
-  if (top.weight_kg > priorTop && top.weight_kg > 0) prs.push({ kind: "weight", label: "Heaviest weight", weight_kg: top.weight_kg, reps: top.reps, value: top.weight_kg });
+  if (top.weight_kg > priorTop && top.weight_kg > 0) prs.push({ kind: "weight", label: tr`Heaviest weight`, weight_kg: top.weight_kg, reps: top.reps, value: top.weight_kg });
 
   let bestToday: { v: number; s: SetTarget } | null = null;
   for (const s of valid) {
@@ -64,7 +65,7 @@ export function detectPRs(today: SetTarget[], prior: SetTarget[]): PR[] {
   }
   const priorBest = Math.max(0, ...priorValid.map((s) => e1rm(s.weight_kg, s.reps) ?? 0));
   if (bestToday && priorBest > 0 && bestToday.v > priorBest + 0.01) {
-    prs.push({ kind: "e1rm", label: "Best estimated 1RM", weight_kg: bestToday.s.weight_kg, reps: bestToday.s.reps, value: bestToday.v });
+    prs.push({ kind: "e1rm", label: tr`Best estimated 1RM`, weight_kg: bestToday.s.weight_kg, reps: bestToday.s.reps, value: bestToday.v });
   }
 
   // Rep PR: more reps than ever at this weight or heavier.
@@ -74,6 +75,6 @@ export function detectPRs(today: SetTarget[], prior: SetTarget[]): PR[] {
     const hasPriorAtWeight = priorValid.some((p) => p.weight_kg >= s.weight_kg - 0.001);
     if (hasPriorAtWeight && s.reps > priorMax && (!repPr || s.weight_kg > repPr.weight_kg)) repPr = s;
   }
-  if (repPr && !prs.some((p) => p.kind === "weight")) prs.push({ kind: "reps", label: "Most reps at this weight", weight_kg: repPr.weight_kg, reps: repPr.reps, value: repPr.reps });
+  if (repPr && !prs.some((p) => p.kind === "weight")) prs.push({ kind: "reps", label: tr`Most reps at this weight`, weight_kg: repPr.weight_kg, reps: repPr.reps, value: repPr.reps });
   return prs;
 }

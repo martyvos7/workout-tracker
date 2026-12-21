@@ -4,6 +4,7 @@
  * A check-in is due on its due date: it opens at the start of that day and stays open for window_hours,
  * after which it is overdue (still allowed, just late) until the next due date comes round.
  */
+import { tr, locale } from "./i18n.ts";
 
 export type QuestionType = "text" | "scale" | "yesno" | "number";
 
@@ -68,26 +69,26 @@ export interface CheckinFeedback {
 
 export const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
   { value: "scale", label: "1–10" },
-  { value: "yesno", label: "Yes / no" },
-  { value: "number", label: "Number" },
-  { value: "text", label: "Text" },
+  { value: "yesno", label: tr`Yes / no` },
+  { value: "number", label: tr`Number` },
+  { value: "text", label: tr`Text` },
 ];
 
-export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const WEEKDAYS = [tr`Sunday`, tr`Monday`, tr`Tuesday`, tr`Wednesday`, tr`Thursday`, tr`Friday`, tr`Saturday`];
 
 /** Starter form for a trainer who has none yet. */
 export const DEFAULT_FORM: { name: string; questions: Question[] } = {
-  name: "Weekly check-in",
+  name: tr`Weekly check-in`,
   questions: [
-    { id: "energy", type: "scale", label: "Energy this week", required: true },
-    { id: "sleep", type: "scale", label: "Sleep quality", required: true },
-    { id: "stress", type: "scale", label: "Stress level", required: true },
-    { id: "hunger", type: "scale", label: "Hunger", required: false },
-    { id: "plan", type: "yesno", label: "Did you stick to the plan?", required: true },
-    { id: "sessions", type: "number", label: "Workouts done", required: false },
-    { id: "win", type: "text", label: "Best thing about this week", required: false },
-    { id: "hard", type: "text", label: "What was hard?", required: false },
-    { id: "next", type: "text", label: "Anything for me to know or change?", required: false },
+    { id: "energy", type: "scale", label: tr`Energy this week`, required: true },
+    { id: "sleep", type: "scale", label: tr`Sleep quality`, required: true },
+    { id: "stress", type: "scale", label: tr`Stress level`, required: true },
+    { id: "hunger", type: "scale", label: tr`Hunger`, required: false },
+    { id: "plan", type: "yesno", label: tr`Did you stick to the plan?`, required: true },
+    { id: "sessions", type: "number", label: tr`Workouts done`, required: false },
+    { id: "win", type: "text", label: tr`Best thing about this week`, required: false },
+    { id: "hard", type: "text", label: tr`What was hard?`, required: false },
+    { id: "next", type: "text", label: tr`Anything for me to know or change?`, required: false },
   ],
 };
 
@@ -179,30 +180,30 @@ export function checkinStatus(s: ScheduleLike | null, now: Date, done: Record<st
   return { state: now < close ? "open" : "overdue", dueOn: due, closesAt: close, nextDueOn: next };
 }
 
-const fmtDay = (day: string) => dayStart(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-const fmtWhen = (d: Date) => d.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+const fmtDay = (day: string) => dayStart(day).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
+const fmtWhen = (d: Date) => d.toLocaleString(locale(), { weekday: "short", hour: "numeric", minute: "2-digit" });
 
 /** Short line for the hub row / trainer screen. */
 export function statusText(st: CheckinStatus, now: Date = new Date()): string {
   switch (st.state) {
     case "off":
-      return "No check-ins scheduled";
+      return tr`No check-ins scheduled`;
     case "upcoming":
-      return `Next one ${fmtDay(st.dueOn!)}`;
+      return tr`Next one ${fmtDay(st.dueOn!)}`;
     case "open":
-      return st.dueOn === toDay(now) ? `Due today · open until ${fmtWhen(st.closesAt!)}` : `Due · open until ${fmtWhen(st.closesAt!)}`;
+      return st.dueOn === toDay(now) ? tr`Due today · open until ${fmtWhen(st.closesAt!)}` : tr`Due · open until ${fmtWhen(st.closesAt!)}`;
     case "overdue":
-      return `Overdue since ${fmtWhen(st.closesAt!)}`;
+      return tr`Overdue since ${fmtWhen(st.closesAt!)}`;
     case "submitted":
-      return `Sent · next one ${fmtDay(st.nextDueOn!)}`;
+      return tr`Sent · next one ${fmtDay(st.nextDueOn!)}`;
     case "reviewed":
-      return `Reviewed · next one ${fmtDay(st.nextDueOn!)}`;
+      return tr`Reviewed · next one ${fmtDay(st.nextDueOn!)}`;
   }
 }
 
 export function scheduleText(s: Pick<CheckinSchedule, "frequency" | "weekday" | "window_hours">): string {
-  const when = s.frequency === "daily" ? "Every day" : `Every ${WEEKDAYS[s.weekday ?? 1]}`;
-  return `${when} · ${s.window_hours}h to fill in`;
+  const when = s.frequency === "daily" ? tr`Every day` : tr`Every ${WEEKDAYS[s.weekday ?? 1]}`;
+  return tr`${when} · ${s.window_hours}h to fill in`;
 }
 
 // ---------------------------------------------------------------------------
@@ -215,15 +216,15 @@ export function normalizeQuestions(qs: Question[]): { ok: true; questions: Quest
   const ids = new Set<string>();
   for (const q of qs) {
     const label = q.label.trim();
-    if (!label) return { ok: false, error: "Every question needs a label." };
-    if (label.length > 200) return { ok: false, error: "Keep questions under 200 characters." };
-    if (!QUESTION_TYPES.some((t) => t.value === q.type)) return { ok: false, error: "Unknown question type." };
-    if (!q.id || ids.has(q.id)) return { ok: false, error: "Duplicate question." };
+    if (!label) return { ok: false, error: tr`Every question needs a label.` };
+    if (label.length > 200) return { ok: false, error: tr`Keep questions under 200 characters.` };
+    if (!QUESTION_TYPES.some((t) => t.value === q.type)) return { ok: false, error: tr`Unknown question type.` };
+    if (!q.id || ids.has(q.id)) return { ok: false, error: tr`Duplicate question.` };
     ids.add(q.id);
     out.push({ id: q.id, type: q.type, label, required: !!q.required });
   }
-  if (out.length === 0) return { ok: false, error: "Add at least one question." };
-  if (out.length > 40) return { ok: false, error: "40 questions at most." };
+  if (out.length === 0) return { ok: false, error: tr`Add at least one question.` };
+  if (out.length > 40) return { ok: false, error: tr`40 questions at most.` };
   return { ok: true, questions: out };
 }
 
@@ -235,13 +236,13 @@ export function validateAnswers(qs: Question[], values: Record<string, AnswerVal
   for (const q of qs) {
     const v = values[q.id];
     if (isEmpty(v)) {
-      if (q.required) errs[q.id] = "Required";
+      if (q.required) errs[q.id] = tr`Required`;
       continue;
     }
-    if (q.type === "scale" && !(typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 10)) errs[q.id] = "Pick 1 to 10";
-    if (q.type === "number" && !(typeof v === "number" && Number.isFinite(v))) errs[q.id] = "Enter a number";
-    if (q.type === "yesno" && typeof v !== "boolean") errs[q.id] = "Pick yes or no";
-    if (q.type === "text" && typeof v === "string" && v.length > 2000) errs[q.id] = "Too long";
+    if (q.type === "scale" && !(typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 10)) errs[q.id] = tr`Pick 1 to 10`;
+    if (q.type === "number" && !(typeof v === "number" && Number.isFinite(v))) errs[q.id] = tr`Enter a number`;
+    if (q.type === "yesno" && typeof v !== "boolean") errs[q.id] = tr`Pick yes or no`;
+    if (q.type === "text" && typeof v === "string" && v.length > 2000) errs[q.id] = tr`Too long`;
   }
   return errs;
 }
@@ -261,7 +262,7 @@ export function answersToValues(answers: Answer[]): Record<string, AnswerValue> 
 
 export function answerText(a: Pick<Answer, "type" | "value">): string {
   if (a.value === null || a.value === undefined || a.value === "") return "—";
-  if (a.type === "yesno") return a.value ? "Yes" : "No";
+  if (a.type === "yesno") return a.value ? tr`Yes` : tr`No`;
   if (a.type === "scale") return `${a.value}/10`;
   return String(a.value);
 }

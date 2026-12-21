@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { useSyncStatus } from "@/lib/sync";
 import { cx } from "./ui";
@@ -17,15 +18,15 @@ export function SyncBadge({ inline = false }: { inline?: boolean }) {
   let label: string | null = null;
   let tone = "bg-surface-2 text-muted";
   if (st.state === "offline") {
-    label = st.pending ? `Offline · ${st.pending} waiting to sync` : "Offline";
+    label = st.pending ? tr`Offline · ${st.pending} waiting to sync` : tr`Offline`;
     tone = "bg-warn/15 text-warn";
   } else if (st.state === "saving") {
-    label = "Saving…";
+    label = tr`Saving…`;
   } else if (st.state === "error") {
-    label = `Sync problem · ${st.pending} pending, retrying`;
+    label = tr`Sync problem · ${st.pending} pending, retrying`;
     tone = "bg-danger/15 text-danger";
   } else if (st.state === "saved" && (showSaved || inline)) {
-    label = "Saved";
+    label = tr`Saved`;
     tone = "bg-accent/15 text-accent";
   }
   if (!label) return inline ? <span className="text-xs text-muted" /> : null;

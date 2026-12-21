@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText, locale } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getCha
 import { chatThreads, listClients, setActiveClient, type ChatThread } from "@/lib/trainer";
 
 function workoutDate(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 }
 
 const POLL_MS = 2500;
@@ -19,7 +20,7 @@ const TYPING_BEAT_MS = 2500;
 function timeLabel(iso: string) {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
-  return today ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return today ? d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(locale(), { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 }
 
 /** One-to-one chat (trainer <-> client). `embedded`: no own header, composer sits above the tab bar. */
@@ -135,7 +136,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   // Last message I sent gets the iMessage-style receipt underneath.
   const lastMineId = msgs ? [...msgs].reverse().find((m) => m.mine)?.id : undefined;
   const receipt = (m: ChatMessage) =>
-    m.read_at ? `Read ${new Date(m.read_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : m.delivered_at ? "Delivered" : "Sent";
+    m.read_at ? tr`Read ${new Date(m.read_at).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}` : m.delivered_at ? tr`Delivered` : tr`Sent`;
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,7 +152,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
       setAttach(null);
       await load();
     } catch (err) {
-      setSendErr((err as Error).message);
+      setSendErr(trText((err as Error).message));
     } finally {
       setSending(false);
     }
@@ -162,14 +163,14 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
       {!embedded && (
       <header className="pt-safe sticky top-0 z-20 -mx-4 border-b border-line bg-bg px-4">
         <div className="flex min-h-16 items-center gap-2 py-2">
-          <Link href={back} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
+          <Link href={back} aria-label={tr`Back`} className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
             <IconChevronLeft className="size-6" />
           </Link>
           {id && <Avatar src={thread?.avatar_url} name={username} size={34} />}
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-[-0.02em]">{username}</h1>
           {thread?.role === "client" && (
             <Link href={`/clients/view?id=${id}`} className="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-muted">
-              Client
+              {tr`Client`}
             </Link>
           )}
         </div>
@@ -182,7 +183,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
         ) : error && !msgs ? (
           <ErrorState error={error} onRetry={load} />
         ) : msgs && msgs.length === 0 ? (
-          <p className="mt-10 text-center text-muted">No messages yet. Say hi to {username}.</p>
+          <p className="mt-10 text-center text-muted">{tr`No messages yet. Say hi to ${username}.`}</p>
         ) : (
           msgs?.map((m, i) => {
             const prev = msgs[i - 1];
@@ -194,7 +195,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                   <p
                     onClick={() => onTap(m)}
                     style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
-                    aria-label={`${m.body ?? (m.ref_name ? `Workout: ${m.ref_name}` : m.ref_day_name ? `Plan day: ${m.ref_day_name}` : "Message")}. Double-tap to ${m.hearted_by_me ? "remove heart" : "heart"}.`}
+                    aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
                     className={cx(
                       "cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
                       m.mine ? "rounded-br-md bg-accent text-accent-ink" : "rounded-bl-md border border-line bg-surface-2 text-ink",
@@ -214,10 +215,10 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                         )}
                       >
                         <span className="min-w-0 flex-1 leading-tight">
-                          <span className={cx("block text-[10.5px] font-semibold uppercase tracking-[0.08em]", m.mine ? "text-accent-ink/80" : "text-accent")}>Workout</span>
+                          <span className={cx("block text-[10.5px] font-semibold uppercase tracking-[0.08em]", m.mine ? "text-accent-ink/80" : "text-accent")}>{tr`Workout`}</span>
                           <span className="block truncate text-[15px] font-bold">{m.ref_name}</span>
                           <span className={cx("num block text-[12.5px]", m.mine ? "text-accent-ink/80" : "text-muted")}>
-                            {workoutDate(m.ref_started_at!)} · {m.ref_exercise_count} exercises · {m.ref_set_count} sets
+                            {tr`${workoutDate(m.ref_started_at!)} · ${m.ref_exercise_count} exercises · ${m.ref_set_count} sets`}
                           </span>
                         </span>
                         <IconChevronRight className="size-4 opacity-70" />
@@ -236,16 +237,16 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                         )}
                       >
                         <span className="min-w-0 flex-1 leading-tight">
-                          <span className={cx("block text-[10.5px] font-semibold uppercase tracking-[0.08em]", m.mine ? "text-accent-ink/80" : "text-accent")}>Plan day</span>
+                          <span className={cx("block text-[10.5px] font-semibold uppercase tracking-[0.08em]", m.mine ? "text-accent-ink/80" : "text-accent")}>{tr`Plan day`}</span>
                           <span className="block truncate text-[15px] font-bold">{m.ref_day_name}</span>
                           <span className={cx("num block text-[12.5px]", m.mine ? "text-accent-ink/80" : "text-muted")}>
-                            {m.ref_split_name} · {m.ref_day_exercise_count} exercises
+                            {tr`${m.ref_split_name} · ${m.ref_day_exercise_count} exercises`}
                           </span>
                         </span>
                         <IconChevronRight className="size-4 opacity-70" />
                       </button>
                     ) : (
-                      !m.body && <span className="italic opacity-70">No longer available</span>
+                      !m.body && <span className="italic opacity-70">{tr`No longer available`}</span>
                     )}
                     {m.body}
                   </p>
@@ -256,7 +257,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                   )}
                   {(m.hearted_by_me || m.hearted_by_them) && (
                     <span
-                      aria-label={m.hearted_by_me && m.hearted_by_them ? "Hearted by you both" : m.hearted_by_me ? "You hearted this" : "They hearted this"}
+                      aria-label={m.hearted_by_me && m.hearted_by_them ? tr`Hearted by you both` : m.hearted_by_me ? tr`You hearted this` : tr`They hearted this`}
                       className={cx(
                         "absolute -bottom-3 flex items-center rounded-full border-2 border-bg bg-surface-2 px-1.5 py-0.5 text-xs leading-none text-accent",
                         m.mine ? "left-2" : "right-2",
@@ -277,7 +278,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
           })
         )}
         {theyTyping && (
-          <div className="mt-1 flex self-start" aria-live="polite" aria-label={`${username} is typing`}>
+          <div className="mt-1 flex self-start" aria-live="polite" aria-label={tr`${username} is typing`}>
             <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-surface-2 px-4 py-3.5">
               {[0, 1, 2].map((i) => (
                 <span key={i} className="size-1.5 animate-[typing_1.2s_ease-in-out_infinite] rounded-full bg-muted" style={{ animationDelay: `${i * 0.15}s` }} />
@@ -300,19 +301,19 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
         {attach && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2">
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="label !text-accent">{attach.kind === "workout" ? "Workout" : "Plan day"}</span>
+              <span className="label !text-accent">{attach.kind === "workout" ? tr`Workout` : tr`Plan day`}</span>
               <span className="block truncate text-sm font-semibold text-ink">
                 {attach.kind === "workout" ? attach.w.name : attach.d.day_name}{" "}
                 <span className="num font-normal text-muted">· {attach.kind === "workout" ? workoutDate(attach.w.started_at) : attach.d.split_name}</span>
               </span>
             </span>
-            <button type="button" onClick={() => setAttach(null)} aria-label="Remove attachment" className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface">
+            <button type="button" onClick={() => setAttach(null)} aria-label={tr`Remove attachment`} className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface">
               <IconClose className="size-4" />
             </button>
           </div>
         )}
         <div className="flex items-end gap-2 pb-2">
-          <button type="button" onClick={openPicker} aria-label="Share a workout or plan day" className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
+          <button type="button" onClick={openPicker} aria-label={tr`Share a workout or plan day`} className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
             <IconPlus className="size-5" />
           </button>
           <textarea
@@ -326,25 +327,25 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
             }}
             rows={1}
             maxLength={1000}
-            placeholder={`Message ${username}`}
-            aria-label={`Message ${username}`}
+            placeholder={tr`Message ${username}`}
+            aria-label={tr`Message ${username}`}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-line bg-surface-2 px-4 py-2.5 text-base text-ink outline-none placeholder:text-dim focus:border-accent"
           />
-          <button type="submit" disabled={(!text.trim() && !attach) || sending} aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink disabled:opacity-40">
+          <button type="submit" disabled={(!text.trim() && !attach) || sending} aria-label={tr`Send`} className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink disabled:opacity-40">
             <IconSend className="size-5" />
           </button>
         </div>
       </form>
 
-      <Sheet open={picking} onClose={() => setPicking(false)} title="Share">
+      <Sheet open={picking} onClose={() => setPicking(false)} title={tr`Share`}>
         <div className="mb-3">
           <Segmented
-            label="What to share"
+            label={tr`What to share`}
             value={pickTab}
             onChange={setPickTab}
             options={[
-              { value: "workouts", label: "Workouts" },
-              { value: "days", label: "Plan days" },
+              { value: "workouts", label: tr`Workouts` },
+              { value: "days", label: tr`Plan days` },
             ]}
           />
         </div>
@@ -352,7 +353,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
           days === null ? (
             <Spinner />
           ) : days.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">No plan days yet.</p>
+            <p className="py-6 text-center text-sm text-muted">{tr`No plan days yet.`}</p>
           ) : (
             <ul className="border-t border-line">
               {days.map((d) => (
@@ -368,7 +369,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                     <span className="min-w-0 flex-1 leading-tight">
                       <span className="block truncate font-semibold text-ink">{d.day_name}</span>
                       <span className="num text-[12.5px] text-muted">
-                        {d.split_name} · {d.exercise_count} exercises
+                        {tr`${d.split_name} · ${d.exercise_count} exercises`}
                       </span>
                     </span>
                     <IconPlus className="size-4 text-dim" />
@@ -380,7 +381,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
         ) : workouts === null ? (
           <Spinner />
         ) : workouts.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">No workouts logged yet.</p>
+          <p className="py-6 text-center text-sm text-muted">{tr`No workouts logged yet.`}</p>
         ) : (
           <ul className="border-t border-line">
             {workouts.map((w) => (
@@ -396,7 +397,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-semibold text-ink">{w.name}</span>
                     <span className="num text-[12.5px] text-muted">
-                      {workoutDate(w.started_at)} · {w.exercise_count} exercises · {w.set_count} sets
+                      {tr`${workoutDate(w.started_at)} · ${w.exercise_count} exercises · ${w.set_count} sets`}
                     </span>
                   </span>
                   <IconPlus className="size-4 text-dim" />

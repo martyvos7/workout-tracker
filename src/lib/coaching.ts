@@ -4,6 +4,7 @@
  * - A trainer can attach their own video link / upload and cue to any exercise (exercise_media).
  * - A custom exercise can carry its owner's video link (exercises.video_url).
  */
+import { tr } from "./i18n.ts";
 
 export const CUE_MAX = 280;
 export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
@@ -26,7 +27,7 @@ export type VideoSource =
 export function cleanCue(input: string | null | undefined): string | null {
   const v = (input ?? "").trim().replace(/\s+/g, " ");
   if (!v) return null;
-  if (v.length > CUE_MAX) throw new Error(`Keep the cue under ${CUE_MAX} characters`);
+  if (v.length > CUE_MAX) throw new Error(tr`Keep the cue under ${CUE_MAX} characters`);
   return v;
 }
 
@@ -39,11 +40,11 @@ export function cleanVideoUrl(input: string | null | undefined): string | null {
   try {
     u = new URL(v);
   } catch {
-    throw new Error("That doesn't look like a link");
+    throw new Error(tr`That doesn't look like a link`);
   }
-  if (u.protocol !== "https:") throw new Error("Use an https:// link");
+  if (u.protocol !== "https:") throw new Error(tr`Use an https:// link`);
   const out = u.toString();
-  if (out.length > 500 || /\s/.test(out)) throw new Error("That link is too long");
+  if (out.length > 500 || /\s/.test(out)) throw new Error(tr`That link is too long`);
   return out;
 }
 
@@ -133,9 +134,9 @@ export function videoPath(trainerId: string, exerciseId: string, file: { name: s
 
 /** Readable reason a file can't be uploaded, or null when it's fine. */
 export function videoFileProblem(file: { size: number; type: string }): string | null {
-  if (!(VIDEO_TYPES as readonly string[]).includes(file.type)) return "Use an MP4, MOV or WebM video";
-  if (file.size > VIDEO_MAX_BYTES) return "Videos can be up to 50 MB";
-  if (file.size === 0) return "That file is empty";
+  if (!(VIDEO_TYPES as readonly string[]).includes(file.type)) return tr`Use an MP4, MOV or WebM video`;
+  if (file.size > VIDEO_MAX_BYTES) return tr`Videos can be up to 50 MB`;
+  if (file.size === 0) return tr`That file is empty`;
   return null;
 }
 

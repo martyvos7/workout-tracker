@@ -1,5 +1,6 @@
 "use client";
 /** Coach cue + "Watch form" (workout screen) and the trainer's video/cue editor (plan, exercise screens). */
+import { tr, trText } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Button, cx, Field, inputCls, Sheet, Spinner } from "@/components/ui";
 import { getMyMedia, removeMyVideo, saveMyMedia, signedVideoUrl, uploadMyVideo } from "@/lib/coach";
@@ -28,7 +29,7 @@ export function CoachLine({ cue, video, title, className }: { cue: string | null
             className={cx("-my-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-1.5 text-[13px] font-semibold text-accent active:opacity-70", !cue && "-ml-1.5")}
           >
             <PlayIcon className="size-3.5" />
-            Watch form
+            {tr`Watch form`}
           </a>
         ) : (
           <button
@@ -37,7 +38,7 @@ export function CoachLine({ cue, video, title, className }: { cue: string | null
             className={cx("-my-1 inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-1.5 text-[13px] font-semibold text-accent active:opacity-70", !cue && "-ml-1.5")}
           >
             <PlayIcon className="size-3.5" />
-            Watch form
+            {tr`Watch form`}
           </button>
         ))}
       {video && !external && <VideoSheet open={open} onClose={() => setOpen(false)} title={title} video={video} />}
@@ -62,7 +63,7 @@ function VideoPlayer({ video }: { video: VideoSource }) {
     let alive = true;
     signedVideoUrl(path).then(
       (u) => alive && setUrl(u),
-      (e) => alive && setErr((e as Error).message || "Could not load the video"),
+      (e) => alive && setErr(trText((e as Error).message) || tr`Could not load the video`),
     );
     return () => {
       alive = false;
@@ -74,7 +75,7 @@ function VideoPlayer({ video }: { video: VideoSource }) {
       <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
         <iframe
           src={video.embed}
-          title="Form video"
+          title={tr`Form video`}
           className="size-full"
           allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
@@ -94,7 +95,7 @@ function VideoPlayer({ video }: { video: VideoSource }) {
         {err}
       </p>
     );
-  if (!url) return <Spinner label="Loading video" />;
+  if (!url) return <Spinner label={tr`Loading video`} />;
   return <video src={url} controls playsInline preload="metadata" className="max-h-[70dvh] w-full rounded-xl bg-black" />;
 }
 
@@ -108,7 +109,7 @@ export function TrainerMediaEditor({ trainerId, exerciseId, exerciseName }: { tr
     let alive = true;
     getMyMedia(trainerId, exerciseId).then(
       (m) => alive && setLoaded(m),
-      (e) => alive && setLoadErr((e as Error).message),
+      (e) => alive && setLoadErr(trText((e as Error).message)),
     );
     return () => {
       alive = false;
@@ -120,7 +121,7 @@ export function TrainerMediaEditor({ trainerId, exerciseId, exerciseName }: { tr
         {loadErr}
       </p>
     );
-  if (loaded === undefined) return <Spinner label="Loading video" />;
+  if (loaded === undefined) return <Spinner label={tr`Loading video`} />;
   return <MediaForm key={exerciseId} trainerId={trainerId} exerciseId={exerciseId} exerciseName={exerciseName} initial={loaded} />;
 }
 
@@ -142,7 +143,7 @@ function MediaForm({ trainerId, exerciseId, exerciseName, initial }: { trainerId
       await fn();
       setSaved(true);
     } catch (e) {
-      setErr((e as Error).message || "Could not save");
+      setErr(trText((e as Error).message) || tr`Could not save`);
     } finally {
       setBusy(null);
     }
@@ -176,26 +177,26 @@ function MediaForm({ trainerId, exerciseId, exerciseName, initial }: { trainerId
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-dim">Your clients see this video and cue whenever {exerciseName} is in their workout.</p>
-      <Field label="Video link" hint="YouTube plays in the app. Other links open in a new tab.">
+      <p className="text-xs text-dim">{tr`Your clients see this video and cue whenever ${exerciseName} is in their workout.`}</p>
+      <Field label={tr`Video link`} hint={tr`YouTube plays in the app. Other links open in a new tab.`}>
         <input className={inputCls} value={link} onChange={(e) => setLink(e.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://youtu.be/…" />
       </Field>
-      <Field label="Cue for this exercise">
-        <input className={inputCls} value={cue} onChange={(e) => setCue(e.target.value)} maxLength={280} placeholder="e.g. Ribs down, squeeze at the top" />
+      <Field label={tr`Cue for this exercise`}>
+        <input className={inputCls} value={cue} onChange={(e) => setCue(e.target.value)} maxLength={280} placeholder={tr`e.g. Ribs down, squeeze at the top`} />
       </Field>
       <div className="border-y border-line py-2">
         <div className="flex min-h-11 items-center gap-2">
           <span className="min-w-0 flex-1 text-sm">
-            <span className="block font-medium text-ink">Uploaded video</span>
-            <span className="block text-xs text-dim">{path ? "Plays instead of the link" : "MP4, MOV or WebM, up to 50 MB"}</span>
+            <span className="block font-medium text-ink">{tr`Uploaded video`}</span>
+            <span className="block text-xs text-dim">{path ? tr`Plays instead of the link` : tr`MP4, MOV or WebM, up to 50 MB`}</span>
           </span>
           {path && (
             <Button size="sm" variant="ghost" onClick={removeUpload} disabled={!!busy}>
-              {busy === "remove" ? "Removing…" : "Remove"}
+              {busy === "remove" ? tr`Removing…` : tr`Remove`}
             </Button>
           )}
           <Button size="sm" onClick={() => file.current?.click()} disabled={!!busy}>
-            {busy === "upload" ? "Uploading…" : path ? "Replace" : "Upload"}
+            {busy === "upload" ? tr`Uploading…` : path ? tr`Replace` : tr`Upload`}
           </Button>
         </div>
         <input
@@ -217,17 +218,17 @@ function MediaForm({ trainerId, exerciseId, exerciseName, initial }: { trainerId
       )}
       {saved && !err && (
         <p role="status" className="text-sm text-muted">
-          Saved.
+          {tr`Saved.`}
         </p>
       )}
       <div className="flex gap-2">
         <Button variant="primary" className="flex-1" onClick={save} disabled={!!busy}>
-          {busy === "save" ? "Saving…" : "Save video and cue"}
+          {busy === "save" ? tr`Saving…` : tr`Save video and cue`}
         </Button>
         {source && (
           <Button onClick={() => (source.kind === "link" ? window.open(source.href, "_blank", "noopener,noreferrer") : setPreview(true))}>
             <PlayIcon className="size-4" />
-            Preview
+            {tr`Preview`}
           </Button>
         )}
       </div>

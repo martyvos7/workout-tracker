@@ -1,4 +1,6 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import { useState } from "react";
 import { IconChevronRight, IconPlus } from "@/components/LineIcons";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Spinner } from "@/components/ui";
@@ -34,13 +36,13 @@ export default function CheckinFormsPage() {
   return (
     <>
       <PageHeader
-        title="Check-in forms"
-        subtitle="Questions your clients answer"
+        title={tr`Check-in forms`}
+        subtitle={tr`Questions your clients answer`}
         back="/clients"
         action={
           <Button variant="primary" size="sm" onClick={() => setEditing("new")} disabled={!data}>
             <IconPlus className="size-4" />
-            Form
+            {tr`Form`}
           </Button>
         }
       />
@@ -49,7 +51,7 @@ export default function CheckinFormsPage() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data || data.forms.length === 0 ? (
-        <EmptyState title="No forms yet" action={<Button onClick={() => setEditing("new")}>Make a form</Button>} />
+        <EmptyState title={tr`No forms yet`} action={<Button onClick={() => setEditing("new")}>{tr`Make a form`}</Button>} />
       ) : (
         <>
           <ul className="border-t border-line">
@@ -59,7 +61,7 @@ export default function CheckinFormsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[16px] font-semibold text-ink">{f.name}</span>
                     <span className="mt-0.5 block truncate text-[12.5px] text-muted">
-                      <span className="num">{f.questions.length}</span> question{f.questions.length === 1 ? "" : "s"} · used by <span className="num">{data.usage[f.id] ?? 0}</span>
+                      {f.questions.length === 1 ? trx`${<span className="num">{f.questions.length}</span>} question · used by ${<span className="num">{data.usage[f.id] ?? 0}</span>}` : trx`${<span className="num">{f.questions.length}</span>} questions · used by ${<span className="num">{data.usage[f.id] ?? 0}</span>}`}
                     </span>
                   </span>
                   <IconChevronRight className="size-4 text-dim" />
@@ -67,7 +69,7 @@ export default function CheckinFormsPage() {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-xs text-dim">Pick a client&apos;s form and day on their Check-ins page.</p>
+          <p className="mt-4 text-xs text-dim">{tr`Pick a client's form and day on their Check-ins page.`}</p>
         </>
       )}
     </>
@@ -92,7 +94,7 @@ function FormEditor({ trainerId, form, usedBy, onDone }: { trainerId: string; fo
 
   const save = async () => {
     setErr(null);
-    if (!name.trim()) return setErr("Give the form a name.");
+    if (!name.trim()) return setErr(tr`Give the form a name.`);
     const n = normalizeQuestions(qs);
     if (!n.ok) return setErr(n.error);
     setBusy(true);
@@ -100,7 +102,7 @@ function FormEditor({ trainerId, form, usedBy, onDone }: { trainerId: string; fo
       await saveForm(trainerId, form?.id ?? null, name.trim().slice(0, 80), n.questions);
       onDone();
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(trText((x as Error).message));
       setBusy(false);
     }
   };
@@ -113,41 +115,41 @@ function FormEditor({ trainerId, form, usedBy, onDone }: { trainerId: string; fo
       await deleteForm(form.id);
       onDone();
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(trText((x as Error).message));
       setBusy(false);
     }
   };
 
   return (
     <>
-      <PageHeader title={form ? "Edit form" : "New form"} back="/clients/forms" />
+      <PageHeader title={form ? tr`Edit form` : tr`New form`} back="/clients/forms" />
       <div className="flex flex-col gap-6 pb-8">
-        <Field label="Name">
-          <input className={inputCls} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="Weekly check-in" />
+        <Field label={tr`Name`}>
+          <input className={inputCls} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={tr`Weekly check-in`} />
         </Field>
 
         <section>
-          <h2 className="label mb-1 border-b border-line pb-2">Questions</h2>
+          <h2 className="label mb-1 border-b border-line pb-2">{tr`Questions`}</h2>
           <ol>
             {qs.map((q, i) => (
               <li key={q.id} className="flex flex-col gap-3 border-b border-line py-4">
                 <div className="flex items-center gap-2">
                   <span className="num w-6 text-sm font-bold text-dim">{i + 1}</span>
-                  <input className={cx(inputCls, "flex-1")} value={q.label} maxLength={200} onChange={(e) => patch(i, { label: e.target.value })} placeholder="Question" aria-label={`Question ${i + 1}`} />
+                  <input className={cx(inputCls, "flex-1")} value={q.label} maxLength={200} onChange={(e) => patch(i, { label: e.target.value })} placeholder={tr`Question`} aria-label={tr`Question ${i + 1}`} />
                 </div>
-                <Segmented label="Answer type" value={q.type} options={QUESTION_TYPES} onChange={(t: QuestionType) => patch(i, { type: t })} />
+                <Segmented label={tr`Answer type`} value={q.type} options={QUESTION_TYPES} onChange={(t: QuestionType) => patch(i, { type: t })} />
                 <div className="flex items-center gap-1">
                   <label className="flex min-h-11 flex-1 items-center gap-2 text-sm text-muted">
                     <input type="checkbox" className="size-5 accent-accent" checked={q.required} onChange={(e) => patch(i, { required: e.target.checked })} />
-                    Required
+                    {tr`Required`}
                   </label>
-                  <Button size="sm" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
+                  <Button size="sm" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0} aria-label={tr`Move up`}>
                     ↑
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => move(i, 1)} disabled={i === qs.length - 1} aria-label="Move down">
+                  <Button size="sm" variant="ghost" onClick={() => move(i, 1)} disabled={i === qs.length - 1} aria-label={tr`Move down`}>
                     ↓
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setQs((xs) => xs.filter((_, j) => j !== i))} aria-label="Remove question">
+                  <Button size="sm" variant="ghost" onClick={() => setQs((xs) => xs.filter((_, j) => j !== i))} aria-label={tr`Remove question`}>
                     ✕
                   </Button>
                 </div>
@@ -156,13 +158,13 @@ function FormEditor({ trainerId, form, usedBy, onDone }: { trainerId: string; fo
           </ol>
           <Button className="mt-3 w-full" onClick={() => setQs((xs) => [...xs, { id: uid(), type: "text", label: "", required: false }])} disabled={qs.length >= 40}>
             <IconPlus className="size-4" />
-            Add question
+            {tr`Add question`}
           </Button>
         </section>
 
         {usedBy > 0 && (
           <p className="text-xs text-dim">
-            Used by <span className="num">{usedBy}</span> client{usedBy === 1 ? "" : "s"}. Changes apply to their next check-in; past ones keep their answers.
+            {usedBy === 1 ? trx`Used by ${<span className="num">{usedBy}</span>} client. Changes apply to their next check-in; past ones keep their answers.` : trx`Used by ${<span className="num">{usedBy}</span>} clients. Changes apply to their next check-in; past ones keep their answers.`}
           </p>
         )}
         {err && (
@@ -172,12 +174,12 @@ function FormEditor({ trainerId, form, usedBy, onDone }: { trainerId: string; fo
         )}
         <div className="flex flex-col gap-2">
           <Button variant="primary" onClick={() => void save()} disabled={busy}>
-            {busy ? "Saving…" : "Save form"}
+            {busy ? tr`Saving…` : tr`Save form`}
           </Button>
           <Button variant="ghost" onClick={onDone} disabled={busy}>
-            Cancel
+            {tr`Cancel`}
           </Button>
-          {form && <ConfirmButton label="Delete form" confirmLabel="Tap again: delete form" onConfirm={() => void remove()} />}
+          {form && <ConfirmButton label={tr`Delete form`} confirmLabel={tr`Tap again: delete form`} onConfirm={() => void remove()} />}
         </div>
       </div>
     </>

@@ -23,8 +23,8 @@ export const viewport: Viewport = {
   themeColor: "#0b0d10",
 };
 
-// Apply the saved theme before paint to avoid a flash.
-const themeScript = `try{var t=localStorage.getItem('wt-theme')||'dark';var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);if(l)document.documentElement.classList.add('light');document.documentElement.style.colorScheme=l?'light':'dark'}catch(e){}`;
+// Apply the saved theme and language tag before paint to avoid a flash.
+const themeScript = `try{var t=localStorage.getItem('wt-theme')||'dark';var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);if(l)document.documentElement.classList.add('light');document.documentElement.style.colorScheme=l?'light':'dark';var g=localStorage.getItem('wt-lang');if(g&&/^(es|fr|de|pt|it)$/.test(g))document.documentElement.lang=g}catch(e){}`;
 
 // The LOAD link: any "load…" domain shows LOAD instead of SCARSPLIT (logo, tab title, home-screen name).
 const brandScript = `try{if(/^load/.test(location.hostname)){var d=document,h=d.documentElement;h.dataset.brand='load';d.title='LOAD by martyn';var m=d.querySelector('meta[name="apple-mobile-web-app-title"]');if(m)m.content='LOAD';var a=d.querySelector('meta[name="application-name"]');if(a)a.content='LOAD by martyn';var l=d.querySelector('link[rel="manifest"]');if(l)l.href='/load.webmanifest';new MutationObserver(function(){if(d.title.indexOf('SCARSPLIT')>=0)d.title=d.title.replace('SCARSPLIT','LOAD')}).observe(d.head,{childList:true,subtree:true,characterData:true})}}catch(e){}`;

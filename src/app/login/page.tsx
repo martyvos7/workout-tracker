@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -11,8 +12,8 @@ const schema = z.object({
   username: z
     .string()
     .transform(normalizeUsername)
-    .pipe(z.string().regex(USERNAME_RE, "Username: 3–24 letters, numbers, dot, dash or underscore")),
-  password: z.string().min(1, "Enter a password").max(72, "Use at most 72 characters"),
+    .pipe(z.string().regex(USERNAME_RE, tr`Username: 3–24 letters, numbers, dot, dash or underscore`)),
+  password: z.string().min(1, tr`Enter a password`).max(72, tr`Use at most 72 characters`),
 });
 
 export default function LoginPage() {
@@ -43,7 +44,7 @@ export default function LoginPage() {
     setError(null);
     const parsed = schema.safeParse({ username, password });
     if (!parsed.success) return setError(parsed.error.issues[0].message);
-    if (mode === "signup" && !gender) return setError("Pick male or female for your body model.");
+    if (mode === "signup" && !gender) return setError(tr`Pick male or female for your body model.`);
     setBusy(true);
     try {
       if (mode === "signup") {
@@ -52,9 +53,9 @@ export default function LoginPage() {
         pendingGender.current = gender;
       }
       const { error } = await sb().auth.signInWithPassword({ email: usernameToEmail(parsed.data.username), password: parsed.data.password });
-      if (error) throw new Error(/invalid login/i.test(error.message) ? "Wrong username or password." : error.message);
+      if (error) throw new Error(/invalid login/i.test(error.message) ? tr`Wrong username or password.` : error.message);
     } catch (err) {
-      setError((err as Error).message);
+      setError(trText((err as Error).message));
     } finally {
       setBusy(false);
     }
@@ -65,19 +66,19 @@ export default function LoginPage() {
       <div>
         <Logo size="lg" className="mb-6 items-start" />
         <h1 className="sr-only">SCARSPLIT</h1>
-        <p className="mt-1 text-[15px] leading-relaxed text-muted">Log sets in seconds. Always know your next target.</p>
+        <p className="mt-1 text-[15px] leading-relaxed text-muted">{tr`Log sets in seconds. Always know your next target.`}</p>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <Segmented
-          label="Account"
+          label={tr`Account`}
           value={mode}
           onChange={setMode}
           options={[
-            { value: "signin", label: "Sign in" },
-            { value: "signup", label: "Create account" },
+            { value: "signin", label: tr`Sign in` },
+            { value: "signup", label: tr`Create account` },
           ]}
         />
-        <Field label="Username">
+        <Field label={tr`Username`}>
           <input
             className={inputCls}
             type="text"
@@ -91,19 +92,19 @@ export default function LoginPage() {
             maxLength={24}
           />
         </Field>
-        <Field label="Password">
+        <Field label={tr`Password`}>
           <input className={inputCls} type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         {mode === "signup" && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-muted">Body model</span>
+            <span className="text-sm font-medium text-muted">{tr`Body model`}</span>
             <Segmented
-              label="Body model"
+              label={tr`Body model`}
               value={gender ?? ""}
               onChange={(v) => setGender(v as "male" | "female")}
               options={[
-                { value: "male", label: "Male" },
-                { value: "female", label: "Female" },
+                { value: "male", label: tr`Male` },
+                { value: "female", label: tr`Female` },
               ]}
             />
           </div>
@@ -114,10 +115,10 @@ export default function LoginPage() {
           </p>
         )}
         <Button type="submit" variant="primary" size="lg" disabled={busy}>
-          {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
+          {busy ? tr`Please wait…` : mode === "signin" ? tr`Sign in` : tr`Create account`}
         </Button>
       </form>
-      <p className="text-center text-xs text-dim">Your training data is private to your account.</p>
+      <p className="text-center text-xs text-dim">{tr`Your training data is private to your account.`}</p>
     </main>
   );
 }

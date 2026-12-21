@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { IntakeSummary } from "@/components/Intake";
@@ -33,20 +34,20 @@ function ClientIntake() {
   if (error && !data) {
     return (
       <>
-        <PageHeader title="Intake" back={back} />
+        <PageHeader title={tr`Intake`} back={back} />
         <ErrorState error={error} onRetry={reload} />
       </>
     );
   }
-  if (!data?.client) return <EmptyState title="Client not found" action={<LinkButton href="/clients">Back to Clients</LinkButton>} />;
+  if (!data?.client) return <EmptyState title={tr`Client not found`} action={<LinkButton href="/clients">{tr`Back to Clients`}</LinkButton>} />;
   const name = data.client.username;
   return (
     <>
-      <PageHeader title="Intake" subtitle={name} back={back} />
+      <PageHeader title={tr`Intake`} subtitle={name} back={back} />
       {data.intake ? (
         <IntakeSummary intake={data.intake} consents={data.consents} />
       ) : (
-        <EmptyState title="Not filled in yet" body={`${name} hasn't sent their intake form. They can find it on their Trainer tab.`} />
+        <EmptyState title={tr`Not filled in yet`} body={tr`${name} hasn't sent their intake form. They can find it on their Trainer tab.`} />
       )}
     </>
   );

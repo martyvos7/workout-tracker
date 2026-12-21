@@ -1,4 +1,6 @@
 "use client";
+import { tr, trText, trExercise } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
@@ -45,7 +47,7 @@ function DayView() {
 
   const split = data.plan.splits.find((s) => s.days.some((d) => d.id === id));
   const day = split?.days.find((d) => d.id === id);
-  if (!split || !day) return <EmptyState title="Workout day not found" action={<LinkButton href="/plan">Back to Plan</LinkButton>} />;
+  if (!split || !day) return <EmptyState title={tr`Workout day not found`} action={<LinkButton href="/plan">{tr`Back to Plan`}</LinkButton>} />;
   const exById = new Map(data.exercises.map((e) => [e.id, e]));
   const planned = day.planned;
   const units = profile.preferred_units;
@@ -58,7 +60,7 @@ function DayView() {
       await fn();
       reload();
     } catch (e) {
-      setOpError((e as Error).message);
+      setOpError(trText((e as Error).message));
     }
   };
 
@@ -84,7 +86,7 @@ function DayView() {
       const sid = await startSession({ userId: user.id, profile, name: day.name, splitId: split.id, dayId: day.id, planned, exercises: data.exercises });
       router.push(`/workout?id=${sid}`);
     } catch (e) {
-      setOpError((e as Error).message);
+      setOpError(trText((e as Error).message));
       setStarting(false);
     }
   };
@@ -98,7 +100,7 @@ function DayView() {
         action={
           <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
             <IconPlus className="size-4" />
-            Exercise
+            {tr`Exercise`}
           </Button>
         }
       />
@@ -110,18 +112,18 @@ function DayView() {
       )}
       {planned.length === 0 ? (
         <EmptyState
-          title="No exercises yet"
-          body="Add exercises from the library or create your own."
+          title={tr`No exercises yet`}
+          body={tr`Add exercises from the library or create your own.`}
           action={
             <Button variant="primary" onClick={() => setAdding(true)}>
-              Add exercise
+              {tr`Add exercise`}
             </Button>
           }
         />
       ) : (
         <section>
           <h2 className="label mb-2">
-            <span className="num">{planned.length}</span> exercise{planned.length === 1 ? "" : "s"}
+            {planned.length === 1 ? trx`${<span className="num">{planned.length}</span>} exercise` : trx`${<span className="num">{planned.length}</span>} exercises`}
           </h2>
           <ul className="border-t border-line">
             {planned.map((p, i) => {
@@ -129,16 +131,16 @@ function DayView() {
               const cardio = ex?.cardio_metrics != null;
               return (
                 <li key={p.id} className="flex items-center gap-1 border-b border-line py-1">
-                  <ReorderButtons index={i} count={planned.length} label={ex?.name ?? "exercise"} onMove={(d) => move(p, d)} />
-                  <button onClick={() => setEditing(p)} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center pl-1 text-left" aria-label={`Edit ${ex?.name ?? "exercise"} targets`}>
+                  <ReorderButtons index={i} count={planned.length} label={trExercise(ex?.name) ?? tr`exercise`} onMove={(d) => move(p, d)} />
+                  <button onClick={() => setEditing(p)} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center pl-1 text-left" aria-label={tr`Edit ${trExercise(ex?.name) ?? tr`exercise`} targets`}>
                     <span className="truncate text-[15px] font-semibold tracking-[-0.01em]">
-                      {ex?.name ?? "Unknown exercise"}
-                      {ex?.archived_at && <span className="ml-1 text-xs font-normal text-dim">(archived)</span>}
+                      {trExercise(ex?.name) ?? tr`Unknown exercise`}
+                      {ex?.archived_at && <span className="ml-1 text-xs font-normal text-dim">{tr`(archived)`}</span>}
                     </span>
                     {cardio ? (
                       <span className="num truncate text-[13px] text-muted">
-                        <span className="font-semibold text-ink">Cardio</span>
-                        <span className="text-dim"> · time + machine numbers</span>
+                        <span className="font-semibold text-ink">{tr`Cardio`}</span>
+                        <span className="text-dim">{tr` · time + machine numbers`}</span>
                       </span>
                     ) : (
                     <span className="num truncate text-[13px] text-muted">
@@ -154,7 +156,7 @@ function DayView() {
                   <button
                     type="button"
                     onClick={() => setReplacing(p)}
-                    aria-label={`Replace ${ex?.name ?? "exercise"}`}
+                    aria-label={tr`Replace ${trExercise(ex?.name) ?? tr`exercise`}`}
                     className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 active:scale-95"
                   >
                     <IconSwap className="size-[18px]" />
@@ -169,19 +171,19 @@ function DayView() {
       {!viewingClient() && (
         <div className="mt-5 flex flex-col gap-2">
           <Button variant="primary" size="lg" onClick={start} disabled={starting || planned.length === 0}>
-            {starting ? "Starting…" : "Start this workout"}
+            {starting ? tr`Starting…` : tr`Start this workout`}
           </Button>
         </div>
       )}
 
-      <Sheet open={adding} onClose={() => setAdding(false)} title="Add exercise">
+      <Sheet open={adding} onClose={() => setAdding(false)} title={tr`Add exercise`}>
         <ExercisePicker exercises={data.exercises} onPick={add} excludeIds={planned.map((p) => p.exercise_id)} />
       </Sheet>
 
-      <Sheet open={!!replacing} onClose={() => setReplacing(null)} title={replacing ? `Replace ${exById.get(replacing.exercise_id)?.name ?? "exercise"}` : ""}>
+      <Sheet open={!!replacing} onClose={() => setReplacing(null)} title={replacing ? tr`Replace ${trExercise(exById.get(replacing.exercise_id)?.name) ?? tr`exercise`}` : ""}>
         {replacing && (
           <>
-            <p className="mb-3 text-sm text-muted">Pick the new exercise. It takes the same spot in the day, with the same sets and reps.</p>
+            <p className="mb-3 text-sm text-muted">{tr`Pick the new exercise. It takes the same spot in the day, with the same sets and reps.`}</p>
             <ExercisePicker
               exercises={data.exercises}
               excludeIds={planned.map((p) => p.exercise_id)}
@@ -195,7 +197,7 @@ function DayView() {
         )}
       </Sheet>
 
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? exById.get(editing.exercise_id)?.name ?? "Exercise" : ""}>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? trExercise(exById.get(editing.exercise_id)?.name) ?? tr`Exercise` : ""}>
         {editing && (
           <PrescriptionForm
             key={editing.id}
@@ -232,15 +234,15 @@ function DayView() {
         )}
       </Sheet>
 
-      <Sheet open={!!media} onClose={() => setMedia(null)} title={media ? `${media.name}: form video` : ""}>
-        {media && <TrainerMediaEditor trainerId={user.id} exerciseId={media.id} exerciseName={media.name} />}
+      <Sheet open={!!media} onClose={() => setMedia(null)} title={media ? tr`${trExercise(media.name)}: form video` : ""}>
+        {media && <TrainerMediaEditor trainerId={user.id} exerciseId={media.id} exerciseName={trExercise(media.name)} />}
       </Sheet>
     </>
   );
 }
 
 function modeLabel(m: ProgressionMode) {
-  return m === "double" ? "Double progression" : m === "fixed" ? "Fixed reps" : "Manual";
+  return m === "double" ? tr`Double progression` : m === "fixed" ? tr`Fixed reps` : tr`Manual`;
 }
 
 function PrescriptionForm({
@@ -293,13 +295,13 @@ function PrescriptionForm({
     try {
       if (canCoach) coach = { coach_cue: cleanCue(cue) };
     } catch (e) {
-      return setErr((e as Error).message);
+      return setErr(trText((e as Error).message));
     }
     setBusy(true);
     try {
       await onSave({ ...parsed.data, ...coach });
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(trText((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -307,12 +309,12 @@ function PrescriptionForm({
 
   const coachFields = canCoach && (
     <div className="flex flex-col gap-2">
-      <Field label="Coach cue" hint="Shown under the exercise during the workout.">
-        <input className={inputCls} value={cue} onChange={(e) => setCue(e.target.value)} maxLength={CUE_MAX} placeholder="e.g. Pause one second at the bottom" />
+      <Field label={tr`Coach cue`} hint={tr`Shown under the exercise during the workout.`}>
+        <input className={inputCls} value={cue} onChange={(e) => setCue(e.target.value)} maxLength={CUE_MAX} placeholder={tr`e.g. Pause one second at the bottom`} />
       </Field>
       {onMedia && (
         <Button size="sm" variant="ghost" className="self-start" onClick={onMedia}>
-          Form video for all clients
+          {tr`Form video for all clients`}
         </Button>
       )}
     </div>
@@ -321,7 +323,7 @@ function PrescriptionForm({
   if (cardio)
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted">Cardio is logged once: how long you went plus the machine&apos;s numbers (speed, incline, distance…). No sets and no overload targets.</p>
+        <p className="text-sm text-muted">{tr`Cardio is logged once: how long you went plus the machine's numbers (speed, incline, distance…). No sets and no overload targets.`}</p>
         {coachFields}
         {err && (
           <p role="alert" className="text-sm text-danger">
@@ -329,64 +331,64 @@ function PrescriptionForm({
           </p>
         )}
         <Button variant="primary" size="lg" onClick={save} disabled={busy}>
-          {busy ? "Saving…" : "Save targets"}
+          {busy ? tr`Saving…` : tr`Save targets`}
         </Button>
         <Button onClick={onReplace}>
           <IconSwap className="size-4" />
-          Replace exercise
+          {tr`Replace exercise`}
         </Button>
         <Button onClick={onReplace}>
         <IconSwap className="size-4" />
-        Replace exercise
+        {tr`Replace exercise`}
       </Button>
-      <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
-        <p className="text-xs text-dim">Removing it from the plan keeps all past history for this exercise.</p>
+      <ConfirmButton label={tr`Remove from this day`} onConfirm={onRemove} />
+        <p className="text-xs text-dim">{tr`Removing it from the plan keeps all past history for this exercise.`}</p>
       </div>
     );
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <p className="label mb-2">Progression</p>
+        <p className="label mb-2">{tr`Progression`}</p>
         <Segmented
-          label="Progression method"
+          label={tr`Progression method`}
           value={v.progression_mode}
           onChange={(m) => set("progression_mode", m)}
           options={[
-            { value: "double", label: "Double" },
-            { value: "fixed", label: "Fixed reps" },
-            { value: "manual", label: "Manual" },
+            { value: "double", label: tr`Double` },
+            { value: "fixed", label: tr`Fixed reps` },
+            { value: "manual", label: tr`Manual` },
           ]}
         />
         <p className="mt-2 text-xs text-dim">
           {v.progression_mode === "double"
-            ? "Keep the weight while you build reps; add weight once every set hits the top of the range."
+            ? tr`Keep the weight while you build reps; add weight once every set hits the top of the range.`
             : v.progression_mode === "fixed"
-              ? "Same reps every time; add weight once every set hits the target."
-              : "No automatic suggestions."}
+              ? tr`Same reps every time; add weight once every set hits the target.`
+              : tr`No automatic suggestions.`}
         </p>
       </div>
-      <Labeled label="Working sets">
-        <Stepper label="Working sets" value={v.target_sets} step={1} min={1} max={20} decimals={0} onChange={(n) => set("target_sets", n)} />
+      <Labeled label={tr`Working sets`}>
+        <Stepper label={tr`Working sets`} value={v.target_sets} step={1} min={1} max={20} decimals={0} onChange={(n) => set("target_sets", n)} />
       </Labeled>
       {v.progression_mode === "fixed" ? (
-        <Labeled label="Target reps">
-          <Stepper label="Target reps" value={v.min_reps} step={1} min={1} max={100} decimals={0} onChange={(n) => (set("min_reps", n), set("max_reps", n))} />
+        <Labeled label={tr`Target reps`}>
+          <Stepper label={tr`Target reps`} value={v.min_reps} step={1} min={1} max={100} decimals={0} onChange={(n) => (set("min_reps", n), set("max_reps", n))} />
         </Labeled>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <Labeled label="Min reps">
-            <Stepper label="Min reps" value={v.min_reps} step={1} min={1} max={100} decimals={0} onChange={(n) => set("min_reps", n)} />
+          <Labeled label={tr`Min reps`}>
+            <Stepper label={tr`Min reps`} value={v.min_reps} step={1} min={1} max={100} decimals={0} onChange={(n) => set("min_reps", n)} />
           </Labeled>
-          <Labeled label="Max reps">
-            <Stepper label="Max reps" value={v.max_reps} step={1} min={1} max={100} decimals={0} onChange={(n) => set("max_reps", n)} />
+          <Labeled label={tr`Max reps`}>
+            <Stepper label={tr`Max reps`} value={v.max_reps} step={1} min={1} max={100} decimals={0} onChange={(n) => set("max_reps", n)} />
           </Labeled>
         </div>
       )}
       {!repsOnly && (
         <>
-          <Labeled label={`Weight increment (${units})`}>
-            <Stepper label={`Weight increment in ${units}`} value={v.increment} step={units === "kg" ? 0.25 : 0.5} min={0.25} max={units === "kg" ? 50 : 110} suffix={units} onChange={(n) => set("increment", n)} />
+          <Labeled label={tr`Weight increment (${units})`}>
+            <Stepper label={tr`Weight increment in ${units}`} value={v.increment} step={units === "kg" ? 0.25 : 0.5} min={0.25} max={units === "kg" ? 50 : 110} suffix={units} onChange={(n) => set("increment", n)} />
           </Labeled>
           <div className="flex flex-wrap gap-2">
             {(units === "kg" ? [1, 1.25, 2.5, 5] : [2.5, 5, 10]).map((n) => (
@@ -404,14 +406,14 @@ function PrescriptionForm({
         </p>
       )}
       <Button variant="primary" size="lg" onClick={save} disabled={busy}>
-        {busy ? "Saving…" : "Save targets"}
+        {busy ? tr`Saving…` : tr`Save targets`}
       </Button>
       <Button onClick={onReplace}>
         <IconSwap className="size-4" />
-        Replace exercise
+        {tr`Replace exercise`}
       </Button>
-      <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
-      <p className="text-xs text-dim">Removing it from the plan keeps all past history for this exercise.{!repsOnly && ` Step size for the +/- buttons is about ${displayStep(fromDisplay(v.increment, units), units)} ${units}.`}</p>
+      <ConfirmButton label={tr`Remove from this day`} onConfirm={onRemove} />
+      <p className="text-xs text-dim">{tr`Removing it from the plan keeps all past history for this exercise.`}{!repsOnly && tr` Step size for the +/- buttons is about ${displayStep(fromDisplay(v.increment, units), units)} ${units}.`}</p>
     </div>
   );
 }

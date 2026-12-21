@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { cx } from "@/components/ui";
@@ -27,25 +28,25 @@ export function TodayBody({ userId }: { userId: string }) {
   return (
     <section className="mt-8">
       <div className="flex items-baseline justify-between gap-2">
-        <p className="label">Body today</p>
+        <p className="label">{tr`Body today`}</p>
         <Link href="/track" className="-my-2 py-2 text-[13px] font-semibold text-accent">
-          Trend
+          {tr`Trend`}
         </Link>
       </div>
       {loading && !data ? (
-        <div className="mt-2 h-[147px] animate-pulse border-y border-line" aria-label="Loading" />
+        <div className="mt-2 h-[147px] animate-pulse border-y border-line" aria-label={tr`Loading`} />
       ) : error && !data ? (
         <p className="mt-2 border-y border-line py-4 text-[13px] text-muted">
-          Couldn&apos;t load today&apos;s numbers.{" "}
+          {tr`Couldn't load today's numbers. `}
           <button onClick={reload} className="font-semibold text-accent">
-            Try again
+            {tr`Try again`}
           </button>
         </p>
       ) : (
         <div className="mt-2 border-t border-line">
           <NumberRow
             key={`w:${row?.weight_kg ?? ""}`}
-            label="Weight"
+            label={tr`Weight`}
             unit="kg"
             mode="decimal"
             initial={row?.weight_kg != null ? row.weight_kg.toFixed(1) : ""}
@@ -55,32 +56,32 @@ export function TodayBody({ userId }: { userId: string }) {
           />
           <NumberRow
             key={`s:${row?.steps ?? ""}`}
-            label="Steps"
+            label={tr`Steps`}
             mode="numeric"
             initial={row?.steps != null ? String(row.steps) : ""}
-            parse={(s) => parseCount(s, 200000, "Steps")}
+            parse={(s) => parseCount(s, 200000, tr`Steps`)}
             onSave={(v) => save({ steps: v })}
             onError={setErr}
           />
           <div className="flex min-h-12 items-center gap-3 border-b border-line py-1.5">
-            <span className="w-16 shrink-0 text-[15px] font-medium">Water</span>
+            <span className="w-16 shrink-0 text-[15px] font-medium">{tr`Water`}</span>
             <span className="num min-w-0 flex-1 text-[20px] font-bold tracking-[-0.02em]">
               {fmtLitres(row?.water_ml ?? 0)} <span className="text-[12px] font-medium text-dim">L</span>
             </span>
             <button
               onClick={() => void save({ water_ml: addWater(row?.water_ml ?? null, -250) })}
               disabled={!row?.water_ml}
-              aria-label="Remove 250 ml"
+              aria-label={tr`Remove 250 ml`}
               className="num min-h-10 rounded-xl px-2.5 text-[13px] font-semibold text-muted disabled:opacity-30"
             >
               −250
             </button>
-            <button onClick={() => void save({ water_ml: addWater(row?.water_ml ?? null) })} aria-label="Add 250 ml" className="num min-h-10 rounded-xl border border-line px-3 text-[13px] font-semibold active:scale-[0.97]">
+            <button onClick={() => void save({ water_ml: addWater(row?.water_ml ?? null) })} aria-label={tr`Add 250 ml`} className="num min-h-10 rounded-xl border border-line px-3 text-[13px] font-semibold active:scale-[0.97]">
               +250 ml
             </button>
           </div>
           <p role={err ? "alert" : "status"} className={cx("mt-1.5 min-h-[18px] text-[12px]", err ? "text-danger" : unsynced ? "text-warn" : "text-dim")}>
-            {err ?? (saving ? "Saving…" : unsynced ? "Not synced yet. Kept on this phone, retrying." : "")}
+            {err ?? (saving ? tr`Saving…` : unsynced ? tr`Not synced yet. Kept on this phone, retrying.` : "")}
           </p>
         </div>
       )}
@@ -97,7 +98,7 @@ function NumberRow({ label, unit, mode, initial, parse, onSave, onError }: { lab
       onError(null);
       onSave(n);
     } catch (e) {
-      onError((e as Error).message);
+      onError(trText((e as Error).message));
     }
   };
   return (

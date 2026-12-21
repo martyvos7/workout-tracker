@@ -1,5 +1,6 @@
 "use client";
 /** Supabase reads/writes for check-ins (tables from 20261222000400_checkins.sql). */
+import { tr } from "./i18n.ts";
 import { sb } from "./supabase";
 import { uid } from "./uid";
 import {
@@ -55,7 +56,7 @@ export async function saveForm(trainerId: string, id: string | null, name: strin
 export async function deleteForm(id: string): Promise<void> {
   const r = await sb().from("checkin_forms").delete().eq("id", id);
   if (r.error) {
-    if ((r.error as { code?: string }).code === "23503") throw new Error("A client still uses this form. Give them another one first.");
+    if ((r.error as { code?: string }).code === "23503") throw new Error(tr`A client still uses this form. Give them another one first.`);
     throw r.error;
   }
 }

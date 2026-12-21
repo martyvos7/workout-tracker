@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "./i18n.ts";
 import { cacheGet, cacheSet } from "./localdb";
 import type { RateExercise } from "./rating";
 import type { HistoryEntry } from "./recommend";
@@ -25,7 +26,7 @@ export function setDataOwner(uid: string | null) {
  */
 export function ownerId(): string {
   const id = clientOwner ?? currentUser;
-  if (!id) throw new Error("Not signed in");
+  if (!id) throw new Error(tr`Not signed in`);
   return id;
 }
 /** True while a trainer is looking at a client. */

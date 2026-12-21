@@ -1,4 +1,5 @@
 "use client";
+import { tr, locale } from "@/lib/i18n";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { IconChevronRight } from "@/components/LineIcons";
@@ -8,9 +9,9 @@ import { chatHref, useChatThreads } from "@/lib/trainer";
 function when(iso: string): string {
   const d = new Date(iso);
   const days = Math.floor((Date.now() - d.getTime()) / 86400000);
-  if (new Date().toDateString() === d.toDateString()) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  if (days < 7) return d.toLocaleDateString(undefined, { weekday: "short" });
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  if (new Date().toDateString() === d.toDateString()) return d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+  if (days < 7) return d.toLocaleDateString(locale(), { weekday: "short" });
+  return d.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
 /** Trainer inbox: one row per client, newest conversation first. */
@@ -20,16 +21,16 @@ export default function MessagesPage() {
 
   return (
     <>
-      <PageHeader title="Messages" subtitle={threads ? (unread ? `${unread} unread` : "Chat with your clients") : undefined} />
+      <PageHeader title={tr`Messages`} subtitle={threads ? (unread ? tr`${unread} unread` : tr`Chat with your clients`) : undefined} />
       {threads === null ? (
         <Spinner />
       ) : threads.length === 0 ? (
         <EmptyState
-          title="No clients to message yet"
-          body="Add a client and you can message them here. Messages are only between you and your clients."
+          title={tr`No clients to message yet`}
+          body={tr`Add a client and you can message them here. Messages are only between you and your clients.`}
           action={
             <LinkButton href="/clients" variant="primary">
-              Go to Clients
+              {tr`Go to Clients`}
             </LinkButton>
           }
         />
@@ -45,7 +46,7 @@ export default function MessagesPage() {
                     {t.last_at && <span className="num shrink-0 text-[12px] text-dim">{when(t.last_at)}</span>}
                   </span>
                   <span className={cx("mt-0.5 block truncate text-[13px]", t.unread ? "font-semibold text-ink" : "text-muted")}>
-                    {t.last_body ? `${t.last_mine ? "You: " : ""}${t.last_body}` : "No messages yet"}
+                    {t.last_body ? `${t.last_mine ? tr`You: ` : ""}${t.last_body}` : tr`No messages yet`}
                   </span>
                 </span>
                 {t.unread > 0 ? (

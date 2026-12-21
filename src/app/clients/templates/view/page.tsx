@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText, trExercise } from "@/lib/i18n";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -33,7 +34,7 @@ function TemplateView() {
 
   if (loading && t === null && !error) return <Spinner />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!t) return <EmptyState title="Template not found" action={<LinkButton href="/clients/templates">Back to Templates</LinkButton>} />;
+  if (!t) return <EmptyState title={tr`Template not found`} action={<LinkButton href="/clients/templates">{tr`Back to Templates`}</LinkButton>} />;
 
   const preset = clientId ? clients?.find((c) => c.client_id === clientId) : undefined;
   const back = `/clients/templates${clientId ? `?client=${clientId}` : ""}`;
@@ -44,9 +45,9 @@ function TemplateView() {
     setBusy(c.client_id);
     try {
       const splitId = await assignTemplate(t.id, c.client_id);
-      setMsg({ ok: true, text: `Added to ${c.username}'s plan as “${t.data.split_name || t.name}”.`, splitId, client: c });
+      setMsg({ ok: true, text: tr`Added to ${c.username}'s plan as “${t.data.split_name || t.name}”.`, splitId, client: c });
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg({ ok: false, text: trText((e as Error).message) });
     } finally {
       setBusy(null);
     }
@@ -63,7 +64,7 @@ function TemplateView() {
       await deleteTemplate(t.id);
       router.replace(back);
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg({ ok: false, text: trText((e as Error).message) });
     }
   };
 
@@ -74,11 +75,11 @@ function TemplateView() {
         <div className="flex flex-col gap-2">
           {preset ? (
             <Button variant="primary" size="lg" onClick={() => void assign(preset)} disabled={!!busy}>
-              {busy ? "Adding…" : `Give to ${preset.username}`}
+              {busy ? tr`Adding…` : tr`Give to ${preset.username}`}
             </Button>
           ) : (
             <Button variant="primary" size="lg" onClick={() => setPicking(true)} disabled={!!busy}>
-              {busy ? "Adding…" : "Give to a client"}
+              {busy ? tr`Adding…` : tr`Give to a client`}
             </Button>
           )}
           {msg && (
@@ -86,7 +87,7 @@ function TemplateView() {
               {msg.text}{" "}
               {msg.ok && msg.splitId && msg.client && (
                 <button type="button" onClick={() => openPlan(msg.client!, msg.splitId!)} className="font-semibold text-accent underline underline-offset-2">
-                  Open it
+                  {tr`Open it`}
                 </button>
               )}
             </div>
@@ -94,19 +95,19 @@ function TemplateView() {
         </div>
 
         {t.data.days.length === 0 ? (
-          <p className="text-sm text-muted">This template has no workout days.</p>
+          <p className="text-sm text-muted">{tr`This template has no workout days.`}</p>
         ) : (
           t.data.days.map((d, i) => (
             <section key={i}>
               <h2 className="label mb-2">{d.name}</h2>
               {d.exercises.length === 0 ? (
-                <p className="border-y border-line py-3 text-sm text-dim">No exercises</p>
+                <p className="border-y border-line py-3 text-sm text-dim">{tr`No exercises`}</p>
               ) : (
                 <ul className="border-t border-line">
                   {d.exercises.map((x, j) => (
                     <li key={j} className="flex min-h-12 flex-col justify-center border-b border-line py-2">
                       <span className="flex items-baseline gap-3">
-                        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{x.exercise_name}</span>
+                        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{trExercise(x.exercise_name)}</span>
                         <span className="num shrink-0 text-[14px] font-semibold text-ink">{schemeText(x)}</span>
                       </span>
                       {x.coach_cue && <span className="mt-0.5 text-[13px] text-dim">“{x.coach_cue}”</span>}
@@ -119,18 +120,18 @@ function TemplateView() {
         )}
 
         <section className="flex flex-col gap-2">
-          <h2 className="label mb-1 border-b border-line pb-2">Template</h2>
-          <Button onClick={() => setRenaming(true)}>Rename</Button>
-          <ConfirmButton label="Delete template" onConfirm={() => void remove()} />
-          <p className="text-xs text-dim">Deleting the template doesn&apos;t touch the plans you already gave out.</p>
+          <h2 className="label mb-1 border-b border-line pb-2">{tr`Template`}</h2>
+          <Button onClick={() => setRenaming(true)}>{tr`Rename`}</Button>
+          <ConfirmButton label={tr`Delete template`} onConfirm={() => void remove()} />
+          <p className="text-xs text-dim">{tr`Deleting the template doesn't touch the plans you already gave out.`}</p>
         </section>
       </div>
 
       <NameSheet
         open={renaming}
-        title="Rename template"
+        title={tr`Rename template`}
         initial={t.name}
-        cta="Save"
+        cta={tr`Save`}
         onClose={() => setRenaming(false)}
         onSubmit={async (name) => {
           await renameTemplate(t.id, name);
@@ -138,16 +139,16 @@ function TemplateView() {
           reload();
         }}
       />
-      <Sheet open={picking} onClose={() => setPicking(false)} title="Give to a client">
+      <Sheet open={picking} onClose={() => setPicking(false)} title={tr`Give to a client`}>
         {clientsErr && !clients ? (
           <ErrorState error={clientsErr} onRetry={reloadClients} />
         ) : !clients ? (
           <Spinner />
         ) : clients.length === 0 ? (
-          <EmptyState title="No clients yet" body="Add a client first." action={<LinkButton href="/clients">Go to Clients</LinkButton>} />
+          <EmptyState title={tr`No clients yet`} body={tr`Add a client first.`} action={<LinkButton href="/clients">{tr`Go to Clients`}</LinkButton>} />
         ) : (
           <>
-            <p className="mb-3 text-sm text-muted">They get a new split with these days. Their current plan stays as it is.</p>
+            <p className="mb-3 text-sm text-muted">{tr`They get a new split with these days. Their current plan stays as it is.`}</p>
             <ul className="border-t border-line">
               {clients.map((c) => (
                 <li key={c.client_id} className="border-b border-line">

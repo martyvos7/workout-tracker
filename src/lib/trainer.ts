@@ -4,6 +4,7 @@
  * A trainer picks a client; Plan, Progress and History then read and write that client's data
  * (RLS allows it only for linked clients). Everything else stays on the trainer's own account.
  */
+import { tr } from "./i18n.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { setDataOwner } from "./data";
 import { sb } from "./supabase";
@@ -144,10 +145,10 @@ export async function myTrainer(): Promise<{ trainer_id: string; username: strin
 
 /** "Today", "Yesterday", "3d ago", "2w ago". */
 export function ago(iso: string | null): string {
-  if (!iso) return "No workouts yet";
+  if (!iso) return tr`No workouts yet`;
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  if (days <= 0) return "Trained today";
-  if (days === 1) return "Trained yesterday";
-  if (days < 14) return `Trained ${days}d ago`;
-  return `Trained ${Math.floor(days / 7)}w ago`;
+  if (days <= 0) return tr`Trained today`;
+  if (days === 1) return tr`Trained yesterday`;
+  if (days < 14) return tr`Trained ${days}d ago`;
+  return tr`Trained ${Math.floor(days / 7)}w ago`;
 }

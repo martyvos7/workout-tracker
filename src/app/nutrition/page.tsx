@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { FoodPicker } from "@/components/nutrition/FoodPicker";
 import { MacroBars, MacroLine } from "@/components/nutrition/MacroBars";
@@ -47,10 +48,10 @@ export default function NutritionPage() {
     setMsg(null);
     try {
       await addLogs(uid, optionToLogs(o, slot.name, day));
-      setMsg(`Logged ${slot.name}: ${o.name}.`);
+      setMsg(tr`Logged ${trText(slot.name)}: ${o.name}.`);
       logs.reload();
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg(trText((e as Error).message));
     }
   };
 
@@ -61,16 +62,16 @@ export default function NutritionPage() {
 
   return (
     <>
-      <PageHeader title="Nutrition" subtitle={plan ? plan.name : undefined} back={trainer ? "/trainer" : undefined} />
+      <PageHeader title={tr`Nutrition`} subtitle={plan ? plan.name : undefined} back={trainer ? "/trainer" : undefined} />
       <div className="flex flex-col gap-7">
         <div className="flex items-center justify-between border-y border-line">
-          <button type="button" className="grid size-12 place-items-center text-2xl text-muted" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}>
+          <button type="button" className="grid size-12 place-items-center text-2xl text-muted" aria-label={tr`Previous day`} onClick={() => setDay(addDays(day, -1))}>
             ‹
           </button>
-          <button type="button" className="min-h-12 flex-1 text-center text-[16px] font-semibold" onClick={() => setDay(today)} aria-label="Go to today">
+          <button type="button" className="min-h-12 flex-1 text-center text-[16px] font-semibold" onClick={() => setDay(today)} aria-label={tr`Go to today`}>
             {dayLabel(day, today)}
           </button>
-          <button type="button" className="grid size-12 place-items-center text-2xl text-muted disabled:opacity-25" aria-label="Next day" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
+          <button type="button" className="grid size-12 place-items-center text-2xl text-muted disabled:opacity-25" aria-label={tr`Next day`} disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
             ›
           </button>
         </div>
@@ -78,17 +79,17 @@ export default function NutritionPage() {
         <section>
           <MacroBars totals={totals} targets={hasTargets(targets) ? targets : null} />
           <div className="mt-3 flex items-center justify-between gap-2">
-            <p className="text-xs text-dim">{hasTargets(targets) ? (trainer ? `Targets set by ${trainer.username}.` : "Your daily targets.") : trainer ? "No targets yet. Your trainer can set them." : "No targets yet."}</p>
+            <p className="text-xs text-dim">{hasTargets(targets) ? (trainer ? tr`Targets set by ${trainer.username}.` : tr`Your daily targets.`) : trainer ? tr`No targets yet. Your trainer can set them.` : tr`No targets yet.`}</p>
             {!trainer && (
               <button type="button" className="-my-2 py-2 text-[13px] font-semibold text-accent" onClick={() => setEditTargets(true)}>
-                {hasTargets(targets) ? "Edit targets" : "Set targets"}
+                {hasTargets(targets) ? tr`Edit targets` : tr`Set targets`}
               </button>
             )}
           </div>
         </section>
 
         <Button variant="primary" className="w-full" onClick={() => openAdd(meals[0])}>
-          Add food
+          {tr`Add food`}
         </Button>
         {msg && (
           <p role="status" className="-mt-4 text-sm text-muted">
@@ -101,12 +102,12 @@ export default function NutritionPage() {
         ) : logs.error ? (
           <ErrorState error={logs.error} onRetry={logs.reload} />
         ) : rows.length === 0 ? (
-          <p className="border-y border-line py-6 text-center text-sm text-muted">Nothing logged {day === today ? "today" : "this day"} yet.</p>
+          <p className="border-y border-line py-6 text-center text-sm text-muted">{day === today ? tr`Nothing logged today yet.` : tr`Nothing logged this day yet.`}</p>
         ) : (
           groupByMeal(rows, meals).map((g) => (
             <section key={g.meal}>
               <div className="flex items-baseline justify-between border-b border-line pb-2">
-                <h2 className="label">{g.meal}</h2>
+                <h2 className="label">{trText(g.meal)}</h2>
                 <span className="num text-[12.5px] text-muted">{Math.round(sumMacros(g.logs).kcal)} kcal</span>
               </div>
               <ul>
@@ -123,7 +124,7 @@ export default function NutritionPage() {
                 ))}
               </ul>
               <button type="button" className="py-3 text-[13px] font-semibold text-accent" onClick={() => openAdd(g.meal)}>
-                + Add to {g.meal}
+                {tr`+ Add to ${trText(g.meal)}`}
               </button>
             </section>
           ))
@@ -131,23 +132,23 @@ export default function NutritionPage() {
 
         {plan && slots.length > 0 && (
           <section>
-            <h2 className="label border-b border-line pb-2">Meal plan · {plan.name}</h2>
+            <h2 className="label border-b border-line pb-2">{tr`Meal plan · ${plan.name}`}</h2>
             {slots.map((s) => (
               <div key={s.id} className="border-b border-line py-3">
-                <p className="text-[15px] font-semibold">{s.name}</p>
-                {s.options.length === 0 && <p className="text-sm text-dim">No options yet.</p>}
+                <p className="text-[15px] font-semibold">{trText(s.name)}</p>
+                {s.options.length === 0 && <p className="text-sm text-dim">{tr`No options yet.`}</p>}
                 <ul className="mt-1">
                   {s.options.map((o) => (
                     <li key={o.id} className="flex items-center gap-3 py-2">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-ink">
                           {s.options.length > 1 && <span className="text-muted">{o.name}: </span>}
-                          {o.items.map((i) => `${i.food?.name ?? "Food"} ${Math.round(i.grams)} g`).join(", ") || "Empty"}
+                          {o.items.map((i) => `${i.food?.name ?? tr`Food`} ${Math.round(i.grams)} g`).join(", ") || tr`Empty`}
                         </p>
                         <MacroLine m={optionTotals(o)} />
                       </div>
-                      <Button size="sm" disabled={o.items.length === 0} onClick={() => void logOption(s, o)} aria-label={`Log ${s.name} ${o.name}`}>
-                        Log
+                      <Button size="sm" disabled={o.items.length === 0} onClick={() => void logOption(s, o)} aria-label={tr`Log ${trText(s.name)} ${o.name}`}>
+                        {tr`Log|verb`}
                       </Button>
                     </li>
                   ))}
@@ -161,7 +162,7 @@ export default function NutritionPage() {
       <FoodPicker
         open={adding}
         onClose={() => setAdding(false)}
-        title={`Add to ${meal}`}
+        title={tr`Add to ${trText(meal)}`}
         ownerId={uid}
         header={<MealChips meals={meals} value={meal} onChange={setMeal} />}
         onPick={async (food, grams) => {
@@ -172,7 +173,7 @@ export default function NutritionPage() {
         }}
       />
 
-      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.name ?? "Food"}>
+      <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.name ?? tr`Food`}>
         {editing && (
           <EditLog
             key={editing.id}
@@ -186,7 +187,7 @@ export default function NutritionPage() {
       </Sheet>
 
       {!trainer && (
-        <Sheet open={editTargets} onClose={() => setEditTargets(false)} title="Daily targets">
+        <Sheet open={editTargets} onClose={() => setEditTargets(false)} title={tr`Daily targets`}>
           {editTargets && (
             <TargetsForm
               initial={targets}
@@ -205,10 +206,10 @@ export default function NutritionPage() {
 function MealChips({ meals, value, onChange }: { meals: string[]; value: string; onChange: (m: string) => void }) {
   const list = meals.includes(value) ? meals : [value, ...meals];
   return (
-    <div role="radiogroup" aria-label="Meal" className="flex flex-wrap gap-2">
+    <div role="radiogroup" aria-label={tr`Meal`} className="flex flex-wrap gap-2">
       {list.map((m) => (
         <button key={m} type="button" role="radio" aria-checked={m === value} onClick={() => onChange(m)} className={cx("min-h-11 rounded-xl border px-3 text-sm", m === value ? "border-accent text-ink" : "border-line text-muted")}>
-          {m}
+          {trText(m)}
         </button>
       ))}
     </div>
@@ -228,7 +229,7 @@ function EditLog({ log, onDone }: { log: FoodLog; onDone: () => void }) {
       await fn();
       onDone();
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(trText((e as Error).message));
       setBusy(false);
     }
   };
@@ -240,8 +241,8 @@ function EditLog({ log, onDone }: { log: FoodLog; onDone: () => void }) {
         if (grams) void run(() => updateLogGrams(log, grams));
       }}
     >
-      {log.meal && <p className="text-sm text-muted">{log.meal}</p>}
-      <Field label="Grams">
+      {log.meal && <p className="text-sm text-muted">{trText(log.meal)}</p>}
+      <Field label={tr`Grams`}>
         <input className={`${inputCls} num text-2xl font-bold`} inputMode="decimal" value={g} onChange={(e) => setG(e.target.value)} />
       </Field>
       <div className="border-y border-line py-3">
@@ -253,9 +254,9 @@ function EditLog({ log, onDone }: { log: FoodLog; onDone: () => void }) {
         </p>
       )}
       <Button type="submit" variant="primary" disabled={busy || !grams || log.grams === null}>
-        Save
+        {tr`Save`}
       </Button>
-      <ConfirmButton label="Delete" confirmLabel="Tap again to delete" onConfirm={() => void run(() => deleteLog(log.id))} />
+      <ConfirmButton label={tr`Delete`} confirmLabel={tr`Tap again to delete`} onConfirm={() => void run(() => deleteLog(log.id))} />
     </form>
   );
 }

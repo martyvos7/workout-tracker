@@ -1,3 +1,4 @@
+import type { Language } from "./i18n.ts";
 export type Units = "kg" | "lb";
 export type ProgressionMode = "double" | "fixed" | "manual";
 export type SetType = "warmup" | "working" | "drop" | "partial" | "failure";
@@ -32,6 +33,8 @@ export interface Profile {
   /** Trainer account (set by an admin). Only trainer accounts can use Trainer mode or add clients. */
   is_trainer?: boolean;
   theme: "dark" | "light" | "system";
+  /** App language; missing until the language migration is applied. */
+  language?: Language;
 }
 
 export type CardioMetric = "distance" | "speed" | "incline" | "level";

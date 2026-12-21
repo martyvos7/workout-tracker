@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -32,8 +33,8 @@ function Templates() {
   return (
     <>
       <PageHeader
-        title="Templates"
-        subtitle={client ? `Pick one for ${client.username}` : data ? `${list.length} template${list.length === 1 ? "" : "s"}` : undefined}
+        title={tr`Templates`}
+        subtitle={client ? tr`Pick one for ${client.username}` : data ? (list.length === 1 ? tr`${list.length} template` : tr`${list.length} templates`) : undefined}
         back={clientId ? `/clients/view?id=${clientId}` : "/clients"}
       />
       {loading && !data ? (
@@ -42,9 +43,9 @@ function Templates() {
         <ErrorState error={error} onRetry={reload} />
       ) : list.length === 0 ? (
         <EmptyState
-          title="No templates yet"
-          body="Open a client's plan (or your own), pick a split and tap “Save as template”. You can then give it to any client as a fresh copy."
-          action={<LinkButton href="/plan">Go to Plan</LinkButton>}
+          title={tr`No templates yet`}
+          body={tr`Open a client's plan (or your own), pick a split and tap “Save as template”. You can then give it to any client as a fresh copy.`}
+          action={<LinkButton href="/plan">{tr`Go to Plan`}</LinkButton>}
         />
       ) : (
         <ul className="border-t border-line">
@@ -54,7 +55,7 @@ function Templates() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[16px] font-semibold text-ink">{t.name}</span>
                   <span className="num mt-0.5 block truncate text-[12.5px] text-muted">
-                    {templateSummary(t.data)} · <span className="text-dim">edited {fmtDate(t.updated_at)}</span>
+                    {templateSummary(t.data)} · <span className="text-dim">{tr`edited ${fmtDate(t.updated_at)}`}</span>
                   </span>
                 </span>
                 <IconChevronRight className="size-4 text-dim" />
@@ -63,7 +64,7 @@ function Templates() {
           ))}
         </ul>
       )}
-      <p className="mt-6 text-xs text-dim">Giving a template to a client copies it into their plan as a new split. Changing their copy never changes the template.</p>
+      <p className="mt-6 text-xs text-dim">{tr`Giving a template to a client copies it into their plan as a new split. Changing their copy never changes the template.`}</p>
     </>
   );
 }

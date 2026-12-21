@@ -1,4 +1,6 @@
 "use client";
+import { tr, trExercise } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -48,8 +50,8 @@ export default function WorkoutPage() {
 }
 
 const SET_TYPES: { value: SetType; short: string; label: string }[] = [
-  { value: "working", short: "", label: "Working" },
-  { value: "warmup", short: "W", label: "Warm-up" },
+  { value: "working", short: "", label: tr`Working` },
+  { value: "warmup", short: "W", label: tr`Warm-up` },
 ];
 
 function Workout() {
@@ -144,10 +146,10 @@ function Workout() {
     if (changed && next) void persistItem(user.id, next, next.items[curIdx].se);
   }, [s, curIdx, user, mutate]);
 
-  if (!id) return <EmptyState title="No workout selected" action={<LinkButton href="/">Back to Today</LinkButton>} />;
-  if (loading) return <Spinner label="Opening workout" />;
+  if (!id) return <EmptyState title={tr`No workout selected`} action={<LinkButton href="/">{tr`Back to Today`}</LinkButton>} />;
+  if (loading) return <Spinner label={tr`Opening workout`} />;
   if (error) return <ErrorState error={error} onRetry={() => location.reload()} />;
-  if (!s || !user || !profile) return <EmptyState title="Workout not found" body="It may have been deleted, or it hasn't synced from another device yet." action={<LinkButton href="/">Back to Today</LinkButton>} />;
+  if (!s || !user || !profile) return <EmptyState title={tr`Workout not found`} body={tr`It may have been deleted, or it hasn't synced from another device yet.`} action={<LinkButton href="/">{tr`Back to Today`}</LinkButton>} />;
 
   const readOnly = s.session.status !== "in_progress";
   const idx = Math.min(s.currentIndex, Math.max(0, s.items.length - 1));
@@ -379,7 +381,7 @@ function Workout() {
       {/* Header */}
       <header className="pt-safe sticky top-0 z-30 -mx-4 bg-bg/95">
         <div className="flex min-h-16 items-center gap-2 px-4">
-          <Link href="/" aria-label="Back to Today (workout stays open)" className="-ml-1 grid size-11 place-items-center rounded-full bg-surface-2 text-muted active:bg-line">
+          <Link href="/" aria-label={tr`Back to Today (workout stays open)`} className="-ml-1 grid size-11 place-items-center rounded-full bg-surface-2 text-muted active:bg-line">
             <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M6 9l6 6 6-6" />
             </svg>
@@ -387,17 +389,17 @@ function Workout() {
           <div className="min-w-0 flex-1 text-center">
             <p className="truncate text-base font-bold tracking-[-0.01em]">{s.session.name}</p>
             <div className="flex items-center justify-center gap-2 text-xs text-dim">
-              {s.session.is_deload && <span className="font-bold uppercase tracking-[0.08em] text-accent">Deload</span>}
+              {s.session.is_deload && <span className="font-bold uppercase tracking-[0.08em] text-accent">{tr`Deload`}</span>}
               {s.items.length > 0 && (
                 <span className="num">
-                  Exercise {idx + 1} of {s.items.length}
+                  {tr`Exercise ${idx + 1} of ${s.items.length}`}
                 </span>
               )}
               <SyncBadge inline />
             </div>
           </div>
           <button type="button" onClick={() => setSheet("finish")} className="min-h-11 px-1 text-sm font-bold text-accent active:opacity-70">
-            Finish
+            {tr`Finish`}
           </button>
         </div>
         {/* Progress hairline */}
@@ -408,18 +410,18 @@ function Workout() {
 
       {/* Live stats */}
       <div className="-mx-4 grid grid-cols-3 border-b border-line">
-        <Stat label="Sets" value={String(doneSets)} of={String(totalSets)} />
+        <Stat label={tr`Sets`} value={String(doneSets)} of={String(totalSets)} />
         {live.volume === 0 && live.cardioSec > 0 ? (
-          <Stat label="Cardio min" value={String(Math.round(live.cardioSec / 60))} />
+          <Stat label={tr`Cardio min`} value={String(Math.round(live.cardioSec / 60))} />
         ) : (
-          <Stat label={`Volume ${units}`} value={Math.round(toDisplay(live.volume, units)).toLocaleString()} />
+          <Stat label={tr`Volume ${units}`} value={Math.round(toDisplay(live.volume, units)).toLocaleString()} />
         )}
-        <Stat label="Exercises" value={String(live.exercises)} of={String(s.items.length)} />
+        <Stat label={tr`Exercises`} value={String(live.exercises)} of={String(s.items.length)} />
       </div>
 
       {!item ? (
         <div className="mt-6">
-          <EmptyState title="No exercises yet" body="Add exercises as you go." action={<Button variant="primary" onClick={() => setSheet("add")}>Add exercise</Button>} />
+          <EmptyState title={tr`No exercises yet`} body={tr`Add exercises as you go.`} action={<Button variant="primary" onClick={() => setSheet("add")}>{tr`Add exercise`}</Button>} />
         </div>
       ) : (
         <ExerciseCard
@@ -446,45 +448,45 @@ function Workout() {
       {/* Bottom actions */}
       <div className="mt-5 grid grid-cols-2 gap-2">
         <Button onClick={() => goTo(idx - 1)} disabled={idx === 0}>
-          Previous
+          {tr`Previous`}
         </Button>
         {idx < s.items.length - 1 ? (
           <Button variant="primary" onClick={() => goTo(idx + 1)}>
-            Next exercise
+            {tr`Next exercise`}
           </Button>
         ) : (
           <Button variant="primary" onClick={() => setSheet("finish")}>
-            Finish workout
+            {tr`Finish workout`}
           </Button>
         )}
       </div>
 
       {/* Exercise list: jump to any exercise */}
       {s.items.length > 1 && (
-        <nav aria-label="Exercises" className="mt-7">
-          {later.length > 0 && <ExerciseList title="Up next" rows={later} units={units} onGo={goTo} />}
-          {earlier.length > 0 && <ExerciseList title="Earlier" rows={earlier} units={units} onGo={goTo} className={later.length ? "mt-6" : ""} />}
+        <nav aria-label={tr`Exercises`} className="mt-7">
+          {later.length > 0 && <ExerciseList title={tr`Up next`} rows={later} units={units} onGo={goTo} />}
+          {earlier.length > 0 && <ExerciseList title={tr`Earlier`} rows={earlier} units={units} onGo={goTo} className={later.length ? "mt-6" : ""} />}
         </nav>
       )}
 
       <button type="button" onClick={() => setSheet("add")} className="mt-2 flex min-h-12 w-full items-center justify-center gap-1.5 border-b border-line text-sm font-semibold text-muted active:text-ink">
         <PlusIcon />
-        Add exercise
+        {tr`Add exercise`}
       </button>
 
-      <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title="Add exercise">
+      <Sheet open={sheet === "add"} onClose={() => setSheet(null)} title={tr`Add exercise`}>
         <ExercisePicker exercises={exercises} onPick={addExercise} excludeIds={s.items.map((i) => i.exercise.id)} />
       </Sheet>
 
-      <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title={item?.exercise.name ?? "Exercise"}>
+      <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title={trExercise(item?.exercise.name) ?? tr`Exercise`}>
         {item && (
           <div className="flex flex-col gap-2">
             <div className="grid grid-cols-2 gap-2">
               <Button onClick={() => (move(-1), setSheet(null))} disabled={idx === 0}>
-                Move earlier
+                {tr`Move earlier`}
               </Button>
               <Button onClick={() => (move(1), setSheet(null))} disabled={idx >= s.items.length - 1}>
-                Move later
+                {tr`Move later`}
               </Button>
             </div>
             <Button
@@ -494,23 +496,23 @@ function Workout() {
                 if (item.se.status !== "skipped" && idx < s.items.length - 1) goTo(idx + 1);
               }}
             >
-              {item.se.status === "skipped" ? "Unskip exercise" : "Skip exercise"}
+              {item.se.status === "skipped" ? tr`Unskip exercise` : tr`Skip exercise`}
             </Button>
-            {!item.sets.some((x) => x.completed_at) && <ConfirmButton label="Remove from this workout" onConfirm={removeExercise} />}
+            {!item.sets.some((x) => x.completed_at) && <ConfirmButton label={tr`Remove from this workout`} onConfirm={removeExercise} />}
           </div>
         )}
       </Sheet>
 
-      <Sheet open={sheet === "finish"} onClose={() => setSheet(null)} title="Finish workout?">
+      <Sheet open={sheet === "finish"} onClose={() => setSheet(null)} title={tr`Finish workout?`}>
         <FinishPreview s={s} units={units} />
         <div className="mt-5 flex flex-col gap-2">
           <Button variant="primary" size="lg" onClick={doFinish}>
-            Finish & save
+            {tr`Finish & save`}
           </Button>
-          <Button onClick={() => setSheet(null)}>Keep training</Button>
+          <Button onClick={() => setSheet(null)}>{tr`Keep training`}</Button>
           <ConfirmButton
-            label="Discard workout"
-            confirmLabel="Tap again to discard"
+            label={tr`Discard workout`}
+            confirmLabel={tr`Tap again to discard`}
             onConfirm={async () => {
               await discardSession(user.id, structuredClone(s));
               router.push("/");
@@ -554,9 +556,9 @@ function Stat({ label, value, of }: { label: string; value: string; of?: string 
 function fmtScheme(rows: { weight_kg: number; reps: number }[], units: Units, repsOnly: boolean) {
   if (!rows.length) return null;
   const reps = rows.map((r) => r.reps).join(", ");
-  if (repsOnly) return { w: null, rest: `${reps} reps` };
+  if (repsOnly) return { w: null, rest: tr`${reps} reps` };
   const same = rows.every((r) => r.weight_kg === rows[0].weight_kg);
-  if (same) return { w: rows[0].weight_kg === 0 ? "BW" : fmtWeight(rows[0].weight_kg, units), rest: ` × ${reps}` };
+  if (same) return { w: rows[0].weight_kg === 0 ? tr`BW` : fmtWeight(rows[0].weight_kg, units), rest: ` × ${reps}` };
   return { w: null, rest: rows.map((r) => `${fmtNumber(toDisplay(r.weight_kg, units))} × ${r.reps}`).join(", ") };
 }
 
@@ -593,14 +595,14 @@ function ExerciseList({
                 >
                   {i + 1}
                 </span>
-                <span className={cx("min-w-0 flex-1 truncate text-[15px] font-medium", skipped && "text-dim line-through decoration-ink/20")}>{it.exercise.name}</span>
+                <span className={cx("min-w-0 flex-1 truncate text-[15px] font-medium", skipped && "text-dim line-through decoration-ink/20")}>{trExercise(it.exercise.name)}</span>
                 {done > 0 ? (
                   <span className="num shrink-0 text-[12.5px] text-dim">
                     {cardio ? (
-                      <b className="font-semibold text-muted">Done</b>
+                      <b className="font-semibold text-muted">{tr`Done`}</b>
                     ) : (
                       <>
-                        <b className="font-semibold text-muted">{done}</b>/{it.sets.length} sets
+                        {trx`${<b className="font-semibold text-muted">{done}</b>}/${it.sets.length} sets`}
                       </>
                     )}
                   </span>
@@ -680,7 +682,7 @@ function ExerciseCard({
   const lastWorking = prevSets.filter((x) => x.set_type === "working");
   const lastLine = lastWorking.length
     ? it.exercise.reps_only || lastWorking.every((x) => x.weight_kg === lastWorking[0].weight_kg)
-      ? `${it.exercise.reps_only ? "" : fmtWeight(lastWorking[0].weight_kg, units) + " × "}${lastWorking.map((x) => x.reps).join(", ")}${it.exercise.reps_only ? " reps" : ""}`
+      ? `${it.exercise.reps_only ? "" : fmtWeight(lastWorking[0].weight_kg, units) + " × "}${lastWorking.map((x) => x.reps).join(", ")}${it.exercise.reps_only ? tr` reps` : ""}`
       : lastWorking.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")
     : null;
   const step = displayStep(it.se.increment_kg, units);
@@ -692,14 +694,14 @@ function ExerciseCard({
   const cols = repsOnly ? "grid-cols-[30px_52px_1fr_44px]" : "grid-cols-[30px_52px_1fr_1fr_44px]";
 
   return (
-    <section aria-label={it.exercise.name} className="mt-5">
+    <section aria-label={trExercise(it.exercise.name)} className="mt-5">
       {barbell && plateKg != null && <PlateSheet kg={plateKg} onClose={() => setPlateKg(null)} />}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{it.exercise.name}</h2>
-          <CoachLine cue={coaching.cue} video={coaching.video} title={it.exercise.name} />
+          <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{trExercise(it.exercise.name)}</h2>
+          <CoachLine cue={coaching.cue} video={coaching.video} title={trExercise(it.exercise.name)} />
         </div>
-        <button onClick={onMenu} aria-label="Exercise options" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
+        <button onClick={onMenu} aria-label={tr`Exercise options`} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
           <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
             <circle cx="5" cy="12" r="1.6" />
             <circle cx="12" cy="12" r="1.6" />
@@ -719,27 +721,25 @@ function ExerciseCard({
             <button
               type="button"
               onClick={() => openPlates(rec!.targets[0].weight_kg)}
-              aria-label={`Target ${target.w}${target.rest}. Show plates.`}
+              aria-label={tr`Target ${target.w}${target.rest}. Show plates.`}
               className="num rounded-md bg-accent/15 px-2 py-1 text-[13px] font-semibold text-[#ff8a80] underline decoration-dotted underline-offset-4 active:bg-accent/25"
             >
-              Target {target.w}
-              {target.rest}
+              {tr`Target ${target.w}${target.rest}`}
             </button>
           ) : (
             <span className="num rounded-md bg-accent/15 px-2 py-1 text-[13px] font-semibold text-[#ff8a80]">
-              Target {target.w}
-              {target.rest}
+              {tr`Target ${target.w}${target.rest}`}
             </span>
           )
         ) : (
-          !prev && <span className="text-[13px] text-dim">First time: pick a weight you can do for {it.se.min_reps}+ reps</span>
+          !prev && <span className="text-[13px] text-dim">{tr`First time: pick a weight you can do for ${it.se.min_reps}+ reps`}</span>
         )}
         <button
           onClick={() => setWhy((w) => !w)}
           aria-expanded={why}
           className={cx("-my-1 inline-flex min-h-9 items-center gap-1 rounded-md px-1.5 text-[13px] font-semibold", rec?.state === "reduce" ? "text-warn" : "text-muted")}
         >
-          {rec ? rec.title : "Details"}
+          {rec ? rec.title : tr`Details`}
           <svg viewBox="0 0 24 24" className={cx("size-3.5 transition", why && "rotate-180")} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m6 9 6 6 6-6" />
           </svg>
@@ -747,24 +747,23 @@ function ExerciseCard({
       </div>
       {lastLine && (
         <p className="num mt-1.5 text-[13px] text-dim">
-          Last <span className="font-semibold text-muted">{lastLine}</span> · {relativeDays(prev!.date)}
-          {prev?.fatigue_pct ? " · pre-fatigued" : ""}
+          {prev?.fatigue_pct ? trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)} · pre-fatigued` : trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`}
         </p>
       )}
       {rec?.fatigue && rec.fatigue.pct > 0 && (
         <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-accent">Out of order</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-accent">{tr`Out of order`}</p>
             <p className="mt-0.5 text-[13px] leading-snug text-muted">
               {rec.fatigue.off
-                ? `Pre-fatigued after ${rec.fatigue.after.join(" and ") || "other work"}. Using your fresh targets.`
+                ? tr`Pre-fatigued after ${rec.fatigue.after.map(trExercise).join(tr` and `) || tr`other work`}. Using your fresh targets.`
                 : fatigueLine(rec.fatigue)}
             </p>
-            {!rec.fatigue.off && <p className="mt-0.5 text-[12px] leading-snug text-dim">Hit this and it counts as a full session. Next time is judged as if you were fresh, so beat it and you still progress.</p>}
+            {!rec.fatigue.off && <p className="mt-0.5 text-[12px] leading-snug text-dim">{tr`Hit this and it counts as a full session. Next time is judged as if you were fresh, so beat it and you still progress.`}</p>}
           </div>
           {!it.sets.some((x) => x.is_completed && x.set_type === "working") && (
             <button type="button" onClick={onToggleFatigue} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-[13px] font-semibold text-ink active:bg-line">
-              {rec.fatigue.off ? "Adjust" : "Use fresh"}
+              {rec.fatigue.off ? tr`Adjust` : tr`Use fresh`}
             </button>
           )}
         </div>
@@ -772,14 +771,14 @@ function ExerciseCard({
       {warmup && (
         <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-warn">Warm-up</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-warn">{tr`Warm-up`}</p>
             {warmup.sets.length > 0 && (
               barbell ? (
                 <p className="num mt-0.5 flex flex-wrap items-center gap-x-1 text-[14px] font-semibold text-ink">
                   {warmup.sets.map((w, i) => (
                     <span key={i} className="inline-flex items-center gap-1">
                       {i > 0 && <span className="text-dim" aria-hidden>·</span>}
-                      <button type="button" onClick={() => openPlates(w.weight_kg)} aria-label={`${w.weight_kg} kg for ${w.reps}. Show plates.`} className="-mx-0.5 rounded px-0.5 underline decoration-dotted underline-offset-4 active:bg-surface-2">
+                      <button type="button" onClick={() => openPlates(w.weight_kg)} aria-label={tr`${w.weight_kg} kg for ${w.reps}. Show plates.`} className="-mx-0.5 rounded px-0.5 underline decoration-dotted underline-offset-4 active:bg-surface-2">
                         {fmtNumber(toDisplay(w.weight_kg, units))}×{w.reps}
                       </button>
                     </span>
@@ -794,7 +793,7 @@ function ExerciseCard({
           </div>
           {warmup.sets.length > 0 && (
             <button type="button" onClick={() => onAddWarmups(warmup.sets)} className="shrink-0 rounded-lg bg-surface-2 px-3 py-2 text-[13px] font-semibold text-ink active:bg-line">
-              Add
+              {tr`Add`}
             </button>
           )}
         </div>
@@ -808,15 +807,14 @@ function ExerciseCard({
           )}
           <p>
               <span className="num">
-                {it.se.progression_mode === "manual" ? `${it.se.target_sets} sets` : `${it.se.target_sets} × ${it.se.min_reps === it.se.max_reps ? it.se.min_reps : `${it.se.min_reps}–${it.se.max_reps}`}`}
+                {it.se.progression_mode === "manual" ? tr`${it.se.target_sets} sets` : `${it.se.target_sets} × ${it.se.min_reps === it.se.max_reps ? it.se.min_reps : `${it.se.min_reps}–${it.se.max_reps}`}`}
               </span>
               {repsOnly ? (
-                " · bodyweight, reps only"
+                tr` · bodyweight, reps only`
               ) : (
                 <>
-                  {" · +"}
-                  <span className="num">{fmtWeight(it.se.increment_kg, units)}</span> steps
-                  {it.exercise.is_bodyweight && " · weight = added load (negative = assistance)"}
+                  {trx` · +${<span className="num">{fmtWeight(it.se.increment_kg, units)}</span>} steps`}
+                  {it.exercise.is_bodyweight && tr` · weight = added load (negative = assistance)`}
                 </>
               )}
             </p>
@@ -830,15 +828,15 @@ function ExerciseCard({
       ) : (
       <div className="mt-4">
         <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)}>
-          <span>Set</span>
-          <span>Prev</span>
+          <span>{tr`Set`}</span>
+          <span>{tr`Prev`}</span>
           {!repsOnly &&
             (barbell ? (
               // Plate calculator lives right above the weights it explains.
               <button
                 type="button"
                 onClick={() => openPlates((it.sets[activeIdx] ?? it.sets[it.sets.length - 1])?.weight_kg || rec?.targets[0]?.weight_kg || 20)}
-                aria-label="Plate calculator"
+                aria-label={tr`Plate calculator`}
                 className="-my-2 mx-auto inline-flex items-center gap-1 rounded-md px-2 py-2 uppercase tracking-[0.1em] text-[#ff8a80] active:bg-surface-2"
               >
                 <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
@@ -846,12 +844,12 @@ function ExerciseCard({
                   <rect x="5" y="6" width="3" height="12" rx="1" />
                   <rect x="16" y="6" width="3" height="12" rx="1" />
                 </svg>
-                Plates
+                {tr`Plates`}
               </button>
             ) : (
               <span className="text-center">{units}</span>
             ))}
-          <span className="text-center">Reps</span>
+          <span className="text-center">{tr`Reps`}</span>
           <span />
         </div>
         <ol>
@@ -872,16 +870,16 @@ function ExerciseCard({
                     const n = SET_TYPES[(SET_TYPES.findIndex((t) => t.value === st.set_type) + 1) % SET_TYPES.length];
                     onSet(st, { set_type: n.value });
                   }}
-                  aria-label={`Set ${i + 1} type: ${type.label}. Tap to change.`}
+                  aria-label={tr`Set ${i + 1} type: ${type.label}. Tap to change.`}
                 >
                   {i + 1}
                   {type.short && <span className="text-[10px] font-bold leading-none text-warn">{type.short}</span>}
                 </button>
                 <div className="flex min-w-0 flex-col items-start">
-                  <span className="num truncate text-[12.5px] text-dim">{p ? (repsOnly ? `${p.reps}` : `${p.weight_kg === 0 ? "BW" : fmtNumber(toDisplay(p.weight_kg, units))} × ${p.reps}`) : "–"}</span>
+                  <span className="num truncate text-[12.5px] text-dim">{p ? (repsOnly ? `${p.reps}` : `${p.weight_kg === 0 ? tr`BW` : fmtNumber(toDisplay(p.weight_kg, units))} × ${p.reps}`) : "–"}</span>
                   {!st.is_completed && (
-                    <button onClick={() => onRemoveSet(st)} aria-label={`Remove set ${i + 1}`} className="-ml-1 min-h-6 px-1 text-[11px] font-medium text-dim active:text-ink">
-                      Remove
+                    <button onClick={() => onRemoveSet(st)} aria-label={tr`Remove set ${i + 1}`} className="-ml-1 min-h-6 px-1 text-[11px] font-medium text-dim active:text-ink">
+                      {tr`Remove`}
                     </button>
                   )}
                 </div>
@@ -889,7 +887,7 @@ function ExerciseCard({
                   <Stepper
                     variant="cell"
                     active={isActive}
-                    label={`Set ${i + 1} weight (${units})`}
+                    label={tr`Set ${i + 1} weight (${units})`}
                     value={toDisplay(st.weight_kg, units)}
                     step={step}
                     min={-500}
@@ -902,20 +900,20 @@ function ExerciseCard({
                 <Stepper
                   variant="cell"
                   active={isActive && repsOnly}
-                  label={`Set ${i + 1} reps`}
+                  label={tr`Set ${i + 1} reps`}
                   value={st.reps}
                   step={1}
                   min={0}
                   max={200}
                   decimals={0}
-                  suffix="reps"
+                  suffix={tr`reps`}
                   done={st.is_completed}
                   onChange={(v) => onSet(st, { reps: v })}
                 />
                 <button
                   onClick={() => onToggle(st)}
                   aria-pressed={st.is_completed}
-                  aria-label={st.is_completed ? `Set ${i + 1} done. Tap to undo.` : `Complete set ${i + 1}`}
+                  aria-label={st.is_completed ? tr`Set ${i + 1} done. Tap to undo.` : tr`Complete set ${i + 1}`}
                   disabled={!st.is_completed && st.reps <= 0}
                   className={cx(
                     "grid size-11 place-items-center rounded-[10px] transition active:scale-95 disabled:opacity-30",
@@ -930,16 +928,16 @@ function ExerciseCard({
         </ol>
         <button type="button" onClick={onAddSet} className="flex min-h-12 w-full items-center justify-center gap-1.5 border-b border-line text-sm font-semibold text-muted active:text-ink">
           <PlusIcon />
-          Add set
+          {tr`Add set`}
         </button>
       </div>
       )}
 
       {/* Optional flags & notes, kept unobtrusive */}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Toggle on={it.se.felt_hard} onClick={() => onItem({ felt_hard: !it.se.felt_hard })} label="Felt unusually hard" />
-        {!cardio && <Toggle on={it.se.hold_load} onClick={() => onItem({ hold_load: !it.se.hold_load })} label="Hold weight next time" />}
-        <Toggle on={showNotes} onClick={() => setShowNotes((v) => !v)} label={it.se.notes ? "Edit note" : "Add note"} />
+        <Toggle on={it.se.felt_hard} onClick={() => onItem({ felt_hard: !it.se.felt_hard })} label={tr`Felt unusually hard`} />
+        {!cardio && <Toggle on={it.se.hold_load} onClick={() => onItem({ hold_load: !it.se.hold_load })} label={tr`Hold weight next time`} />}
+        <Toggle on={showNotes} onClick={() => setShowNotes((v) => !v)} label={it.se.notes ? tr`Edit note` : tr`Add note`} />
       </div>
       {showNotes && (
         <div className="mt-3">
@@ -967,12 +965,12 @@ function NoteField({ value, onSave }: { value: string; onSave: (v: string) => vo
   return (
     <textarea
       className={cx(inputCls, "min-h-20 py-3")}
-      placeholder="Form, pain, machine setting…"
+      placeholder={tr`Form, pain, machine setting…`}
       value={v}
       maxLength={1000}
       onChange={(e) => setV(e.target.value)}
       onBlur={() => v !== value && onSave(v.trim())}
-      aria-label="Exercise note"
+      aria-label={tr`Exercise note`}
     />
   );
 }
@@ -999,9 +997,9 @@ function StatRow({ s, units }: { s: LocalSession; units: Units }) {
   const t = totals(s);
   return (
     <div className="grid grid-cols-3 border-y border-line">
-      <Mini label="Exercises" value={String(t.exercises)} />
-      <Mini label="Sets" value={String(t.sets)} />
-      {t.volume === 0 && t.cardioSec > 0 ? <Mini label="Cardio" value={`${Math.round(t.cardioSec / 60)} min`} /> : <Mini label="Volume" value={fmtVolume(t.volume, units)} />}
+      <Mini label={tr`Exercises`} value={String(t.exercises)} />
+      <Mini label={tr`Sets`} value={String(t.sets)} />
+      {t.volume === 0 && t.cardioSec > 0 ? <Mini label={tr`Cardio`} value={`${Math.round(t.cardioSec / 60)} min`} /> : <Mini label={tr`Volume`} value={fmtVolume(t.volume, units)} />}
     </div>
   );
 }
@@ -1012,8 +1010,8 @@ function FinishPreview({ s, units }: { s: LocalSession; units: Units }) {
   return (
     <div className="flex flex-col gap-3">
       <StatRow s={s} units={units} />
-      {unfinished > 0 && <p className="text-sm text-warn">{unfinished} exercise{unfinished > 1 ? "s have" : " has"} no completed sets and will be marked skipped.</p>}
-      {t.sets === 0 && <p className="text-sm text-muted">You haven&apos;t completed any sets yet.</p>}
+      {unfinished > 0 && <p className="text-sm text-warn">{unfinished > 1 ? tr`${unfinished} exercises have no completed sets and will be marked skipped.` : tr`${unfinished} exercise has no completed sets and will be marked skipped.`}</p>}
+      {t.sets === 0 && <p className="text-sm text-muted">{tr`You haven't completed any sets yet.`}</p>}
     </div>
   );
 }
@@ -1032,21 +1030,21 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
   return (
     <div className="pt-safe flex flex-col gap-6 py-6">
       <div>
-        <p className="label">{s.session.status === "completed" ? "Workout complete" : "Workout"}</p>
+        <p className="label">{s.session.status === "completed" ? tr`Workout complete` : tr`Workout`}</p>
         <h1 className="mt-1 text-[34px] font-extrabold leading-tight tracking-[-0.035em]">{s.session.name}</h1>
       </div>
       <StatRow s={s} units={units} />
       {prCount > 0 && (
         <div className="rounded-xl bg-accent/10 p-4">
           <p className="num font-bold text-[#ff8a80]">
-            {prCount} personal record{prCount > 1 ? "s" : ""}
+            {prCount > 1 ? tr`${prCount} personal records` : tr`${prCount} personal record`}
           </p>
           <ul className="mt-2 flex flex-col gap-1 text-sm">
             {s.items.flatMap((it) =>
               (prs[it.se.id] ?? []).map((p, i) => (
                 <li key={it.se.id + i} className="num text-muted">
-                  <span className="font-semibold text-ink">{it.exercise.name}</span>: {p.label}, {fmtSet(p.weight_kg, p.reps, units)}
-                  {p.kind === "e1rm" && <span className="text-dim"> (est. {fmtWeight(p.value, units)})</span>}
+                  <span className="font-semibold text-ink">{trExercise(it.exercise.name)}</span>: {p.label}, {fmtSet(p.weight_kg, p.reps, units)}
+                  {p.kind === "e1rm" && <span className="text-dim">{tr` (est. ${fmtWeight(p.value, units)})`}</span>}
                 </li>
               )),
             )}
@@ -1054,19 +1052,19 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
         </div>
       )}
       <div>
-        <p className="label mb-1.5">Exercises</p>
+        <p className="label mb-1.5">{tr`Exercises`}</p>
         <ul>
           {s.items.map((it) => {
             const done = it.sets.filter((x) => x.is_completed);
             return (
               <li key={it.se.id} className="border-b border-line py-3">
-                <p className="text-[15px] font-medium">{it.exercise.name}</p>
+                <p className="text-[15px] font-medium">{trExercise(it.exercise.name)}</p>
                 {done.length ? (
                   <p className="num mt-0.5 text-[13px] text-muted">
                     {isCardio(it.exercise) ? fmtCardio(cardioTotal(done), it.exercise.cardio_metrics) : done.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")}
                   </p>
                 ) : (
-                  <p className="mt-0.5 text-[13px] text-dim">Skipped</p>
+                  <p className="mt-0.5 text-[13px] text-dim">{tr`Skipped`}</p>
                 )}
               </li>
             );
@@ -1075,9 +1073,9 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
       </div>
       <div className="flex flex-col gap-2">
         <Button variant="primary" size="lg" onClick={onDone}>
-          Done
+          {tr`Done`}
         </Button>
-        <LinkButton href={`/history/session?id=${s.session.id}`}>View in history</LinkButton>
+        <LinkButton href={`/history/session?id=${s.session.id}`}>{tr`View in history`}</LinkButton>
       </div>
     </div>
   );
@@ -1088,10 +1086,10 @@ function Summary({ s, units, prs, onDone }: { s: LocalSession; units: Units; prs
 // ---------------------------------------------------------------------------
 type MetricField = "distance_km" | "speed_kmh" | "incline_pct" | "level";
 const METRIC: Record<CardioMetric, { field: MetricField; head: string; step: number; decimals: number; min: number; max: number; label: string }> = {
-  distance: { field: "distance_km", head: "km", step: 0.1, decimals: 2, min: 0, max: 300, label: "distance (km)" },
-  speed: { field: "speed_kmh", head: "km/h", step: 0.1, decimals: 1, min: 0, max: 40, label: "speed (km/h)" },
-  incline: { field: "incline_pct", head: "Incl %", step: 0.5, decimals: 1, min: -10, max: 40, label: "incline (%)" },
-  level: { field: "level", head: "Level", step: 1, decimals: 0, min: 0, max: 50, label: "level" },
+  distance: { field: "distance_km", head: "km", step: 0.1, decimals: 2, min: 0, max: 300, label: tr`distance (km)` },
+  speed: { field: "speed_kmh", head: "km/h", step: 0.1, decimals: 1, min: 0, max: 40, label: tr`speed (km/h)` },
+  incline: { field: "incline_pct", head: tr`Incl %`, step: 0.5, decimals: 1, min: -10, max: 40, label: tr`incline (%)` },
+  level: { field: "level", head: tr`Level`, step: 1, decimals: 0, min: 0, max: 50, label: tr`level` },
 };
 
 /** Several bouts as one line: minutes and distance add up, machine settings come from the first bout. */
@@ -1106,10 +1104,10 @@ function CardioHeader({ it, metrics }: { it: LocalItem; metrics: CardioMetric[] 
   const bouts = prev?.sets.filter((x) => x.is_completed && x.duration_sec) ?? [];
   return bouts.length ? (
     <p className="num mt-2.5 text-[13px] text-dim">
-      Last <span className="font-semibold text-muted">{fmtCardio(bouts.length > 1 ? cardioTotal(bouts) : bouts[0], metrics)}</span> · {relativeDays(prev!.date)}
+      {trx`Last ${<span className="font-semibold text-muted">{fmtCardio(bouts.length > 1 ? cardioTotal(bouts) : bouts[0], metrics)}</span>} · ${relativeDays(prev!.date)}`}
     </p>
   ) : (
-    <p className="mt-2.5 text-[13px] text-dim">First time: log how long you went{metrics.length ? " and the machine numbers" : ""}.</p>
+    <p className="mt-2.5 text-[13px] text-dim">{metrics.length ? tr`First time: log how long you went and the machine numbers.` : tr`First time: log how long you went.`}</p>
   );
 }
 
@@ -1150,7 +1148,7 @@ function CardioBouts({
   return (
     <div className="mt-4">
       <div className={cx("grid gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim", cols)} aria-hidden>
-        <span className="text-center">Min</span>
+        <span className="text-center">{tr`Min`}</span>
         {inline && metrics.map((m) => <span key={m} className="text-center">{METRIC[m].head}</span>)}
         <span />
       </div>
@@ -1163,7 +1161,7 @@ function CardioBouts({
                 <Stepper
                   variant="cell"
                   active={!st.is_completed}
-                  label="Minutes"
+                  label={tr`Minutes`}
                   value={minutes}
                   step={1}
                   min={0}
@@ -1176,7 +1174,7 @@ function CardioBouts({
                 <button
                   onClick={() => onToggle(st)}
                   aria-pressed={st.is_completed}
-                  aria-label={st.is_completed ? `${it.exercise.name} done. Tap to undo.` : `Complete ${it.exercise.name}`}
+                  aria-label={st.is_completed ? tr`${trExercise(it.exercise.name)} done. Tap to undo.` : tr`Complete ${trExercise(it.exercise.name)}`}
                   disabled={!st.is_completed && !(minutes > 0)}
                   className={cx(
                     "grid size-11 place-items-center rounded-[10px] transition active:scale-95 disabled:opacity-30",

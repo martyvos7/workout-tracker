@@ -2,12 +2,14 @@
  * Pure logic for daily tracking (weight, steps, water) and progress photos.
  * No browser or Supabase imports, so it runs under `node --test`.
  */
+import { tr } from "./i18n.ts";
 
 export type Pose = "front" | "side" | "back" | "other";
+export const poseLabel = (p: string): string => POSES.find((x) => x.value === p)?.label ?? p;
 export const POSES: { value: Pose; label: string }[] = [
-  { value: "front", label: "Front" },
-  { value: "side", label: "Side" },
-  { value: "back", label: "Back" },
+  { value: "front", label: tr`Front` },
+  { value: "side", label: tr`Side` },
+  { value: "back", label: tr`Back|view` },
 ];
 
 export interface DailyMetric {
@@ -86,7 +88,7 @@ export function parseWeight(input: string): number | null {
   const s = input.trim().replace(",", ".");
   if (!s) return null;
   const v = Number(s);
-  if (!Number.isFinite(v) || v < 20 || v > 400) throw new Error("Weight must be between 20 and 400 kg.");
+  if (!Number.isFinite(v) || v < 20 || v > 400) throw new Error(tr`Weight must be between 20 and 400 kg.`);
   return Math.round(v * 10) / 10;
 }
 
@@ -95,7 +97,7 @@ export function parseCount(input: string, max: number, what: string): number | n
   const s = input.trim().replace(/[\s,.']/g, "");
   if (!s) return null;
   const v = Number(s);
-  if (!Number.isInteger(v) || v < 0 || v > max) throw new Error(`${what} must be a whole number from 0 to ${max.toLocaleString("en-AU")}.`);
+  if (!Number.isInteger(v) || v < 0 || v > max) throw new Error(tr`${what} must be a whole number from 0 to ${max.toLocaleString("en-AU")}.`);
   return v;
 }
 

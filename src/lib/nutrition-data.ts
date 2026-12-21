@@ -1,5 +1,6 @@
 "use client";
 /** Nutrition data access (Supabase + Open Food Facts). Math lives in nutrition.ts. */
+import { tr } from "./i18n.ts";
 import { cleanBarcode, parseOffLookup, parseOffSearch, rescaleLog, sortByPosition, type Food, type FoodDraft, type FoodLog, type PlanSlot, type Targets } from "./nutrition";
 import { sb } from "./supabase";
 
@@ -77,19 +78,19 @@ const OFF_FIELDS = "code,product_name,product_name_en,generic_name,brands,nutrim
 export async function searchOff(q: string, signal?: AbortSignal): Promise<FoodDraft[]> {
   const url = `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q.trim())}&search_simple=1&action=process&json=1&page_size=24&fields=${OFF_FIELDS}`;
   const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(`Open Food Facts search failed (${res.status}).`);
+  if (!res.ok) throw new Error(tr`Open Food Facts search failed (${res.status}).`);
   return parseOffSearch(await res.json());
 }
 
 /** Find a product by barcode: shared cache first, then Open Food Facts. */
 export async function lookupBarcode(raw: string): Promise<Food | FoodDraft | null> {
   const code = cleanBarcode(raw);
-  if (!code) throw new Error("That doesn't look like a barcode.");
+  if (!code) throw new Error(tr`That doesn't look like a barcode.`);
   const cached = must(await sb().from("foods").select(FOOD_COLS).is("owner_id", null).eq("barcode", code).maybeSingle()) as Food | null;
   if (cached) return toNum(cached);
   const res = await fetch(`${OFF}/api/v2/product/${code}.json?fields=${OFF_FIELDS}`);
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Open Food Facts lookup failed (${res.status}).`);
+  if (!res.ok) throw new Error(tr`Open Food Facts lookup failed (${res.status}).`);
   return parseOffLookup(await res.json());
 }
 
@@ -171,7 +172,7 @@ export async function deletePlan(id: string) {
 
 export async function addSlot(planId: string, name: string, position: number) {
   const s = must(await sb().from("meal_slots").insert({ meal_plan_id: planId, name, position }).select("id").single()) as { id: string };
-  must(await sb().from("meal_options").insert({ slot_id: s.id, name: "Option 1", position: 0 }));
+  must(await sb().from("meal_options").insert({ slot_id: s.id, name: tr`Option 1`, position: 0 }));
 }
 export async function renameSlot(id: string, name: string) {
   must(await sb().from("meal_slots").update({ name }).eq("id", id));
@@ -201,7 +202,7 @@ export async function duplicateOption(slot: PlanSlot, optionId: string) {
   const src = slot.options.find((o) => o.id === optionId);
   if (!src) return;
   const pos = Math.max(-1, ...slot.options.map((o) => o.position)) + 1;
-  const o = must(await sb().from("meal_options").insert({ slot_id: slot.id, name: `${src.name} copy`.slice(0, 60), position: pos }).select("id").single()) as { id: string };
+  const o = must(await sb().from("meal_options").insert({ slot_id: slot.id, name: tr`${src.name} copy`.slice(0, 60), position: pos }).select("id").single()) as { id: string };
   if (src.items.length) must(await sb().from("meal_items").insert(src.items.map((i) => ({ option_id: o.id, food_id: i.food_id, grams: i.grams }))));
 }
 

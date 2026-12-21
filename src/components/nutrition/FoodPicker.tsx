@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { Button, cx, Field, inputCls, Segmented, Sheet, Spinner } from "@/components/ui";
 import { cleanBarcode, labelToPer100, parseGrams, scale, type Food, type FoodDraft } from "@/lib/nutrition";
@@ -8,7 +9,7 @@ import { MacroLine } from "./MacroBars";
 type Mode = "search" | "scan" | "label";
 type Picked = Food | FoodDraft;
 
-export const OFF_ATTRIBUTION = "Food data from Open Food Facts (ODbL)";
+export const OFF_ATTRIBUTION = tr`Food data from Open Food Facts (ODbL)`;
 
 /**
  * Bottom sheet to pick a food and an amount: search (saved foods + Open Food Facts), scan a barcode,
@@ -17,12 +18,12 @@ export const OFF_ATTRIBUTION = "Food data from Open Food Facts (ODbL)";
 export function FoodPicker({
   open,
   onClose,
-  title = "Add food",
+  title = tr`Add food`,
   ownerId,
   owners,
   onPick,
   header,
-  confirmLabel = "Add",
+  confirmLabel = tr`Add`,
 }: {
   open: boolean;
   onClose: () => void;
@@ -41,7 +42,7 @@ export function FoodPicker({
     onClose();
   };
   return (
-    <Sheet open={open} onClose={close} title={picked ? "How much?" : title}>
+    <Sheet open={open} onClose={close} title={picked ? tr`How much?` : title}>
       {picked ? (
         <AmountStep
           food={picked}
@@ -57,13 +58,13 @@ export function FoodPicker({
       ) : (
         <div className="flex flex-col gap-4">
           <Segmented
-            label="How to add"
+            label={tr`How to add`}
             value={mode}
             onChange={setMode}
             options={[
-              { value: "search", label: "Search" },
-              { value: "scan", label: "Barcode" },
-              { value: "label", label: "Label" },
+              { value: "search", label: tr`Search` },
+              { value: "scan", label: tr`Barcode` },
+              { value: "label", label: tr`Label` },
             ]}
           />
           {mode === "search" && <SearchStep owners={owners} onPick={setPicked} />}
@@ -85,8 +86,8 @@ function FoodRow({ f, onClick }: { f: Picked; onClick: () => void }) {
         </span>
         <span className="flex items-center gap-2">
           <MacroLine m={f} />
-          <span className="text-[11px] text-dim">per 100 g</span>
-          {"source" in f && f.source === "custom" && <span className="label !text-[10px]">Custom</span>}
+          <span className="text-[11px] text-dim">{tr`per 100 g`}</span>
+          {"source" in f && f.source === "custom" && <span className="label !text-[10px]">{tr`Custom`}</span>}
         </span>
       </button>
     </li>
@@ -112,7 +113,7 @@ function SearchStep({ owners, onPick }: { owners?: string[]; onPick: (f: Picked)
         setOffErr(null);
         if (term.length < 2) {
           setOff(null);
-          recentCustomFoods(ownerList).then(setSaved, (e) => setErr((e as Error).message));
+          recentCustomFoods(ownerList).then(setSaved, (e) => setErr(trText((e as Error).message)));
           return;
         }
         setBusy(true);
@@ -123,7 +124,7 @@ function SearchStep({ owners, onPick }: { owners?: string[]; onPick: (f: Picked)
         if (o.status === "fulfilled") setOff(o.value);
         else {
           setOff([]);
-          setOffErr(navigator.onLine ? "Open Food Facts didn't answer. Try again, scan, or add from the label." : "Offline: Open Food Facts search needs a connection.");
+          setOffErr(navigator.onLine ? tr`Open Food Facts didn't answer. Try again, scan, or add from the label.` : tr`Offline: Open Food Facts search needs a connection.`);
         }
         setBusy(false);
       },
@@ -140,7 +141,7 @@ function SearchStep({ owners, onPick }: { owners?: string[]; onPick: (f: Picked)
 
   return (
     <div className="flex flex-col gap-3">
-      <input className={inputCls} type="search" placeholder="Search foods" value={q} onChange={(e) => setQ(e.target.value)} autoFocus enterKeyHint="search" />
+      <input className={inputCls} type="search" placeholder={tr`Search foods`} value={q} onChange={(e) => setQ(e.target.value)} autoFocus enterKeyHint="search" />
       {err && (
         <p role="alert" className="text-sm text-danger">
           {err}
@@ -148,7 +149,7 @@ function SearchStep({ owners, onPick }: { owners?: string[]; onPick: (f: Picked)
       )}
       {saved && saved.length > 0 && (
         <section>
-          <h3 className="label border-b border-line pb-2">{q.trim().length < 2 ? "Recent custom foods" : "Saved"}</h3>
+          <h3 className="label border-b border-line pb-2">{q.trim().length < 2 ? tr`Recent custom foods` : tr`Saved`}</h3>
           <ul>
             {saved.map((f) => (
               <FoodRow key={f.id} f={f} onClick={() => onPick(f)} />
@@ -156,11 +157,11 @@ function SearchStep({ owners, onPick }: { owners?: string[]; onPick: (f: Picked)
           </ul>
         </section>
       )}
-      {busy && <Spinner label="Searching" />}
+      {busy && <Spinner label={tr`Searching`} />}
       {!busy && off && (
         <section>
-          <h3 className="label border-b border-line pb-2">Open Food Facts</h3>
-          {offList.length === 0 && !offErr && <p className="py-4 text-sm text-muted">No products found. Try other words, scan the barcode, or add it from the label.</p>}
+          <h3 className="label border-b border-line pb-2">{tr`Open Food Facts`}</h3>
+          {offList.length === 0 && !offErr && <p className="py-4 text-sm text-muted">{tr`No products found. Try other words, scan the barcode, or add it from the label.`}</p>}
           {offErr && <p className="py-4 text-sm text-muted">{offErr}</p>}
           <ul>
             {offList.map((f) => (
@@ -169,7 +170,7 @@ function SearchStep({ owners, onPick }: { owners?: string[]; onPick: (f: Picked)
           </ul>
         </section>
       )}
-      {!busy && q.trim().length < 2 && saved?.length === 0 && <p className="py-4 text-center text-sm text-muted">Type at least 2 letters to search.</p>}
+      {!busy && q.trim().length < 2 && saved?.length === 0 && <p className="py-4 text-center text-sm text-muted">{tr`Type at least 2 letters to search.`}</p>}
       <p className="text-[11px] text-dim">
         <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer" className="underline underline-offset-2">
           {OFF_ATTRIBUTION}
@@ -217,15 +218,15 @@ function ScanStep({ onPick }: { onPick: (f: Picked) => void }) {
 
   const lookup = async (raw: string) => {
     const c = cleanBarcode(raw);
-    if (!c) return setMsg("Enter the 8 to 14 digits under the barcode.");
+    if (!c) return setMsg(tr`Enter the 8 to 14 digits under the barcode.`);
     setBusy(true);
     setMsg(null);
     try {
       const f = await lookupBarcode(c);
       if (f) onPick(f);
-      else setMsg(`No usable product for ${c}. Add it from the label instead.`);
+      else setMsg(tr`No usable product for ${c}. Add it from the label instead.`);
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg(trText((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -270,7 +271,7 @@ function ScanStep({ onPick }: { onPick: (f: Picked) => void }) {
     } catch (e) {
       stop();
       setCamera("error");
-      setCamErr((e as Error).name === "NotAllowedError" ? "Camera access was blocked. Allow it in your browser settings, or type the barcode." : "Couldn't start the camera. Type the barcode instead.");
+      setCamErr((e as Error).name === "NotAllowedError" ? tr`Camera access was blocked. Allow it in your browser settings, or type the barcode.` : tr`Couldn't start the camera. Type the barcode instead.`);
     }
   };
 
@@ -287,13 +288,13 @@ function ScanStep({ onPick }: { onPick: (f: Picked) => void }) {
             setCamera("idle");
           }}
         >
-          Stop camera
+          {tr`Stop camera`}
         </Button>
       ) : camera === "unsupported" ? (
-        <p className="text-sm text-muted">This browser can&apos;t scan barcodes with the camera. Type the number under the barcode instead.</p>
+        <p className="text-sm text-muted">{tr`This browser can't scan barcodes with the camera. Type the number under the barcode instead.`}</p>
       ) : (
         <Button variant="primary" onClick={() => void start()}>
-          Scan with camera
+          {tr`Scan with camera`}
         </Button>
       )}
       {camErr && (
@@ -308,12 +309,12 @@ function ScanStep({ onPick }: { onPick: (f: Picked) => void }) {
         }}
         className="flex gap-2"
       >
-        <input className={`${inputCls} num`} inputMode="numeric" placeholder="Barcode number" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Barcode number" />
+        <input className={`${inputCls} num`} inputMode="numeric" placeholder={tr`Barcode number`} value={code} onChange={(e) => setCode(e.target.value)} aria-label={tr`Barcode number`} />
         <Button type="submit" disabled={busy || !code.trim()}>
-          Find
+          {tr`Find`}
         </Button>
       </form>
-      {busy && <Spinner label="Looking up" />}
+      {busy && <Spinner label={tr`Looking up`} />}
       {msg && <p className="text-sm text-muted">{msg}</p>}
       <p className="text-[11px] text-dim">{OFF_ATTRIBUTION}</p>
     </div>
@@ -330,8 +331,8 @@ function LabelStep({ ownerId, onSaved }: { ownerId: string; onSaved: (f: Food) =
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
-    if (!v.name.trim()) return setErr("Give the food a name.");
-    if (v.kcal.trim() === "") return setErr("Enter the calories.");
+    if (!v.name.trim()) return setErr(tr`Give the food a name.`);
+    if (v.kcal.trim() === "") return setErr(tr`Enter the calories.`);
     const r = labelToPer100({ basis, serving_g: v.serving_g, kcal: v.kcal, protein_g: v.protein_g, carbs_g: v.carbs_g, fat_g: v.fat_g });
     if (!r.ok) return setErr(r.error);
     setBusy(true);
@@ -339,7 +340,7 @@ function LabelStep({ ownerId, onSaved }: { ownerId: string; onSaved: (f: Food) =
       const f = await createCustomFood(ownerId, { name: v.name.slice(0, 200), brand: v.brand || null, barcode: null, serving_g: r.serving_g, ...r.per100 });
       onSaved(f);
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(trText((x as Error).message));
     } finally {
       setBusy(false);
     }
@@ -353,29 +354,29 @@ function LabelStep({ ownerId, onSaved }: { ownerId: string; onSaved: (f: Food) =
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      <Field label="Name">
+      <Field label={tr`Name`}>
         <input className={inputCls} value={v.name} onChange={set("name")} maxLength={200} />
       </Field>
-      <Field label="Brand (optional)">
+      <Field label={tr`Brand (optional)`}>
         <input className={inputCls} value={v.brand} onChange={set("brand")} maxLength={200} />
       </Field>
-      <Field label="Serving size (g)" hint={basis === "serving" ? "Needed to work out values per 100 g." : "Optional. Used as the default amount."}>
+      <Field label={tr`Serving size (g)`} hint={basis === "serving" ? tr`Needed to work out values per 100 g.` : tr`Optional. Used as the default amount.`}>
         <input className={`${inputCls} num`} inputMode="decimal" value={v.serving_g} onChange={set("serving_g")} placeholder="–" />
       </Field>
       <Segmented
-        label="Values are"
+        label={tr`Values are`}
         value={basis}
         onChange={setBasis}
         options={[
-          { value: "100g", label: "Per 100 g" },
-          { value: "serving", label: "Per serving" },
+          { value: "100g", label: tr`Per 100 g` },
+          { value: "serving", label: tr`Per serving` },
         ]}
       />
       <div className="grid grid-cols-2 gap-3">
-        {numInput("kcal", "Calories (kcal)")}
-        {numInput("protein_g", "Protein (g)")}
-        {numInput("carbs_g", "Carbs (g)")}
-        {numInput("fat_g", "Fat (g)")}
+        {numInput("kcal", tr`Calories (kcal)`)}
+        {numInput("protein_g", tr`Protein (g)`)}
+        {numInput("carbs_g", tr`Carbs (g)`)}
+        {numInput("fat_g", tr`Fat (g)`)}
       </div>
       {err && (
         <p role="alert" className="text-sm text-danger">
@@ -383,7 +384,7 @@ function LabelStep({ ownerId, onSaved }: { ownerId: string; onSaved: (f: Food) =
         </p>
       )}
       <Button type="submit" variant="primary" disabled={busy}>
-        Save food
+        {tr`Save food`}
       </Button>
     </form>
   );
@@ -397,13 +398,13 @@ function AmountStep({ food, onConfirm, onBack, confirmLabel, header }: { food: P
   const m = scale(food, grams ?? 0);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!grams) return setErr("Enter grams between 0 and 5000.");
+    if (!grams) return setErr(tr`Enter grams between 0 and 5000.`);
     setBusy(true);
     setErr(null);
     try {
       await onConfirm(grams);
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(trText((x as Error).message));
     } finally {
       setBusy(false);
     }
@@ -415,7 +416,7 @@ function AmountStep({ food, onConfirm, onBack, confirmLabel, header }: { food: P
         {food.brand && <p className="text-sm text-muted">{food.brand}</p>}
       </div>
       {header}
-      <Field label="Grams">
+      <Field label={tr`Grams`}>
         <input className={`${inputCls} num text-2xl font-bold`} inputMode="decimal" value={g} onChange={(e) => setG(e.target.value)} autoFocus />
       </Field>
       <div className="flex flex-wrap gap-2">
@@ -423,7 +424,7 @@ function AmountStep({ food, onConfirm, onBack, confirmLabel, header }: { food: P
           .filter((x, i, a): x is number => !!x && a.indexOf(x) === i)
           .map((x) => (
             <button key={x} type="button" onClick={() => setG(String(x))} className={cx("num min-h-11 rounded-xl border px-3 text-sm", grams === x ? "border-accent text-ink" : "border-line text-muted")}>
-              {x} g{x === food.serving_g ? " (serving)" : ""}
+              {x} g{x === food.serving_g ? tr` (serving)` : ""}
             </button>
           ))}
       </div>
@@ -436,7 +437,7 @@ function AmountStep({ food, onConfirm, onBack, confirmLabel, header }: { food: P
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Button onClick={onBack}>Back</Button>
+        <Button onClick={onBack}>{tr`Back`}</Button>
         <Button type="submit" variant="primary" disabled={busy || !grams}>
           {confirmLabel}
         </Button>

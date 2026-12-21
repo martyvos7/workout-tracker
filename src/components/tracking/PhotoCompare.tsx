@@ -1,8 +1,9 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { inputCls, Segmented } from "@/components/ui";
 import { fmtDateLong } from "@/lib/dates";
-import { daysBetween, defaultCompare, parseDay, photoFor, POSES, type Pose, type ProgressPhoto } from "@/lib/tracking-math";
+import { daysBetween, defaultCompare, parseDay, photoFor, POSES, poseLabel, type Pose, type ProgressPhoto } from "@/lib/tracking-math";
 import { PhotoImg } from "./PhotoImg";
 
 const longDay = (day: string) => fmtDateLong(parseDay(day).toISOString());
@@ -18,10 +19,10 @@ export function PhotoCompare({ photos }: { photos: ProgressPhoto[] }) {
 
   return (
     <section>
-      <h2 className="label mb-2 border-b border-line pb-2">Compare</h2>
-      <Segmented label="Pose" value={pose} onChange={setPose} options={POSES} />
+      <h2 className="label mb-2 border-b border-line pb-2">{tr`Compare`}</h2>
+      <Segmented label={tr`Pose`} value={pose} onChange={setPose} options={POSES} />
       {!sel ? (
-        <p className="mt-3 border-y border-line py-8 text-center text-sm text-muted">Take a {pose} photo on two different days to compare them.</p>
+        <p className="mt-3 border-y border-line py-8 text-center text-sm text-muted">{tr`Take the same photo (${poseLabel(pose)}) on two different days to compare them.`}</p>
       ) : (
         <>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -30,7 +31,7 @@ export function PhotoCompare({ photos }: { photos: ProgressPhoto[] }) {
               return (
                 <div key={k} className="min-w-0">
                   <select
-                    aria-label={k === "before" ? "Earlier date" : "Later date"}
+                    aria-label={k === "before" ? tr`Earlier date` : tr`Later date`}
                     className={`${inputCls} !min-h-11 !px-2 text-[13px]`}
                     value={sel[k]}
                     onChange={(e) => setPick({ ...sel, pose, [k]: e.target.value })}
@@ -41,12 +42,12 @@ export function PhotoCompare({ photos }: { photos: ProgressPhoto[] }) {
                       </option>
                     ))}
                   </select>
-                  {ph ? <PhotoImg path={ph.path} alt={`${pose} photo, ${longDay(sel[k])}`} className="mt-2 aspect-[3/4] w-full" /> : null}
+                  {ph ? <PhotoImg path={ph.path} alt={tr`${poseLabel(pose)} photo, ${longDay(sel[k])}`} className="mt-2 aspect-[3/4] w-full" /> : null}
                 </div>
               );
             })}
           </div>
-          <p className="num mt-2 text-center text-[12.5px] text-dim">{Math.abs(daysBetween(sel.before, sel.after))} days apart</p>
+          <p className="num mt-2 text-center text-[12.5px] text-dim">{tr`${Math.abs(daysBetween(sel.before, sel.after))} days apart`}</p>
         </>
       )}
     </section>

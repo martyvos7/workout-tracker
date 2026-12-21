@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText, locale } from "@/lib/i18n";
 import { useState } from "react";
 import { AnswerList, FeedbackList } from "@/components/CheckinParts";
 import { Button, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
@@ -18,7 +19,7 @@ import {
 import { getForm, getSchedule, listCheckins, listFeedback, myTrainerId, submitCheckin } from "@/lib/checkins-data";
 import { useLoad } from "@/lib/useLoad";
 
-const fmtDay = (day: string) => dayStart(day).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const fmtDay = (day: string) => dayStart(day).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 
 /** Client: fill in the check-in that's due, and look back at past ones with the trainer's feedback. */
 export default function ClientCheckinPage() {
@@ -38,8 +39,8 @@ export default function ClientCheckinPage() {
   if (!trainerId)
     return (
       <>
-        <PageHeader title="Check-in" back="/trainer" />
-        <EmptyState title="No trainer yet" body="Check-ins start once a trainer adds you as a client." />
+        <PageHeader title={tr`Check-in`} back="/trainer" />
+        <EmptyState title={tr`No trainer yet`} body={tr`Check-ins start once a trainer adds you as a client.`} />
       </>
     );
 
@@ -50,7 +51,7 @@ export default function ClientCheckinPage() {
 
   return (
     <>
-      <PageHeader title="Check-in" subtitle={statusText(st)} back="/trainer" />
+      <PageHeader title={tr`Check-in`} subtitle={statusText(st)} back="/trainer" />
       <div className="flex flex-col gap-8 pb-10">
         {canFill ? (
           <FillForm
@@ -65,17 +66,17 @@ export default function ClientCheckinPage() {
             }}
           />
         ) : st.state === "off" ? (
-          <EmptyState title="No check-ins scheduled" body="Your trainer hasn't set up check-ins for you yet." action={<LinkButton href="/trainer">Back</LinkButton>} />
+          <EmptyState title={tr`No check-ins scheduled`} body={tr`Your trainer hasn't set up check-ins for you yet.`} action={<LinkButton href="/trainer">{tr`Back`}</LinkButton>} />
         ) : st.state === "reviewed" ? (
-          <p className="text-sm text-muted">This one is reviewed. See the feedback below.</p>
+          <p className="text-sm text-muted">{tr`This one is reviewed. See the feedback below.`}</p>
         ) : (
-          <p className="text-sm text-muted">Nothing to fill in right now. {statusText(st)}.</p>
+          <p className="text-sm text-muted">{tr`Nothing to fill in right now. ${statusText(st)}.`}</p>
         )}
 
         <section>
-          <h2 className="label mb-0 border-b border-line pb-2">Past check-ins</h2>
+          <h2 className="label mb-0 border-b border-line pb-2">{tr`Past check-ins`}</h2>
           {past.length === 0 ? (
-            <p className="py-3 text-sm text-muted">None yet.</p>
+            <p className="py-3 text-sm text-muted">{tr`None yet.`}</p>
           ) : (
             <ul>
               {past.map((c) => {
@@ -87,8 +88,8 @@ export default function ClientCheckinPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block text-[16px] font-semibold text-ink">{fmtDay(c.due_on)}</span>
                         <span className="mt-0.5 block text-[12.5px] text-muted">
-                          {c.status === "reviewed" ? "Reviewed" : "Sent"}
-                          {fb.length > 0 && ` · ${fb.length} feedback`}
+                          {c.status === "reviewed" ? tr`Reviewed` : tr`Sent`}
+                          {fb.length > 0 && tr` · ${fb.length} feedback`}
                         </span>
                       </span>
                       {fb.length > 0 && <span className="size-2 rounded-full bg-accent" aria-hidden />}
@@ -98,11 +99,11 @@ export default function ClientCheckinPage() {
                       <div className="pb-4">
                         {fb.length > 0 && (
                           <>
-                            <p className="label mb-1 text-accent">From your trainer</p>
+                            <p className="label mb-1 text-accent">{tr`From your trainer`}</p>
                             <FeedbackList items={fb} />
                           </>
                         )}
-                        <p className="label mb-1 mt-4">Your answers</p>
+                        <p className="label mb-1 mt-4">{tr`Your answers`}</p>
                         <AnswerList answers={c.answers} />
                       </div>
                     )}
@@ -114,7 +115,7 @@ export default function ClientCheckinPage() {
         </section>
         {canFill && current && feedback.some((f) => f.checkin_id === current.id) && (
           <section>
-            <h2 className="label mb-0 border-b border-line pb-2">Feedback on this one</h2>
+            <h2 className="label mb-0 border-b border-line pb-2">{tr`Feedback on this one`}</h2>
             <FeedbackList items={feedback.filter((f) => f.checkin_id === current.id)} />
           </section>
         )}
@@ -147,13 +148,13 @@ function FillForm({
     setMsg(null);
     const ve = validateAnswers(form.questions, values);
     setErrs(ve);
-    if (Object.keys(ve).length) return setMsg({ ok: false, text: "Some answers need a look." });
+    if (Object.keys(ve).length) return setMsg({ ok: false, text: tr`Some answers need a look.` });
     setBusy(true);
     try {
       await onSave(buildAnswers(form.questions, values));
-      setMsg({ ok: true, text: existing ? "Updated." : "Sent to your trainer." });
+      setMsg({ ok: true, text: existing ? tr`Updated.` : tr`Sent to your trainer.` });
     } catch (x) {
-      setMsg({ ok: false, text: (x as Error).message });
+      setMsg({ ok: false, text: trText((x as Error).message) });
     } finally {
       setBusy(false);
     }
@@ -163,14 +164,14 @@ function FillForm({
     <form onSubmit={submit} className="flex flex-col gap-4">
       <h2 className="label border-b border-line pb-2">
         {form.name} · {fmtDay(dueOn)}
-        {overdue && !existing && <span className="ml-2 text-accent">Late</span>}
+        {overdue && !existing && <span className="ml-2 text-accent">{tr`Late`}</span>}
       </h2>
-      {existing && <p className="text-xs text-dim">Sent. You can change it until your trainer reviews it.</p>}
+      {existing && <p className="text-xs text-dim">{tr`Sent. You can change it until your trainer reviews it.`}</p>}
       <ol className="flex flex-col">
         {form.questions.map((q) => (
           <li key={q.id} className="border-b border-line py-4">
             <p className="mb-2 text-[15px] font-semibold text-ink">
-              {q.label}
+              {trText(q.label)}
               {q.required && <span className="text-accent"> *</span>}
             </p>
             <QuestionInput q={q} value={values[q.id] ?? null} onChange={(v) => set(q.id, v)} />
@@ -183,7 +184,7 @@ function FillForm({
         ))}
       </ol>
       <Button type="submit" variant="primary" disabled={busy}>
-        {busy ? "Sending…" : existing ? "Update check-in" : "Send check-in"}
+        {busy ? tr`Sending…` : existing ? tr`Update check-in` : tr`Send check-in`}
       </Button>
       {msg && (
         <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-accent" : "text-sm text-danger"}>
@@ -197,7 +198,7 @@ function FillForm({
 function QuestionInput({ q, value, onChange }: { q: Question; value: AnswerValue; onChange: (v: AnswerValue) => void }) {
   if (q.type === "scale")
     return (
-      <div className="grid grid-cols-10 gap-1" role="radiogroup" aria-label={q.label}>
+      <div className="grid grid-cols-10 gap-1" role="radiogroup" aria-label={trText(q.label)}>
         {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
           <button
             key={n}
@@ -214,10 +215,10 @@ function QuestionInput({ q, value, onChange }: { q: Question; value: AnswerValue
     );
   if (q.type === "yesno")
     return (
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={q.label}>
+      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={trText(q.label)}>
         {[
-          [true, "Yes"],
-          [false, "No"],
+          [true, tr`Yes`],
+          [false, tr`No`],
         ].map(([v, label]) => (
           <button
             key={String(v)}
@@ -241,8 +242,8 @@ function QuestionInput({ q, value, onChange }: { q: Question; value: AnswerValue
         step="any"
         value={typeof value === "number" ? value : ""}
         onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
-        aria-label={q.label}
+        aria-label={trText(q.label)}
       />
     );
-  return <textarea className={cx(inputCls, "min-h-20 py-3")} maxLength={2000} value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value)} aria-label={q.label} />;
+  return <textarea className={cx(inputCls, "min-h-20 py-3")} maxLength={2000} value={typeof value === "string" ? value : ""} onChange={(e) => onChange(e.target.value)} aria-label={trText(q.label)} />;
 }

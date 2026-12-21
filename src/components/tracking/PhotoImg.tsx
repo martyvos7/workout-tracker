@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import { cx } from "@/components/ui";
 import { useSignedUrl } from "@/lib/tracking";
 
@@ -8,9 +9,9 @@ export function PhotoImg({ path, alt, className }: { path: string; alt: string; 
   return (
     <div className={cx("relative overflow-hidden rounded-xl bg-surface-2", className)}>
       {url === null ? (
-        <span className="absolute inset-0 animate-pulse bg-surface-2" aria-label="Loading photo" />
+        <span className="absolute inset-0 animate-pulse bg-surface-2" aria-label={tr`Loading photo`} />
       ) : url === "" ? (
-        <span className="absolute inset-0 grid place-items-center px-2 text-center text-[12px] text-dim">Couldn&apos;t load</span>
+        <span className="absolute inset-0 grid place-items-center px-2 text-center text-[12px] text-dim">{tr`Couldn't load`}</span>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- signed, expiring URLs; next/image would cache them
         <img src={url} alt={alt} className="absolute inset-0 size-full object-cover" loading="lazy" />

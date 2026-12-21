@@ -1,6 +1,7 @@
 "use client";
 import type { Session, User } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useState, useMemo } from "react";
+import { isLanguage, switchLanguage } from "./i18n";
 import { cacheGet, cacheSet, wipeLocal } from "./localdb";
 import { setDataUser } from "./data";
 import { sb, supabaseConfigured } from "./supabase";
@@ -55,7 +56,9 @@ async function fetchProfile(u: User, key: string, local: Profile | null, setProf
       p = { ...p, default_increment_kg: Number(p.default_increment_kg) };
       setProfile(p);
       applyTheme(p.theme);
-      void cacheSet(key, p);
+      await cacheSet(key, p);
+      // Picked on another device, or another account signed in here: reloads once in the right language.
+      if (isLanguage(p.language)) switchLanguage(p.language);
     } catch {
       if (!local) setProfile({ id: u.id, ...DEFAULT_PROFILE });
     }

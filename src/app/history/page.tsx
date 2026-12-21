@@ -1,4 +1,6 @@
 "use client";
+import { tr, locale } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { cx, EmptyState, ErrorState, LinkButton, PageHeader, PrBadge, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -47,24 +49,24 @@ export default function HistoryPage() {
   const lastWeekDate = new Date();
   lastWeekDate.setDate(lastWeekDate.getDate() - 7);
   const lastWeek = weekStart(lastWeekDate.toISOString());
-  const groupLabel = (k: string) => (k === thisWeek ? "This week" : k === lastWeek ? "Last week" : `Week of ${fmtDate(k + "T12:00:00")}`);
+  const groupLabel = (k: string) => (k === thisWeek ? tr`This week` : k === lastWeek ? tr`Last week` : tr`Week of ${fmtDate(k + "T12:00:00")}`);
 
   return (
     <>
-      <PageHeader title="History" subtitle="Past sessions" />
+      <PageHeader title={tr`History`} subtitle={tr`Past sessions`} />
       <StaleBanner show={stale} />
       {loading && !data ? (
         <Spinner />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data || data.length === 0 ? (
-        <EmptyState title="No workouts yet" body="Finished workouts show up here with every set you logged." action={<LinkButton href="/" variant="primary">Go to Today</LinkButton>} />
+        <EmptyState title={tr`No workouts yet`} body={tr`Finished workouts show up here with every set you logged.`} action={<LinkButton href="/" variant="primary">{tr`Go to Today`}</LinkButton>} />
       ) : (
         <>
           <div className={cx("grid divide-x divide-line border-y border-line", showRatings && summary.avg !== null ? "grid-cols-3" : "grid-cols-2")}>
-            <SumStat label="Workouts · 30d" value={String(summary.workouts)} />
-            <SumStat label="Volume · 30d" value={Math.round(toDisplay(summary.volume, units)).toLocaleString()} unit={units} />
-            {showRatings && summary.avg !== null && <SumStat label="Avg score" value={String(summary.avg)} />}
+            <SumStat label={tr`Workouts · 30d`} value={String(summary.workouts)} />
+            <SumStat label={tr`Volume · 30d`} value={Math.round(toDisplay(summary.volume, units)).toLocaleString()} unit={units} />
+            {showRatings && summary.avg !== null && <SumStat label={tr`Avg score`} value={String(summary.avg)} />}
           </div>
 
           {groups.map((g) => (
@@ -83,16 +85,16 @@ export default function HistoryPage() {
                       >
                         <div className="w-10 shrink-0 text-center">
                           <div className="num text-[19px] font-bold leading-none tracking-[-0.03em]">{String(d.getDate()).padStart(2, "0")}</div>
-                          <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-dim">{d.toLocaleDateString(undefined, { weekday: "short" })}</div>
+                          <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-dim">{d.toLocaleDateString(locale(), { weekday: "short" })}</div>
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="flex min-w-0 items-center gap-2">
                             <span className="truncate text-[15.5px] font-semibold tracking-[-0.01em]">{s.name}</span>
-                            {s.is_deload && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">Deload</span>}
+                            {s.is_deload && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">{tr`Deload`}</span>}
                             {!!prs?.[s.id]?.length && <PrBadge count={new Set(prs[s.id]).size} />}
                           </p>
                           <p className="num mt-0.5 truncate text-[12.5px] text-dim">
-                            <span className="text-muted">{s.exercise_count}</span> {s.exercise_count === 1 ? "exercise" : "exercises"} · <span className="text-muted">{s.set_count}</span> {s.set_count === 1 ? "set" : "sets"}
+                            <span className="text-muted">{s.exercise_count}</span> {s.exercise_count === 1 ? tr`exercise` : tr`exercises`} · <span className="text-muted">{s.set_count}</span> {s.set_count === 1 ? tr`set` : tr`sets`}
                             {(s.volume_kg > 0 || !(s.cardio_sec ?? 0)) && (
                               <>
                                 {" "}· <span className="text-muted">{Math.round(toDisplay(s.volume_kg, units)).toLocaleString()}</span> {units}
@@ -100,15 +102,15 @@ export default function HistoryPage() {
                             )}
                             {(s.cardio_sec ?? 0) > 0 && (
                               <>
-                                {" "}· <span className="text-muted">{Math.round((s.cardio_sec ?? 0) / 60)}</span> min cardio
+                                {trx` · ${<span className="text-muted">{Math.round((s.cardio_sec ?? 0) / 60)}</span>} min cardio`}
                               </>
                             )}
                           </p>
                         </div>
                         {inProgress ? (
-                          <span className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink">Resume</span>
+                          <span className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink">{tr`Resume`}</span>
                         ) : rating ? (
-                          <div className="num min-w-[66px] shrink-0 text-right leading-none" aria-label={`Rated ${rating.score} out of 100, ${rating.label}`}>
+                          <div className="num min-w-[66px] shrink-0 text-right leading-none" aria-label={tr`Rated ${rating.score} out of 100, ${rating.label}`}>
                             <span className={cx("text-2xl font-extrabold tracking-[-0.04em]", RATING_TEXT[rating.grade])}>{rating.score}</span>
                             <span className="mt-1 block whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">{rating.label}</span>
                             <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-line" aria-hidden>

@@ -1,4 +1,6 @@
 "use client";
+import { tr, trText, locale } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { IconChevronRight } from "@/components/LineIcons";
@@ -9,12 +11,12 @@ import { getSchedule, listCheckins, voiceUrl } from "@/lib/checkins-data";
 
 /** Hairline list of a check-in's answers. */
 export function AnswerList({ answers }: { answers: Answer[] }) {
-  if (!answers.length) return <p className="text-sm text-muted">No answers.</p>;
+  if (!answers.length) return <p className="text-sm text-muted">{tr`No answers.`}</p>;
   return (
     <ul className="border-t border-line">
       {answers.map((a) => (
         <li key={a.id} className="border-b border-line py-3">
-          <p className="text-[12.5px] text-muted">{a.label}</p>
+          <p className="text-[12.5px] text-muted">{trText(a.label)}</p>
           <p className={cx("mt-0.5 whitespace-pre-wrap text-ink", a.type === "text" ? "text-[15px]" : "num text-lg font-semibold")}>{answerText(a)}</p>
         </li>
       ))}
@@ -39,13 +41,13 @@ export function VoicePlayer({ path }: { path: string }) {
           try {
             setUrl(await voiceUrl(path));
           } catch (x) {
-            setErr((x as Error).message);
+            setErr(trText((x as Error).message));
           } finally {
             setBusy(false);
           }
         }}
       >
-        ▶ {busy ? "Loading…" : "Play voice note"}
+        ▶ {busy ? tr`Loading…` : tr`Play voice note`}
       </Button>
       {err && (
         <p role="alert" className="mt-1 text-xs text-danger">
@@ -63,10 +65,10 @@ export function FeedbackList({ items, onDelete }: { items: CheckinFeedback[]; on
       {items.map((f) => (
         <li key={f.id} className="border-b border-line py-3">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="label">{new Date(f.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+            <span className="label">{new Date(f.created_at).toLocaleDateString(locale(), { day: "numeric", month: "short" })}</span>
             {onDelete && (
               <button type="button" onClick={() => onDelete(f)} className="text-xs text-dim underline underline-offset-2">
-                Delete
+                {tr`Delete`}
               </button>
             )}
           </div>
@@ -105,7 +107,7 @@ export function VoiceRecorder({ clip, onClip }: { clip: VoiceClip | null; onClip
     setErr(null);
     const type = typeof MediaRecorder !== "undefined" ? pickVoiceMime((t) => MediaRecorder.isTypeSupported(t)) : null;
     if (!type || !navigator.mediaDevices?.getUserMedia) {
-      setErr("Voice notes aren't supported in this browser.");
+      setErr(tr`Voice notes aren't supported in this browser.`);
       return;
     }
     try {
@@ -124,7 +126,7 @@ export function VoiceRecorder({ clip, onClip }: { clip: VoiceClip | null; onClip
       r.start(1000);
       setRec(r);
     } catch {
-      setErr("Microphone blocked. Allow it in your browser settings.");
+      setErr(tr`Microphone blocked. Allow it in your browser settings.`);
     }
   };
 
@@ -133,7 +135,7 @@ export function VoiceRecorder({ clip, onClip }: { clip: VoiceClip | null; onClip
       <div className="flex flex-col gap-2">
         <audio controls src={clip.url} className="w-full" />
         <Button size="sm" variant="ghost" onClick={() => (URL.revokeObjectURL(clip.url), onClip(null))}>
-          Discard voice note
+          {tr`Discard voice note`}
         </Button>
       </div>
     );
@@ -142,11 +144,11 @@ export function VoiceRecorder({ clip, onClip }: { clip: VoiceClip | null; onClip
       {rec ? (
         <Button size="sm" variant="danger" className="w-full" onClick={() => rec.stop()}>
           <span className="size-2 animate-pulse rounded-full bg-accent" aria-hidden />
-          Stop · <span className="num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>
+          {trx`Stop · ${<span className="num">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>}`}
         </Button>
       ) : (
         <Button size="sm" className="w-full" onClick={() => void start()}>
-          🎙 Record voice note
+          {tr`🎙 Record voice note`}
         </Button>
       )}
       {err && (
@@ -177,10 +179,10 @@ export function CheckinHubRow() {
     <Link href="/trainer/checkin" className="flex min-h-[68px] items-center gap-3">
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-[16px] font-semibold text-ink">
-          Check-in
-          {hot && <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-accent">{st.state === "overdue" ? "Overdue" : "Due"}</span>}
+          {tr`Check-in`}
+          {hot && <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-accent">{st.state === "overdue" ? tr`Overdue` : tr`Due`}</span>}
         </span>
-        <span className="mt-0.5 block truncate text-[12.5px] text-muted">{st ? statusText(st) : "Weekly questions for your trainer"}</span>
+        <span className="mt-0.5 block truncate text-[12.5px] text-muted">{st ? statusText(st) : tr`Weekly questions for your trainer`}</span>
       </span>
       <IconChevronRight className="size-4 text-dim" />
     </Link>

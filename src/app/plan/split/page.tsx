@@ -1,4 +1,6 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -36,7 +38,7 @@ function SplitView() {
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data || !user) return null;
   const split = data.splits.find((s) => s.id === id);
-  if (!split) return <EmptyState title="Split not found" action={<LinkButton href="/plan">Back to Plan</LinkButton>} />;
+  if (!split) return <EmptyState title={tr`Split not found`} action={<LinkButton href="/plan">{tr`Back to Plan`}</LinkButton>} />;
 
   const days = split.days.filter((d) => !d.archived_at);
   const archived = split.days.filter((d) => d.archived_at);
@@ -47,7 +49,7 @@ function SplitView() {
       await fn();
       reload();
     } catch (e) {
-      setOpError((e as Error).message);
+      setOpError(trText((e as Error).message));
     }
   };
 
@@ -65,12 +67,12 @@ function SplitView() {
     <>
       <PageHeader
         title={split.name}
-        subtitle={split.archived_at ? "Archived split" : `${days.length} workout days`}
+        subtitle={split.archived_at ? tr`Archived split` : tr`${days.length} workout days`}
         back="/plan"
         action={
           <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
             <IconPlus className="size-4" />
-            Day
+            {tr`Day`}
           </Button>
         }
       />
@@ -82,17 +84,17 @@ function SplitView() {
       )}
       {days.length === 0 ? (
         <EmptyState
-          title="No workout days yet"
-          body="Add the days in this split, e.g. Push, Pull, Legs. Days run in this order, but you can start any day any time."
+          title={tr`No workout days yet`}
+          body={tr`Add the days in this split, e.g. Push, Pull, Legs. Days run in this order, but you can start any day any time.`}
           action={
             <Button variant="primary" onClick={() => setCreating(true)}>
-              Add a day
+              {tr`Add a day`}
             </Button>
           }
         />
       ) : (
         <section>
-          <h2 className="label mb-2">Workout days</h2>
+          <h2 className="label mb-2">{tr`Workout days`}</h2>
           <ul className="border-t border-line">
             {days.map((d, i) => (
               <li key={d.id} className="flex items-center gap-1 border-b border-line py-1">
@@ -100,10 +102,10 @@ function SplitView() {
                 <Link href={`/plan/day?id=${d.id}`} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center pl-1">
                   <span className="truncate text-[17px] font-semibold tracking-[-0.01em]">{d.name}</span>
                   <span className="text-[13px] text-muted">
-                    <span className="num font-medium text-ink">{d.planned.length}</span> exercise{d.planned.length === 1 ? "" : "s"}
+                    {d.planned.length === 1 ? trx`${<span className="num font-medium text-ink">{d.planned.length}</span>} exercise` : trx`${<span className="num font-medium text-ink">{d.planned.length}</span>} exercises`}
                   </span>
                 </Link>
-                <button onClick={() => setMenu(d)} aria-label={`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-dim hover:bg-surface-2 hover:text-muted">
+                <button onClick={() => setMenu(d)} aria-label={tr`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-dim hover:bg-surface-2 hover:text-muted">
                   <IconMore />
                 </button>
               </li>
@@ -113,25 +115,24 @@ function SplitView() {
       )}
       {profile?.is_trainer && profile.trainer_mode && days.length > 0 && (
         <div className="mt-5 flex flex-col gap-2">
-          <Button onClick={() => (setSavedTemplate(null), setSaving(true))}>Save as template</Button>
+          <Button onClick={() => (setSavedTemplate(null), setSaving(true))}>{tr`Save as template`}</Button>
           {savedTemplate && (
             <p role="status" className="text-sm text-ink">
-              Saved as “{savedTemplate}”.{" "}
-              <Link href="/clients/templates" className="font-semibold text-accent underline underline-offset-2">
-                See templates
-              </Link>
+              {trx`Saved as “${savedTemplate}”. ${<Link href="/clients/templates" className="font-semibold text-accent underline underline-offset-2">
+                {tr`See templates`}
+              </Link>}`}
             </p>
           )}
         </div>
       )}
       {archived.length > 0 && (
         <section className="mt-6">
-          <h2 className="label mb-2">Archived days</h2>
+          <h2 className="label mb-2">{tr`Archived days`}</h2>
           <ul className="border-t border-line">
             {archived.map((d) => (
               <li key={d.id} className="flex min-h-14 items-center gap-2 border-b border-line">
                 <span className="min-w-0 flex-1 truncate font-medium text-muted">{d.name}</span>
-                <button onClick={() => setMenu(d)} aria-label={`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-dim hover:bg-surface-2 hover:text-muted">
+                <button onClick={() => setMenu(d)} aria-label={tr`Options for ${d.name}`} className="grid size-11 place-items-center rounded-full text-dim hover:bg-surface-2 hover:text-muted">
                   <IconMore />
                 </button>
               </li>
@@ -142,8 +143,8 @@ function SplitView() {
 
       <NameSheet
         open={creating}
-        title="New workout day"
-        cta="Add day"
+        title={tr`New workout day`}
+        cta={tr`Add day`}
         onClose={() => setCreating(false)}
         onSubmit={async (name) => {
           await createDay(ownerId(), split.id, name, split.days.length);
@@ -153,9 +154,9 @@ function SplitView() {
       />
       <NameSheet
         open={!!renaming}
-        title="Rename day"
+        title={tr`Rename day`}
         initial={renaming?.name}
-        cta="Save"
+        cta={tr`Save`}
         onClose={() => setRenaming(null)}
         onSubmit={async (name) => {
           await updateDay(renaming!.id, { name });
@@ -165,9 +166,9 @@ function SplitView() {
       />
       <NameSheet
         open={saving}
-        title="Save as template"
+        title={tr`Save as template`}
         initial={split.name}
-        cta="Save template"
+        cta={tr`Save template`}
         onClose={() => setSaving(false)}
         onSubmit={async (name) => {
           const ex = await getExercises();
@@ -184,9 +185,9 @@ function SplitView() {
         actions={
           menu
             ? [
-                { label: "Rename", onClick: () => (setRenaming(menu), setMenu(null)) },
+                { label: tr`Rename`, onClick: () => (setRenaming(menu), setMenu(null)) },
                 {
-                  label: "Duplicate",
+                  label: tr`Duplicate`,
                   onClick: () => {
                     const m = menu;
                     setMenu(null);
@@ -194,7 +195,7 @@ function SplitView() {
                   },
                 },
                 {
-                  label: menu.archived_at ? "Unarchive" : "Archive",
+                  label: menu.archived_at ? tr`Unarchive` : tr`Archive`,
                   onClick: () => {
                     const m = menu;
                     setMenu(null);
@@ -207,7 +208,7 @@ function SplitView() {
         destructive={
           menu
             ? {
-                label: "Delete day",
+                label: tr`Delete day`,
                 onConfirm: () => {
                   const m = menu;
                   setMenu(null);

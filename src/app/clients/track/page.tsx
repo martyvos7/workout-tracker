@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { BodyTrend } from "@/components/tracking/BodyTrend";
@@ -27,11 +28,11 @@ function ClientTrack() {
 
   if (loading && !data) return <Spinner />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-  if (!client) return <EmptyState title="Client not found" action={<LinkButton href="/clients">Back to Clients</LinkButton>} />;
+  if (!client) return <EmptyState title={tr`Client not found`} action={<LinkButton href="/clients">{tr`Back to Clients`}</LinkButton>} />;
 
   return (
     <>
-      <PageHeader title="Body & photos" subtitle={client.username} back={`/clients/view?id=${client.client_id}`} />
+      <PageHeader title={tr`Body & photos`} subtitle={client.username} back={`/clients/view?id=${client.client_id}`} />
       <div className="flex flex-col gap-8">
         <BodyTrend userId={client.client_id} editable={false} />
         <ClientPhotos userId={client.client_id} />
@@ -42,13 +43,13 @@ function ClientTrack() {
 
 function ClientPhotos({ userId }: { userId: string }) {
   const { data, error, loading, reload } = useLoad(() => fetchPhotos(userId), [userId]);
-  if (loading && !data) return <Spinner label="Loading photos" />;
+  if (loading && !data) return <Spinner label={tr`Loading photos`} />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data?.length)
     return (
       <section>
-        <h2 className="label mb-2 border-b border-line pb-2">Photos</h2>
-        <p className="py-8 text-center text-sm text-muted">No progress photos yet.</p>
+        <h2 className="label mb-2 border-b border-line pb-2">{tr`Photos`}</h2>
+        <p className="py-8 text-center text-sm text-muted">{tr`No progress photos yet.`}</p>
       </section>
     );
   return (

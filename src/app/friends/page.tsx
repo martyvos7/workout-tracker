@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import { Avatar } from "@/components/Avatar";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,13 +11,13 @@ import { useLoad } from "@/lib/useLoad";
 import { lastSeenText } from "@/lib/lastseen";
 
 const RESULT_TEXT: Record<string, (u: string) => string> = {
-  sent: (u) => `Request sent to ${u}.`,
-  accepted: (u) => `You're now friends with ${u}.`,
-  already_sent: (u) => `You already sent ${u} a request.`,
-  already_friends: (u) => `You're already friends with ${u}.`,
+  sent: (u) => tr`Request sent to ${u}.`,
+  accepted: (u) => tr`You're now friends with ${u}.`,
+  already_sent: (u) => tr`You already sent ${u} a request.`,
+  already_friends: (u) => tr`You're already friends with ${u}.`,
 };
 
-const label = (f: Friendship) => f.username ?? "unknown";
+const label = (f: Friendship) => f.username ?? tr`unknown`;
 
 export default function FriendsPage() {
   const { user } = useAuth();
@@ -35,7 +36,7 @@ export default function FriendsPage() {
     try {
       await fn();
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
+      setMsg({ ok: false, text: trText((e as Error).message) });
     } finally {
       setBusy(false);
       reload();
@@ -53,7 +54,7 @@ export default function FriendsPage() {
       setMsg({ ok: true, text: (RESULT_TEXT[r] ?? RESULT_TEXT.sent)(u) });
       setName("");
     } catch (err) {
-      setMsg({ ok: false, text: (err as Error).message });
+      setMsg({ ok: false, text: trText((err as Error).message) });
     } finally {
       setBusy(false);
       reload();
@@ -67,14 +68,14 @@ export default function FriendsPage() {
 
   return (
     <>
-      <PageHeader title="Friends" subtitle="See what your friends train" back="/" />
+      <PageHeader title={tr`Friends`} subtitle={tr`See what your friends train`} back="/" />
       <div className="flex flex-col gap-7">
         <section>
           <form onSubmit={send} className="flex flex-col gap-3">
-            <Field label="Add a friend">
+            <Field label={tr`Add a friend`}>
               <input
                 className={inputCls}
-                placeholder="Their username"
+                placeholder={tr`Their username`}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoCapitalize="off"
@@ -85,14 +86,14 @@ export default function FriendsPage() {
               />
             </Field>
             <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
-              Send request
+              {tr`Send request`}
             </Button>
             {msg && (
               <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-accent" : "text-sm text-danger"}>
                 {msg.text}
               </p>
             )}
-            <p className="text-xs text-dim">Friends see your exercises and reps. Your weights stay private.</p>
+            <p className="text-xs text-dim">{tr`Friends see your exercises and reps. Your weights stay private.`}</p>
           </form>
         </section>
 
@@ -101,19 +102,19 @@ export default function FriendsPage() {
         ) : error && !data ? (
           <ErrorState error={error} onRetry={reload} />
         ) : list.length === 0 ? (
-          <EmptyState title="No friends yet" body="Add someone by their username above." />
+          <EmptyState title={tr`No friends yet`} body={tr`Add someone by their username above.`} />
         ) : (
           <>
             {incoming.length > 0 && (
-              <Section title="Requests">
+              <Section title={tr`Requests`}>
                 {incoming.map((f) => (
                   <li key={f.id} className="flex min-h-16 items-center gap-2 border-b border-line">
                     <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{label(f)}</span>
                     <Button size="sm" variant="primary" disabled={busy} onClick={() => act(() => respondFriendRequest(f.id, true))}>
-                      Accept
+                      {tr`Accept`}
                     </Button>
                     <Button size="sm" disabled={busy} onClick={() => act(() => respondFriendRequest(f.id, false))}>
-                      Decline
+                      {tr`Decline`}
                     </Button>
                   </li>
                 ))}
@@ -121,7 +122,7 @@ export default function FriendsPage() {
             )}
 
             {friends.length > 0 && (
-              <Section title="Friends">
+              <Section title={tr`Friends`}>
                 {friends.map((f) => (
                   <li key={f.id} className="flex min-h-16 items-center gap-2 border-b border-line">
                     <Link href={`/friends/view?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`} className="flex min-h-14 min-w-0 flex-1 items-center gap-2.5">
@@ -134,7 +135,7 @@ export default function FriendsPage() {
                               <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
                               <span className="relative inline-flex size-2 rounded-full bg-accent" />
                             </span>
-                            Training now · {live[f.friend_id].name}
+                            {tr`Training now · ${live[f.friend_id].name}`}
                           </span>
                         )}
                         {!live?.[f.friend_id] && lastSeenText(seen?.[f.friend_id]) && (
@@ -145,7 +146,7 @@ export default function FriendsPage() {
                     </Link>
                     {MESSAGES_ENABLED && <Link
                       href={`/friends/chat?id=${f.friend_id}&u=${encodeURIComponent(label(f))}`}
-                      aria-label={`Message ${label(f)}${unread?.[f.friend_id] ? `, ${unread[f.friend_id]} unread` : ""}`}
+                      aria-label={tr`Message ${label(f)}${unread?.[f.friend_id] ? tr`, ${unread[f.friend_id]} unread` : ""}`}
                       className={cx(
                         "relative grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 active:scale-[0.98]",
                         unread?.[f.friend_id] ? "text-ink" : "text-muted",
@@ -156,20 +157,20 @@ export default function FriendsPage() {
                         <span className="num absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-bg bg-accent px-1 text-[10px] font-bold text-accent-ink">{unread[f.friend_id]}</span>
                       )}
                     </Link>}
-                    <ConfirmButton size="sm" label="Remove" confirmLabel="Confirm" onConfirm={() => act(() => removeFriendship(f.id))} />
+                    <ConfirmButton size="sm" label={tr`Remove`} confirmLabel={tr`Confirm`} onConfirm={() => act(() => removeFriendship(f.id))} />
                   </li>
                 ))}
               </Section>
             )}
 
             {outgoing.length > 0 && (
-              <Section title="Sent">
+              <Section title={tr`Sent`}>
                 {outgoing.map((f) => (
                   <li key={f.id} className="flex min-h-16 items-center gap-3 border-b border-line">
                     <span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-muted">{label(f)}</span>
-                    <span className="label">Pending</span>
+                    <span className="label">{tr`Pending`}</span>
                     <Button size="sm" disabled={busy} onClick={() => act(() => removeFriendship(f.id))}>
-                      Cancel
+                      {tr`Cancel`}
                     </Button>
                   </li>
                 ))}

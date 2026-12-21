@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fmtDate } from "@/components/Intake";
@@ -20,7 +21,7 @@ export default function IntakePage() {
   if (error && !data) {
     return (
       <>
-        <PageHeader title="Intake form" back="/trainer" />
+        <PageHeader title={tr`Intake form`} back="/trainer" />
         <ErrorState error={error} onRetry={reload} />
       </>
     );
@@ -69,7 +70,7 @@ function IntakeForm({
       setSaved(true);
       onSaved();
     } catch (x) {
-      setErr((x as Error).message);
+      setErr(trText((x as Error).message));
     } finally {
       setBusy(false);
     }
@@ -78,15 +79,15 @@ function IntakeForm({
   return (
     <>
       <PageHeader
-        title="Intake form"
-        subtitle={initial.intake ? `Updated ${fmtDate(initial.intake.updated_at)}` : "Tell your trainer about you"}
+        title={tr`Intake form`}
+        subtitle={initial.intake ? tr`Updated ${fmtDate(initial.intake.updated_at)}` : tr`Tell your trainer about you`}
         back="/trainer"
       />
       <form onSubmit={submit} className="flex flex-col gap-7" noValidate>
-        {isNew && <p className="text-[15px] leading-relaxed text-muted">A few questions so your trainer can set up the right plan. You can change your answers later.</p>}
+        {isNew && <p className="text-[15px] leading-relaxed text-muted">{tr`A few questions so your trainer can set up the right plan. You can change your answers later.`}</p>}
 
         <section>
-          <h2 className="label mb-1 border-b border-line pb-2">Goals</h2>
+          <h2 className="label mb-1 border-b border-line pb-2">{tr`Goals`}</h2>
           <ul>
             {GOALS.map((g) => (
               <li key={g.value} className="border-b border-line">
@@ -98,46 +99,46 @@ function IntakeForm({
             ))}
           </ul>
           <div className="mt-3">
-            <Field label={a.goals.includes("other") ? "Your goal, in your words" : "Anything to add? (optional)"}>
-              <textarea className={`${inputCls} min-h-20 py-3`} value={a.goal_note} maxLength={TEXT_MAX} onChange={(e) => set("goal_note", e.target.value)} placeholder="e.g. Squat 100 kg by summer" />
+            <Field label={a.goals.includes("other") ? tr`Your goal, in your words` : tr`Anything to add? (optional)`}>
+              <textarea className={`${inputCls} min-h-20 py-3`} value={a.goal_note} maxLength={TEXT_MAX} onChange={(e) => set("goal_note", e.target.value)} placeholder={tr`e.g. Squat 100 kg by summer`} />
             </Field>
           </div>
         </section>
 
         <section className="flex flex-col gap-2">
-          <h2 className="label border-b border-line pb-2">Training experience</h2>
-          <Segmented label="Training experience" value={a.experience ?? ("" as never)} onChange={(v) => set("experience", v)} options={EXPERIENCE.map((x) => ({ value: x.value, label: x.label }))} />
+          <h2 className="label border-b border-line pb-2">{tr`Training experience`}</h2>
+          <Segmented label={tr`Training experience`} value={a.experience ?? ("" as never)} onChange={(v) => set("experience", v)} options={EXPERIENCE.map((x) => ({ value: x.value, label: x.label }))} />
         </section>
 
         <section className="flex flex-col gap-2">
-          <h2 className="label border-b border-line pb-2">Equipment</h2>
-          <Segmented label="Equipment" value={a.equipment ?? ("" as never)} onChange={(v) => set("equipment", v)} options={EQUIPMENT.map((x) => ({ value: x.value, label: x.label }))} />
+          <h2 className="label border-b border-line pb-2">{tr`Equipment`}</h2>
+          <Segmented label={tr`Equipment`} value={a.equipment ?? ("" as never)} onChange={(v) => set("equipment", v)} options={EQUIPMENT.map((x) => ({ value: x.value, label: x.label }))} />
         </section>
 
         <section className="flex flex-col gap-4">
-          <h2 className="label border-b border-line pb-2">Health and food</h2>
-          <Field label="Injuries or limits (optional)">
-            <textarea className={`${inputCls} min-h-20 py-3`} value={a.injuries} maxLength={TEXT_MAX} onChange={(e) => set("injuries", e.target.value)} placeholder="e.g. Sore left shoulder on overhead press" />
+          <h2 className="label border-b border-line pb-2">{tr`Health and food`}</h2>
+          <Field label={tr`Injuries or limits (optional)`}>
+            <textarea className={`${inputCls} min-h-20 py-3`} value={a.injuries} maxLength={TEXT_MAX} onChange={(e) => set("injuries", e.target.value)} placeholder={tr`e.g. Sore left shoulder on overhead press`} />
           </Field>
-          <Field label="Food preferences and allergies (optional)">
-            <textarea className={`${inputCls} min-h-20 py-3`} value={a.food} maxLength={TEXT_MAX} onChange={(e) => set("food", e.target.value)} placeholder="e.g. Vegetarian, no nuts" />
+          <Field label={tr`Food preferences and allergies (optional)`}>
+            <textarea className={`${inputCls} min-h-20 py-3`} value={a.food} maxLength={TEXT_MAX} onChange={(e) => set("food", e.target.value)} placeholder={tr`e.g. Vegetarian, no nuts`} />
           </Field>
         </section>
 
         <section>
-          <h2 className="label mb-1 border-b border-line pb-2">Consent</h2>
+          <h2 className="label mb-1 border-b border-line pb-2">{tr`Consent`}</h2>
           <ul>
             <ConsentRow
               checked={c.coaching}
               onChange={(v) => setC((p) => ({ ...p, coaching: v }))}
-              title="My trainer may see my training, nutrition, photos and health info"
-              note="Needed to be coached."
+              title={tr`My trainer may see my training, nutrition, photos and health info`}
+              note={tr`Needed to be coached.`}
             />
             <ConsentRow
               checked={c.marketing_photos}
               onChange={(v) => setC((p) => ({ ...p, marketing_photos: v }))}
-              title="My photos may be used in marketing"
-              note="Optional. Off unless you tick it."
+              title={tr`My photos may be used in marketing`}
+              note={tr`Optional. Off unless you tick it.`}
             />
           </ul>
         </section>
@@ -149,11 +150,11 @@ function IntakeForm({
         )}
         {saved && (
           <p role="status" className="text-sm font-semibold text-accent">
-            Saved. Your trainer can see it now.
+            {tr`Saved. Your trainer can see it now.`}
           </p>
         )}
         <Button type="submit" variant="primary" size="lg" disabled={busy}>
-          {busy ? "Saving…" : isNew ? "Send to my trainer" : "Save changes"}
+          {busy ? tr`Saving…` : isNew ? tr`Send to my trainer` : tr`Save changes`}
         </Button>
       </form>
     </>

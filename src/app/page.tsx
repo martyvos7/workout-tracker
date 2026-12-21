@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText, trExercise, locale } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -55,7 +56,7 @@ export default function TodayPage() {
     try {
       await updateProfile({ deload_until: new Date(Date.now() + 7 * 86400000).toISOString() });
     } catch {
-      setStartError("Couldn't save your deload week. Check your connection and try again.");
+      setStartError(tr`Couldn't save your deload week. Check your connection and try again.`);
       return;
     }
     await start(day, true);
@@ -93,7 +94,7 @@ export default function TodayPage() {
       const id = await startSession({
         userId: user.id,
         profile,
-        name: day ? day.name : "Wing it",
+        name: day ? day.name : tr`Wing it`,
         splitId: day?.split_id ?? null,
         dayId: day?.id ?? null,
         planned: day?.planned ?? [],
@@ -102,7 +103,7 @@ export default function TodayPage() {
       });
       router.push(`/workout?id=${id}`);
     } catch (e) {
-      setStartError((e as Error).message);
+      setStartError(trText((e as Error).message));
       setStarting(null);
     }
   }
@@ -153,10 +154,10 @@ export default function TodayPage() {
             <FriendsButton />
           </div>
           <div className="text-right leading-tight">
-            <h1 className="text-[15px] font-semibold">{new Date().toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}</h1>
+            <h1 className="text-[15px] font-semibold">{new Date().toLocaleDateString(locale("en-AU"), { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}</h1>
             {trainingWeek > 0 && (
               <p className="num text-[12.5px] text-dim">
-                Week {trainingWeek} · Day {trainingDay}
+                {tr`Week ${trainingWeek} · Day ${trainingDay}`}
               </p>
             )}
           </div>
@@ -167,7 +168,7 @@ export default function TodayPage() {
       <div className="-mx-4 mb-5 flex justify-between border-b border-line px-4 pb-4" aria-hidden>
         {week.map((d) => (
           <div key={d.date.toISOString()} className="w-10 text-center">
-            <div className="text-[11px] font-semibold tracking-[0.06em] text-dim">{d.date.toLocaleDateString(undefined, { weekday: "narrow" })}</div>
+            <div className="text-[11px] font-semibold tracking-[0.06em] text-dim">{d.date.toLocaleDateString(locale(), { weekday: "narrow" })}</div>
             <div
               className={cx(
                 "num mx-auto mt-1.5 grid size-8 place-items-center rounded-full text-[13px] font-semibold",
@@ -184,10 +185,10 @@ export default function TodayPage() {
       <div className="flex flex-col">
         {active ? (
           <section>
-            <p className="label text-accent!">Workout in progress</p>
+            <p className="label text-accent!">{tr`Workout in progress`}</p>
             <p className="mt-2 text-[40px] font-extrabold leading-none tracking-[-0.04em]">{active.name}</p>
             <LinkButton href={`/workout?id=${active.id}`} variant="primary" size="lg" className="mt-5 w-full">
-              Resume workout
+              {tr`Resume workout`}
               <ArrowIcon />
             </LinkButton>
           </section>
@@ -196,20 +197,20 @@ export default function TodayPage() {
             {inDeloadWeek && (
               <div className="mb-6 flex items-center gap-3 border-b border-line pb-5">
                 <div className="min-w-0 flex-1">
-                  <p className="label text-accent!">Deload week</p>
+                  <p className="label text-accent!">{tr`Deload week`}</p>
                   <p className="mt-1 text-[13.5px] text-muted">
-                    Every workout is lighter until {new Date(deloadUntil).toLocaleDateString("en-AU", { weekday: "long" })}. 1–2 sets, 75–80% weight, 4–5 reps in reserve.
+                    {tr`Every workout is lighter until ${new Date(deloadUntil).toLocaleDateString(locale("en-AU"), { weekday: "long" })}. 1–2 sets, 75–80% weight, 4–5 reps in reserve.`}
                   </p>
                 </div>
                 <Button size="sm" onClick={() => void updateProfile({ deload_until: null }).catch(() => {})}>
-                  End early
+                  {tr`End early`}
                 </Button>
               </div>
             )}
             {!inDeloadWeek && advice && advice.level !== "none" && Date.now() > snoozedUntil && (
               <div className="mb-6 border-b border-line pb-5">
-                <p className="label text-accent!">{advice.level === "overdue" ? "Deload recommended" : "Deload suggested"}</p>
-                <p className="mt-1.5 text-[22px] font-bold leading-tight tracking-[-0.02em]">Take a deload week?</p>
+                <p className="label text-accent!">{advice.level === "overdue" ? tr`Deload recommended` : tr`Deload suggested`}</p>
+                <p className="mt-1.5 text-[22px] font-bold leading-tight tracking-[-0.02em]">{tr`Take a deload week?`}</p>
                 <ul className="mt-2.5 flex flex-col gap-1">
                   {advice.reasons.map((r) => (
                     <li key={r} className="flex items-baseline gap-2 text-[13.5px] text-muted">
@@ -218,40 +219,40 @@ export default function TodayPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2.5 text-[12.5px] leading-relaxed text-dim">1–2 sets per exercise at 75–80% weight, 4–5 reps in reserve, never to failure. 7 days, then your progress picks up right where you left off.</p>
+                <p className="mt-2.5 text-[12.5px] leading-relaxed text-dim">{tr`1–2 sets per exercise at 75–80% weight, 4–5 reps in reserve, never to failure. 7 days, then your progress picks up right where you left off.`}</p>
                 <div className="mt-3.5 grid grid-cols-2 gap-2">
                   <Button variant="primary" disabled={!!starting} onClick={() => acceptDeload(next!)}>
-                    {starting === next.id ? "Starting…" : "Start deload week"}
+                    {starting === next.id ? tr`Starting…` : tr`Start deload week`}
                   </Button>
                   <Button disabled={!!starting} onClick={declineDeload}>
-                    Not now
+                    {tr`Not now`}
                   </Button>
                 </div>
               </div>
             )}
             <div className="flex items-baseline justify-between gap-2">
               <p className="label truncate">
-                {last ? "Up next" : "Start here"} · {next.splitName}
+                {last ? tr`Up next` : tr`Start here`} · {next.splitName}
               </p>
               {nextIndex >= 0 && nextSplitDays.length > 1 && (
                 <span className="num shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-muted">
-                  Day {nextIndex + 1} of {nextSplitDays.length}
+                  {tr`Day ${nextIndex + 1} of ${nextSplitDays.length}`}
                 </span>
               )}
             </div>
             <p className="mt-2 text-[40px] font-extrabold leading-none tracking-[-0.04em]">{next.name}</p>
             <p className="num mt-2.5 text-[13px] text-muted">
-              {next.planned.length} exercise{next.planned.length === 1 ? "" : "s"}
+              {next.planned.length === 1 ? tr`${next.planned.length} exercise` : tr`${next.planned.length} exercises`}
               {nextSets > 0 && (
                 <>
                   <span className="mx-1.5 text-dim">·</span>
-                  {nextSets} sets
+                  {tr`${nextSets} sets`}
                 </>
               )}
               {lastOfNext && (
                 <>
                   <span className="mx-1.5 text-dim">·</span>
-                  Last: {fmtDate(lastOfNext.started_at)}
+                  {tr`Last: ${fmtDate(lastOfNext.started_at)}`}
                 </>
               )}
             </p>
@@ -262,7 +263,7 @@ export default function TodayPage() {
                   return (
                     <li key={p.id} className="flex min-h-11 items-center gap-3.5 border-b border-line py-2">
                       <span className="num w-4 shrink-0 text-xs font-semibold text-dim">{i + 1}</span>
-                      <span className="min-w-0 flex-1 truncate text-[15px] font-medium tracking-[-0.01em]">{exercises.find((e) => e.id === p.exercise_id)?.name ?? "Exercise"}</span>
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-medium tracking-[-0.01em]">{trExercise(exercises.find((e) => e.id === p.exercise_id)?.name) ?? tr`Exercise`}</span>
                       {w !== undefined && (
                         <span className="num shrink-0 text-[13px] text-muted">
                           <span className="font-semibold text-ink">{fmtWeight(w, profile.preferred_units, false)}</span> {profile.preferred_units}
@@ -275,30 +276,30 @@ export default function TodayPage() {
             )}
             <Button variant="primary" size="lg" className="mt-4 w-full" disabled={!!starting} onClick={() => start(next!, inDeloadWeek)}>
               {starting === next.id ? (
-                "Starting…"
+                tr`Starting…`
               ) : (
                 <>
-                  Start {next.name}
-                  {inDeloadWeek && " (deload)"}
+                  {tr`Start ${next.name}`}
+                  {inDeloadWeek && tr` (deload)`}
                   <ArrowIcon />
                 </>
               )}
             </Button>
             <Button className="mt-2.5 w-full" onClick={() => setPicker(true)} disabled={!!starting}>
-              Choose a different day
+              {tr`Choose a different day`}
             </Button>
           </section>
         ) : (
           <EmptyState
-            title="Build your first plan"
-            body="Create a training split with workout days and exercises, or just wing it."
+            title={tr`Build your first plan`}
+            body={tr`Create a training split with workout days and exercises, or just wing it.`}
             action={
               <div className="flex w-full flex-col gap-2">
                 <LinkButton href="/plan" variant="primary">
-                  Create a plan
+                  {tr`Create a plan`}
                 </LinkButton>
                 <Button onClick={() => start(null, inDeloadWeek)} disabled={!!starting}>
-                  {starting === "free" ? "Starting…" : "Wing it"}
+                  {starting === "free" ? tr`Starting…` : tr`Wing it`}
                 </Button>
               </div>
             }
@@ -316,8 +317,8 @@ export default function TodayPage() {
               </svg>
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold">{starting === "free" ? "Starting…" : "Wing it"}</span>
-              <span className="block text-[13px] text-dim">Empty workout. Add exercises as you go.</span>
+              <span className="block text-[15px] font-semibold">{starting === "free" ? tr`Starting…` : tr`Wing it`}</span>
+              <span className="block text-[13px] text-dim">{tr`Empty workout. Add exercises as you go.`}</span>
             </span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-dim" aria-hidden>
               <path d="m9 6 6 6-6 6" />
@@ -326,7 +327,7 @@ export default function TodayPage() {
         )}
         {startError && (
           <p role="alert" className="mt-3 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-            Couldn&apos;t start: {startError}
+            {tr`Couldn't start: ${startError}`}
           </p>
         )}
 
@@ -335,9 +336,9 @@ export default function TodayPage() {
         {last && (
           <section className="mt-8">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="label">Last session</p>
+              <p className="label">{tr`Last session`}</p>
               <Link href={`/history/session?id=${last.id}`} className="-my-2 py-2 text-[13px] font-semibold text-accent">
-                Details
+                {tr`Details`}
               </Link>
             </div>
             <p className="mt-2 text-lg font-bold tracking-tight">{last.name}</p>
@@ -345,19 +346,19 @@ export default function TodayPage() {
               {fmtDateLong(last.started_at)} · {relativeDays(last.started_at)}
             </p>
             <div className="mt-3 grid grid-cols-3 divide-x divide-line border-y border-line">
-              <Stat label="Exercises" value={String(last.exercise_count)} />
-              <Stat label="Sets" value={String(last.set_count)} />
-              <Stat label="Volume" value={fmtVolume(last.volume_kg, profile.preferred_units)} />
+              <Stat label={tr`Exercises`} value={String(last.exercise_count)} />
+              <Stat label={tr`Sets`} value={String(last.set_count)} />
+              <Stat label={tr`Volume`} value={fmtVolume(last.volume_kg, profile.preferred_units)} />
             </div>
           </section>
         )}
 
         {completed.length > 0 && (
           <section className="mt-8">
-            <p className="label">Recent activity</p>
+            <p className="label">{tr`Recent activity`}</p>
             <div className="mt-2 grid grid-cols-2 divide-x divide-line border-y border-line">
-              <Stat label="This week" value={String(thisWeek)} />
-              <Stat label="Last 4 weeks" value={String(last28)} />
+              <Stat label={tr`This week`} value={String(thisWeek)} />
+              <Stat label={tr`Last 4 weeks`} value={String(last28)} />
             </div>
           </section>
         )}
@@ -368,22 +369,22 @@ export default function TodayPage() {
         onClose={() => {
           setPicker(false);
           setPickDeload(null);
-        }} title="Choose a workout">
+        }} title={tr`Choose a workout`}>
         {allDays.length === 0 ? (
-          <EmptyState title="No workout days yet" action={<LinkButton href="/plan">Go to Plan</LinkButton>} />
+          <EmptyState title={tr`No workout days yet`} action={<LinkButton href="/plan">{tr`Go to Plan`}</LinkButton>} />
         ) : (
           <>
           <div className="mb-3">
             <Segmented
-              label="Workout type"
+              label={tr`Workout type`}
               value={(pickDeload ?? inDeloadWeek) ? "deload" : "normal"}
               onChange={(v) => setPickDeload(v === "deload")}
               options={[
-                { value: "normal", label: "Normal" },
-                { value: "deload", label: "Deload" },
+                { value: "normal", label: tr`Normal` },
+                { value: "deload", label: tr`Deload` },
               ]}
             />
-            {(pickDeload ?? inDeloadWeek) && <p className="mt-2 text-[12.5px] text-dim">1–2 sets per exercise at 75–80% weight, 4–5 reps in reserve. Doesn&apos;t count against your progress.</p>}
+            {(pickDeload ?? inDeloadWeek) && <p className="mt-2 text-[12.5px] text-dim">{tr`1–2 sets per exercise at 75–80% weight, 4–5 reps in reserve. Doesn't count against your progress.`}</p>}
           </div>
           <ul className="border-t border-line">
             {allDays.map((d) => (
@@ -399,7 +400,7 @@ export default function TodayPage() {
                   <span className="min-w-0">
                     <span className="block truncate text-[15px] font-semibold">{d.name}</span>
                     <span className="num block text-[13px] text-muted">
-                      {d.splitName} · {d.planned.length} exercises
+                      {tr`${d.splitName} · ${d.planned.length} exercises`}
                     </span>
                   </span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-dim" aria-hidden>

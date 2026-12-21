@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { CheckinHubRow } from "@/components/CheckinParts";
@@ -16,30 +17,30 @@ export default function TrainerPage() {
   if (!trainer)
     return (
       <>
-        <PageHeader title="Trainer" />
-        <EmptyState title="No trainer yet" body="When a trainer adds you as a client, you can message them here." />
+        <PageHeader title={tr`Trainer`} />
+        <EmptyState title={tr`No trainer yet`} body={tr`When a trainer adds you as a client, you can message them here.`} />
       </>
     );
   return (
     <>
-      <PageHeader title="Trainer" subtitle={trainer.username} />
+      <PageHeader title={tr`Trainer`} subtitle={trainer.username} />
       <div className="mb-4 flex items-center gap-3">
         <Avatar src={trainer.avatar_url} name={trainer.username} size={40} />
         <div className="min-w-0 leading-tight">
           <p className="truncate font-semibold text-ink">{trainer.username}</p>
-          <p className="text-[12.5px] text-muted">Your trainer</p>
+          <p className="text-[12.5px] text-muted">{tr`Your trainer`}</p>
         </div>
       </div>
-      <h2 className="label border-b border-line pb-2">Coaching</h2>
+      <h2 className="label border-b border-line pb-2">{tr`Coaching`}</h2>
       <ul className="mb-6">
         <IntakeLinkRow />
         <li className="border-b border-line">
           <CheckinHubRow />
         </li>
-        <HubRow href="/nutrition" title="Nutrition" body="Food log, targets and meal plan" />
-        <HubRow href="/track" title="Body & photos" body="Weight, steps, water and progress photos" />
+        <HubRow href="/nutrition" title={tr`Nutrition`} body={tr`Food log, targets and meal plan`} />
+        <HubRow href="/track" title={tr`Body & photos`} body={tr`Weight, steps, water and progress photos`} />
       </ul>
-      <h2 className="label border-b border-line pb-2">Messages</h2>
+      <h2 className="label border-b border-line pb-2">{tr`Messages`}</h2>
       <ChatView id={trainer.other_id} username={trainer.username} embedded />
     </>
   );

@@ -1,25 +1,26 @@
 /** Client intake form (ONB-3): answers shape, options, validation and consent history helpers. */
+import { tr } from "./i18n.ts";
 
 export const GOALS = [
-  { value: "lose_fat", label: "Lose fat" },
-  { value: "build_muscle", label: "Build muscle" },
-  { value: "strength", label: "Get stronger" },
-  { value: "fitness", label: "General fitness" },
-  { value: "other", label: "Something else" },
+  { value: "lose_fat", label: tr`Lose fat` },
+  { value: "build_muscle", label: tr`Build muscle` },
+  { value: "strength", label: tr`Get stronger` },
+  { value: "fitness", label: tr`General fitness` },
+  { value: "other", label: tr`Something else` },
 ] as const;
 export type Goal = (typeof GOALS)[number]["value"];
 
 export const EXPERIENCE = [
-  { value: "beginner", label: "Beginner" },
-  { value: "intermediate", label: "Intermediate" },
-  { value: "advanced", label: "Advanced" },
+  { value: "beginner", label: tr`Beginner` },
+  { value: "intermediate", label: tr`Intermediate` },
+  { value: "advanced", label: tr`Advanced` },
 ] as const;
 export type Experience = (typeof EXPERIENCE)[number]["value"];
 
 export const EQUIPMENT = [
-  { value: "full_gym", label: "Full gym" },
-  { value: "home", label: "Home gym" },
-  { value: "minimal", label: "Minimal" },
+  { value: "full_gym", label: tr`Full gym` },
+  { value: "home", label: tr`Home gym` },
+  { value: "minimal", label: tr`Minimal` },
 ] as const;
 export type Equipment = (typeof EQUIPMENT)[number]["value"];
 
@@ -73,11 +74,11 @@ export function cleanAnswers(a: IntakeAnswers): IntakeAnswers {
 
 /** First problem that blocks saving, or null when the form can be sent. */
 export function intakeError(a: IntakeAnswers, c: ConsentState): string | null {
-  if (a.goals.length === 0) return "Pick at least one goal.";
-  if (a.goals.includes("other") && !a.goal_note.trim()) return "Tell your trainer what your goal is.";
-  if (!a.experience) return "Pick your training experience.";
-  if (!a.equipment) return "Pick the equipment you have.";
-  if (!c.coaching) return "Tick the box to let your trainer see your info. It's needed for coaching.";
+  if (a.goals.length === 0) return tr`Pick at least one goal.`;
+  if (a.goals.includes("other") && !a.goal_note.trim()) return tr`Tell your trainer what your goal is.`;
+  if (!a.experience) return tr`Pick your training experience.`;
+  if (!a.equipment) return tr`Pick the equipment you have.`;
+  if (!c.coaching) return tr`Tick the box to let your trainer see your info. It's needed for coaching.`;
   return null;
 }
 

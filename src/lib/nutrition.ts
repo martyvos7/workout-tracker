@@ -2,6 +2,7 @@
  * Nutrition math (pure, no imports): per-100 g scaling, totals, label conversion,
  * Open Food Facts product parsing, plan totals and day helpers.
  */
+import { tr } from "./i18n.ts";
 
 export interface Macros {
   kcal: number;
@@ -95,10 +96,10 @@ export interface LabelInput {
  */
 export function labelToPer100(l: LabelInput): { ok: true; per100: Macros; serving_g: number | null } | { ok: false; error: string } {
   const serving = l.serving_g === null || l.serving_g === "" ? null : num(l.serving_g);
-  if (serving !== null && (serving <= 0 || serving > 5000)) return { ok: false, error: "Serving size must be between 0 and 5000 g." };
-  if (l.basis === "serving" && !serving) return { ok: false, error: "Enter the serving size in grams." };
+  if (serving !== null && (serving <= 0 || serving > 5000)) return { ok: false, error: tr`Serving size must be between 0 and 5000 g.` };
+  if (l.basis === "serving" && !serving) return { ok: false, error: tr`Enter the serving size in grams.` };
   const raw = { kcal: num(l.kcal), protein_g: num(l.protein_g), carbs_g: num(l.carbs_g), fat_g: num(l.fat_g) };
-  if (MACRO_KEYS.some((k) => raw[k] < 0)) return { ok: false, error: "Values can't be negative." };
+  if (MACRO_KEYS.some((k) => raw[k] < 0)) return { ok: false, error: tr`Values can't be negative.` };
   const f = l.basis === "serving" ? 100 / (serving as number) : 1;
   const per100: Macros = {
     kcal: round(raw.kcal * f, 1),
@@ -106,8 +107,8 @@ export function labelToPer100(l: LabelInput): { ok: true; per100: Macros; servin
     carbs_g: round(raw.carbs_g * f, 2),
     fat_g: round(raw.fat_g * f, 2),
   };
-  if (per100.kcal > 1000) return { ok: false, error: "That's over 1000 kcal per 100 g. Check the numbers." };
-  if (per100.protein_g + per100.carbs_g + per100.fat_g > 105) return { ok: false, error: "Protein, carbs and fat add up to more than 100 g per 100 g. Check the serving size." };
+  if (per100.kcal > 1000) return { ok: false, error: tr`That's over 1000 kcal per 100 g. Check the numbers.` };
+  if (per100.protein_g + per100.carbs_g + per100.fat_g > 105) return { ok: false, error: tr`Protein, carbs and fat add up to more than 100 g per 100 g. Check the serving size.` };
   return { ok: true, per100, serving_g: serving };
 }
 
@@ -312,14 +313,14 @@ export function parseGrams(s: string): number | null {
   return Number.isFinite(n) && n > 0 && n <= 5000 ? round(n, 1) : null;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = [tr`Sun`, tr`Mon`, tr`Tue`, tr`Wed`, tr`Thu`, tr`Fri`, tr`Sat`];
+const MONTHS = [tr`Jan`, tr`Feb`, tr`Mar`, tr`Apr`, tr`May`, tr`Jun`, tr`Jul`, tr`Aug`, tr`Sep`, tr`Oct`, tr`Nov`, tr`Dec`];
 
 /** "Today", "Yesterday", "Tomorrow", else "Mon 14 Dec". */
 export function dayLabel(day: string, today: string): string {
-  if (day === today) return "Today";
-  if (day === addDays(today, -1)) return "Yesterday";
-  if (day === addDays(today, 1)) return "Tomorrow";
+  if (day === today) return tr`Today`;
+  if (day === addDays(today, -1)) return tr`Yesterday`;
+  if (day === addDays(today, 1)) return tr`Tomorrow`;
   const [y, m, d] = day.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
   return `${WEEKDAYS[dt.getUTCDay()]} ${d} ${MONTHS[m - 1]}`;

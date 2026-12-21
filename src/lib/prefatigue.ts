@@ -14,6 +14,7 @@
  * Model: Epley e1RM. A fatigue of f means today's e1RM ≈ fresh e1RM × (1 − f). Each overlapping
  * hard set costs less than the one before (diminishing), capped at MAX_FATIGUE.
  */
+import { tr, trExercise } from "./i18n.ts";
 import { epley, predictReps } from "./recommend.ts";
 import type { SetTarget } from "./types.ts";
 
@@ -128,6 +129,6 @@ export function freshEquivalent(sets: SetTarget[], pct: number): SetTarget[] {
 }
 
 export function fatigueLine(info: FatigueInfo): string {
-  const who = info.after.length ? `after ${info.after.join(" and ")}` : "after other work on the same muscles";
-  return `Pre-fatigued ${who}: targets lowered about ${Math.round(info.pct * 100)}%.`;
+  const who = info.after.length ? tr`after ${info.after.map(trExercise).join(tr` and `)}` : tr`after other work on the same muscles`;
+  return tr`Pre-fatigued ${who}: targets lowered about ${Math.round(info.pct * 100)}%.`;
 }

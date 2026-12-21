@@ -1,4 +1,5 @@
 "use client";
+import { capitalize, tr, trText, trExercise } from "@/lib/i18n";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -60,16 +61,16 @@ export default function ProgressPage() {
 
   return (
     <>
-      <PageHeader title="Progress" />
+      <PageHeader title={tr`Progress`} />
       {loading && !data ? (
         <Spinner />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !lifts.length || !weeks ? (
         <EmptyState
-          title="No progress to show yet"
-          body="Finish a workout and your progress will show up here."
-          action={<LinkButton href="/" variant="primary">Go to Today</LinkButton>}
+          title={tr`No progress to show yet`}
+          body={tr`Finish a workout and your progress will show up here.`}
+          action={<LinkButton href="/" variant="primary">{tr`Go to Today`}</LinkButton>}
         />
       ) : (
         <div className="flex flex-col gap-8 pb-4">
@@ -78,22 +79,22 @@ export default function ProgressPage() {
           {/* Consistency */}
           <section>
             <div className="grid grid-cols-3 border-y border-line">
-              <Stat value={String(weeks.thisWeek)} label="This week" />
-              <Stat value={fmtNumber(weeks.avg)} label="Avg / week" />
-              <Stat value={String(weeks.streak)} label="Week streak" />
+              <Stat value={String(weeks.thisWeek)} label={tr`This week`} />
+              <Stat value={fmtNumber(weeks.avg)} label={tr`Avg / week`} />
+              <Stat value={String(weeks.streak)} label={tr`Week streak`} />
             </div>
             <WeekBars counts={weeks.bars} />
           </section>
 
           {/* Lifts */}
           <section>
-            <h2 className="label mb-2">Lifts</h2>
+            <h2 className="label mb-2">{tr`Lifts`}</h2>
             <ul className="border-t border-line">
               {shown.map((l) => (
                 <li key={l.exercise.id} className="border-b border-line">
                   <button onClick={() => setOpenId(l.exercise.id)} className="flex min-h-15 w-full items-center gap-3 py-3 text-left active:bg-surface">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{l.exercise.name}</span>
+                      <span className="block truncate font-semibold">{trExercise(l.exercise.name)}</span>
                       <span className="num mt-0.5 block truncate text-[13px] text-dim">
                         {lastLabel(l, units)} · {relativeDays(l.last.date)}
                       </span>
@@ -106,7 +107,7 @@ export default function ProgressPage() {
             </ul>
             {lifts.length > LIFTS_SHOWN && (
               <button onClick={() => setShowAll((v) => !v)} className="mt-1 min-h-11 text-sm font-semibold text-muted">
-                {showAll ? "Show less" : `Show all ${lifts.length}`}
+                {showAll ? tr`Show less` : tr`Show all ${lifts.length}`}
               </button>
             )}
           </section>
@@ -114,8 +115,8 @@ export default function ProgressPage() {
           {/* Muscles */}
           {muscles && (muscles.list.length > 0 || muscles.cardioPerWeek > 0) && (
             <section>
-              <h2 className="label mb-1">Sets per week</h2>
-              <p className="mb-3 text-xs text-dim">Working sets per muscle, last 4 weeks. Redder means more.</p>
+              <h2 className="label mb-1">{tr`Sets per week`}</h2>
+              <p className="mb-3 text-xs text-dim">{tr`Working sets per muscle, last 4 weeks. Redder means more.`}</p>
               {muscles.list.length > 0 && <MuscleMap totals={muscles.totals} weeks={4} gender={(client ? client.gender : profile?.gender) ?? "male"} />}
               <ul className="mt-3 border-t border-line">
                 {muscles.list.map((m) => (
@@ -129,7 +130,7 @@ export default function ProgressPage() {
                 ))}
                 {muscles.cardioPerWeek > 0 && (
                   <li className="flex min-h-11 items-center justify-between border-b border-line">
-                    <span className="text-[15px] font-medium">Cardio</span>
+                    <span className="text-[15px] font-medium">{tr`Cardio`}</span>
                     <span className="num text-[15px] font-semibold">
                       {muscles.cardioPerWeek} <span className="text-[13px] font-normal text-dim">min</span>
                     </span>
@@ -141,7 +142,7 @@ export default function ProgressPage() {
         </div>
       )}
 
-      <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.exercise.name ?? ""}>
+      <Sheet open={!!open} onClose={() => setOpenId(null)} title={trExercise(open?.exercise.name) ?? ""}>
         {open && <LiftDetail lift={open} units={units} />}
       </Sheet>
     </>
@@ -163,7 +164,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 function WeekBars({ counts }: { counts: number[] }) {
   const max = Math.max(1, ...counts);
   return (
-    <div className="mt-3" role="img" aria-label={`Workouts per week, last ${counts.length} weeks: ${counts.join(", ")}`}>
+    <div className="mt-3" role="img" aria-label={tr`Workouts per week, last ${counts.length} weeks: ${counts.join(", ")}`}>
       <div className="flex h-10 items-end gap-1">
         {counts.map((c, i) => (
           <span
@@ -174,8 +175,8 @@ function WeekBars({ counts }: { counts: number[] }) {
         ))}
       </div>
       <div className="mt-1 flex justify-between text-[10.5px] text-dim">
-        <span>{counts.length} weeks ago</span>
-        <span>This week</span>
+        <span>{tr`${counts.length} weeks ago`}</span>
+        <span>{tr`This week`}</span>
       </div>
     </div>
   );
@@ -188,11 +189,11 @@ function Change({ lift, units }: { lift: Lift; units: Units }) {
     lift.kind === "weight"
       ? `${fmtNumber(Math.abs(Math.round(toDisplay(c, units) * 10) / 10))} ${units}`
       : lift.kind === "reps"
-        ? `${Math.abs(c)} rep${Math.abs(c) === 1 ? "" : "s"}`
+        ? (Math.abs(c) === 1 ? tr`${Math.abs(c)} rep` : tr`${Math.abs(c)} reps`)
         : `${fmtNumber(Math.abs(Math.round(c)))} min`;
   if (Math.abs(c) < 0.05) return <span className="num shrink-0 text-[13px] font-semibold text-dim">=</span>;
   return (
-    <span className={`num shrink-0 text-[13px] font-semibold ${c > 0 ? "text-accent" : "text-dim"}`} aria-label={`${c > 0 ? "Up" : "Down"} ${text} in 6 weeks`}>
+    <span className={`num shrink-0 text-[13px] font-semibold ${c > 0 ? "text-accent" : "text-dim"}`} aria-label={tr`${c > 0 ? tr`Up` : tr`Down`} ${text} in 6 weeks`}>
       {c > 0 ? "+" : "−"}
       {text}
     </span>
@@ -203,7 +204,7 @@ function lastLabel(l: Lift, units: Units): string {
   const t = l.last.top;
   if (l.kind === "cardio") return `${fmtNumber(Math.round(l.last.value))} min`;
   if (!t) return "—";
-  if (l.kind === "reps") return `${t.reps} reps`;
+  if (l.kind === "reps") return tr`${t.reps} reps`;
   return fmtSet(t.weight_kg, t.reps, units);
 }
 
@@ -220,8 +221,8 @@ function LiftDetail({ lift, units }: { lift: Lift; units: Units }) {
     label: fmtDate(s.date),
     value: lift.kind === "weight" ? Math.round(toDisplay(s.value, units) * 10) / 10 : Math.round(s.value * 10) / 10,
   }));
-  const unit = lift.kind === "weight" ? ` ${units}` : lift.kind === "reps" ? " reps" : " min";
-  const chartLabel = lift.kind === "weight" ? "Top set" : lift.kind === "reps" ? "Best set (reps)" : "Minutes";
+  const unit = lift.kind === "weight" ? ` ${units}` : lift.kind === "reps" ? tr` reps` : " min";
+  const chartLabel = lift.kind === "weight" ? tr`Top set` : lift.kind === "reps" ? tr`Best set (reps)` : tr`Minutes`;
 
   // Bests (all time, deloads included: a best is a best).
   const all = lift.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date })));
@@ -243,18 +244,18 @@ function LiftDetail({ lift, units }: { lift: Lift; units: Units }) {
       <div className="grid grid-cols-2 border-y border-line">
         {lift.kind === "weight" ? (
           <>
-            <Stat value={heaviest ? fmtWeight(heaviest.weight_kg, units) : "—"} label={heaviest ? `Heaviest · × ${heaviest.reps}` : "Heaviest"} />
-            <Stat value={best1 ? fmtWeight(Math.round(best1.v * 2) / 2, units) : "—"} label="Est. 1 rep max" />
+            <Stat value={heaviest ? fmtWeight(heaviest.weight_kg, units) : "—"} label={heaviest ? tr`Heaviest · × ${heaviest.reps}` : tr`Heaviest`} />
+            <Stat value={best1 ? fmtWeight(Math.round(best1.v * 2) / 2, units) : "—"} label={tr`Est. 1 rep max`} />
           </>
         ) : lift.kind === "reps" ? (
           <>
-            <Stat value={mostReps ? String(mostReps.reps) : "—"} label="Most reps" />
-            <Stat value={String(lift.sessions.length)} label="Sessions" />
+            <Stat value={mostReps ? String(mostReps.reps) : "—"} label={tr`Most reps`} />
+            <Stat value={String(lift.sessions.length)} label={tr`Sessions`} />
           </>
         ) : (
           <>
-            <Stat value={`${fmtNumber(Math.round(longest))} min`} label="Longest" />
-            <Stat value={String(lift.sessions.length)} label="Sessions" />
+            <Stat value={`${fmtNumber(Math.round(longest))} min`} label={tr`Longest`} />
+            <Stat value={String(lift.sessions.length)} label={tr`Sessions`} />
           </>
         )}
       </div>
@@ -262,9 +263,9 @@ function LiftDetail({ lift, units }: { lift: Lift; units: Units }) {
       <section>
         <h3 className="label mb-2">{chartLabel}</h3>
         {points.length < 2 ? (
-          <p className="border-y border-line py-8 text-center text-sm text-muted">Log it twice to see a trend.</p>
+          <p className="border-y border-line py-8 text-center text-sm text-muted">{tr`Log it twice to see a trend.`}</p>
         ) : (
-          <div className="h-48 w-full" role="img" aria-label={`${chartLabel} over time`}>
+          <div className="h-48 w-full" role="img" aria-label={tr`${chartLabel} over time`}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
                 <XAxis dataKey="label" tick={{ fill: "var(--dim)", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={28} />
@@ -287,7 +288,7 @@ function LiftDetail({ lift, units }: { lift: Lift; units: Units }) {
       </section>
 
       <section>
-        <h3 className="label mb-2">Recent</h3>
+        <h3 className="label mb-2">{tr`Recent`}</h3>
         <ul className="border-t border-line">
           {recent.map((s) => (
             <li key={s.session_id} className="border-b border-line">
@@ -295,7 +296,7 @@ function LiftDetail({ lift, units }: { lift: Lift; units: Units }) {
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium text-dim">
                     {fmtDateLong(s.date)}
-                    {s.deload && " · Deload"}
+                    {s.deload && tr` · Deload`}
                   </span>
                   <span className="num mt-0.5 block text-[15px] font-semibold">{s.sets.map((x) => setText(x, lift.kind, units)).join(", ")}</span>
                 </span>
@@ -409,7 +410,7 @@ function buildMuscles(exercises: Exercise[], rows: ProgressRow[]) {
     for (const g of ex?.muscle_groups?.length ? ex.muscle_groups : ["other"]) totals.set(g, (totals.get(g) ?? 0) + n);
   }
   const list = [...totals.entries()]
-    .map(([g, sets]) => ({ group: g.charAt(0).toUpperCase() + g.slice(1), perWeek: Math.round((sets / 4) * 10) / 10 }))
+    .map(([g, sets]) => ({ group: capitalize(trText(g)), perWeek: Math.round((sets / 4) * 10) / 10 }))
     .sort((a, b) => b.perWeek - a.perWeek);
   return { list, totals, max: Math.max(1, ...list.map((m) => m.perWeek)), cardioPerWeek: Math.round(cardioSec / 60 / 4) };
 }

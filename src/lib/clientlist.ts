@@ -2,15 +2,16 @@
  * Clients list search and filters (BIZ-2).
  * Pure filter logic here; loadCheckinFlags reads check-in schedules and submissions for the list.
  */
+import { tr } from "./i18n.ts";
 import { checkinStatus, type CheckinSchedule, type CheckinState } from "./checkins.ts";
 
 export type ClientFilter = "all" | "review" | "overdue" | "quiet";
 
 export const CLIENT_FILTERS: { value: ClientFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "review", label: "To review" },
-  { value: "overdue", label: "Overdue" },
-  { value: "quiet", label: "Quiet" },
+  { value: "all", label: tr`All` },
+  { value: "review", label: tr`To review` },
+  { value: "overdue", label: tr`Overdue` },
+  { value: "quiet", label: tr`Quiet` },
 ];
 
 export interface CheckinFlags {

@@ -1,7 +1,9 @@
 "use client";
+import { tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { initTrainer, useActiveClient, useChatThreads } from "@/lib/trainer";
 import { touchLastSeen } from "@/lib/friends";
@@ -10,17 +12,17 @@ import { SyncBadge } from "./SyncBadge";
 import { cx, EmptyState, LinkButton, Spinner } from "./ui";
 
 const tabs = [
-  { href: "/", label: "Today", icon: IconToday },
-  { href: "/plan", label: "Plan", icon: IconPlan },
-  { href: "/progress", label: "Progress", icon: IconChart },
-  { href: "/history", label: "History", icon: IconHistory },
-  { href: "/settings", label: "Settings", icon: IconSettings },
+  { href: "/", label: tr`Today`, icon: IconToday },
+  { href: "/plan", label: tr`Plan`, icon: IconPlan },
+  { href: "/progress", label: tr`Progress`, icon: IconChart },
+  { href: "/history", label: tr`History`, icon: IconHistory },
+  { href: "/settings", label: tr`Settings`, icon: IconSettings },
 ];
 
 // Trainer mode: Clients replaces Today; Plan, Progress and History show the picked client.
 // Clients with a trainer get a Trainer tab (messages for now; later form videos, nutrition).
-const clientTabs = [...tabs.slice(0, 4), { href: "/trainer", label: "Trainer", icon: IconTrainer }, tabs[4]];
-const trainerTabs = [{ href: "/clients", label: "Clients", icon: IconClients }, { href: "/messages", label: "Messages", icon: IconMessages }, ...tabs.slice(1)];
+const clientTabs = [...tabs.slice(0, 4), { href: "/trainer", label: tr`Trainer`, icon: IconTrainer }, tabs[4]];
+const trainerTabs = [{ href: "/clients", label: tr`Clients`, icon: IconClients }, { href: "/messages", label: tr`Messages`, icon: IconMessages }, ...tabs.slice(1)];
 /** Screens that show the picked client's data in Trainer mode. */
 export const CLIENT_SCOPED = ["/plan", "/exercises", "/progress", "/history"];
 const isScoped = (path: string) => CLIENT_SCOPED.some((p) => path === p || path.startsWith(`${p}/`));
@@ -31,6 +33,8 @@ const LOCKED_TABS: string[] = [];
 
 const PUBLIC = ["/login", "/join"];
 const BARE = ["/preview"];
+
+const noSubscribe = () => () => {};
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, user, configured, profile } = useAuth();
@@ -75,12 +79,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [userId]);
 
+  // The server only knows English, so text waits for the browser, which knows the chosen language.
+  const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
+  if (!inBrowser) return <div className="min-h-dvh" />;
+
   if (!configured) {
     return (
       <main className="mx-auto max-w-lg p-6">
-        <h1 className="mb-2 text-2xl font-bold">Setup needed</h1>
+        <h1 className="mb-2 text-2xl font-bold">{tr`Setup needed`}</h1>
         <p className="text-muted">
-          Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (see README) and rebuild.
+          {trx`Set ${<code>NEXT_PUBLIC_SUPABASE_URL</code>} and ${<code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>} (see README) and rebuild.`}
         </p>
       </main>
     );
@@ -96,11 +104,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {pickClient ? (
           <div className="pt-safe pt-16">
             <EmptyState
-              title="Pick a client first"
-              body="In Trainer mode, Plan, Progress and History show the client you pick."
+              title={tr`Pick a client first`}
+              body={tr`In Trainer mode, Plan, Progress and History show the client you pick.`}
               action={
                 <LinkButton href="/clients" variant="primary">
-                  Choose a client
+                  {tr`Choose a client`}
                 </LinkButton>
               }
             />
@@ -112,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <DailyNote />
       {!isWorkout && !isChat && <SyncBadge />}
       {!isWorkout && !isChat && (
-        <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
+        <nav aria-label={tr`Main`} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
           <ul className={cx("mx-auto grid max-w-2xl", navTabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
             {navTabs.map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
@@ -131,7 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={t.href}
                     aria-current={active ? "page" : undefined}
-                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
+                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 font-medium", navTabs.length === 6 && t.label.length > 10 ? "text-[9px]" : "text-[10.5px]", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
                   >
                     <span className="relative">
                       <t.icon />

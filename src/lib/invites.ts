@@ -1,4 +1,5 @@
 /** Client invite links (ONB-1): pure helpers. Database calls live in onboarding-api.ts. */
+import { tr } from "./i18n.ts";
 
 export interface ClientInvite {
   id: string;
@@ -26,11 +27,11 @@ export function inviteStatus(inv: Pick<ClientInvite, "used_by" | "used_at" | "ex
 /** "Expires in 13 days", "Expires today", "Expired", "Used". */
 export function inviteStatusText(inv: Pick<ClientInvite, "used_by" | "used_at" | "expires_at">, now: Date = new Date()): string {
   const s = inviteStatus(inv, now);
-  if (s === "used") return "Used";
-  if (s === "expired") return "Expired";
+  if (s === "used") return tr`Used`;
+  if (s === "expired") return tr`Expired`;
   const days = Math.floor((new Date(inv.expires_at).getTime() - now.getTime()) / 86400000);
-  if (days <= 0) return "Expires today";
-  return days === 1 ? "Expires in 1 day" : `Expires in ${days} days`;
+  if (days <= 0) return tr`Expires today`;
+  return days === 1 ? tr`Expires in 1 day` : tr`Expires in ${days} days`;
 }
 
 /** Open invites first (newest first), then used/expired. */

@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { listFriendships, MESSAGES_ENABLED, unreadMessageCounts } from "@/lib/friends";
@@ -23,7 +24,7 @@ export function FriendsButton() {
   return (
     <Link
       href="/friends"
-      aria-label={incoming ? `Friends, ${incoming} new` : "Friends"}
+      aria-label={incoming ? tr`Friends, ${incoming} new` : tr`Friends`}
       className="relative grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface-2 text-muted transition active:scale-95"
     >
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

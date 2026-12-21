@@ -5,6 +5,7 @@
  *  2. Ops are replayed in order. Upserts use client-generated UUIDs, so retries are idempotent.
  *  3. Only a confirmed server response removes an op. Status is never "saved" before that.
  */
+import { tr } from "./i18n.ts";
 import { useSyncExternalStore } from "react";
 import { outboxGet, outboxSet } from "./localdb";
 import { isNetworkError, sb } from "./supabase";
@@ -76,7 +77,7 @@ export async function initSync(uid: string | null) {
 
 export function enqueue(table: Table, kind: "upsert" | "delete", id: string, row?: Record<string, unknown>) {
   return locked(async () => {
-    if (!userId) throw new Error("Not signed in");
+    if (!userId) throw new Error(tr`Not signed in`);
     const ops = await read();
     const key = `${table}:${id}`;
     const op: OutboxOp = { key, table, kind, id, row, queuedAt: Date.now() };

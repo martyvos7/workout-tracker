@@ -1,10 +1,11 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { PhotoCompare } from "@/components/tracking/PhotoCompare";
 import { PhotoTimeline } from "@/components/tracking/PhotoTimeline";
 import { cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { addPhoto, dayKey, deletePhoto, fetchPhotos, POSES, type Pose, type ProgressPhoto } from "@/lib/tracking";
+import { addPhoto, dayKey, deletePhoto, fetchPhotos, POSES, poseLabel, type Pose, type ProgressPhoto } from "@/lib/tracking";
 import { useLoad } from "@/lib/useLoad";
 
 /** Progress photos: add front/side/back, see them by date, compare two dates. Only you and your trainer can see them. */
@@ -12,7 +13,7 @@ export default function PhotosPage() {
   const { user } = useAuth();
   return (
     <>
-      <PageHeader title="Photos" subtitle="Only you and your trainer see these" back="/track" />
+      <PageHeader title={tr`Photos`} subtitle={tr`Only you and your trainer see these`} back="/track" />
       {!user ? <Spinner /> : <Photos userId={user.id} />}
     </>
   );
@@ -34,9 +35,9 @@ function Photos({ userId }: { userId: string }) {
     try {
       const p = await addPhoto(userId, file, pose, day);
       setData((cur) => [p, ...(cur ?? [])]);
-      setMsg({ ok: true, text: "Photo saved." });
+      setMsg({ ok: true, text: tr`Photo saved.` });
     } catch (e) {
-      setMsg({ ok: false, text: `Couldn't save the photo: ${(e as Error).message}` });
+      setMsg({ ok: false, text: tr`Couldn't save the photo: ${trText((e as Error).message)}` });
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -51,9 +52,9 @@ function Photos({ userId }: { userId: string }) {
   return (
     <div className="flex flex-col gap-7">
       <section className="flex flex-col gap-3">
-        <h2 className="label border-b border-line pb-2">Add a photo</h2>
-        <Segmented label="Pose" value={pose} onChange={setPose} options={POSES} />
-        <Field label="Date">
+        <h2 className="label border-b border-line pb-2">{tr`Add a photo`}</h2>
+        <Segmented label={tr`Pose`} value={pose} onChange={setPose} options={POSES} />
+        <Field label={tr`Date`}>
           <input className={inputCls} type="date" max={today} value={day} onChange={(e) => e.target.value && e.target.value <= today && setDay(e.target.value)} />
         </Field>
         <label
@@ -62,7 +63,7 @@ function Photos({ userId }: { userId: string }) {
             busy && "pointer-events-none opacity-60",
           )}
         >
-          {busy ? "Saving…" : `Take or choose ${pose} photo`}
+          {busy ? tr`Saving…` : tr`Take or choose photo: ${poseLabel(pose)}`}
           <input ref={input} type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => void upload(e.target.files?.[0])} />
         </label>
         {msg && (
@@ -77,7 +78,7 @@ function Photos({ userId }: { userId: string }) {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data?.length ? (
-        <EmptyState title="No photos yet" body="Take a front, side and back photo in the same light every few weeks. Changes are easier to see than on the scale." />
+        <EmptyState title={tr`No photos yet`} body={tr`Take a front, side and back photo in the same light every few weeks. Changes are easier to see than on the scale.`} />
       ) : (
         <>
           <PhotoCompare photos={data} />

@@ -9,6 +9,7 @@
  *   signedPhotoUrl(path)            -> expiring (1 h) URL for a private photo
  * RLS lets a client read their own rows and a trainer read their clients' rows.
  */
+import { tr } from "./i18n.ts";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { sb } from "./supabase";
 import {
@@ -62,7 +63,7 @@ export async function signedPhotoUrl(path: string, expiresIn = SIGNED_TTL_S): Pr
   const hit = urlCache.get(path);
   if (hit && hit.until > Date.now()) return hit.url;
   const { data, error } = await sb().storage.from(PHOTO_BUCKET).createSignedUrl(path, expiresIn);
-  if (error || !data?.signedUrl) throw new Error(error?.message ?? "Couldn't load the photo.");
+  if (error || !data?.signedUrl) throw new Error(error?.message ?? tr`Couldn't load the photo.`);
   urlCache.set(path, { url: data.signedUrl, until: Date.now() + (expiresIn - 300) * 1000 });
   return data.signedUrl;
 }
@@ -212,7 +213,7 @@ export async function resizePhoto(file: Blob, max = PHOTO_MAX_PX, quality = PHOT
       await img.decode();
     } catch {
       URL.revokeObjectURL(url);
-      throw new Error("That file isn't a photo we can read.");
+      throw new Error(tr`That file isn't a photo we can read.`);
     }
     source = img;
     w = img.naturalWidth;
@@ -225,10 +226,10 @@ export async function resizePhoto(file: Blob, max = PHOTO_MAX_PX, quality = PHOT
     canvas.width = size.width;
     canvas.height = size.height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Couldn't process the photo.");
+    if (!ctx) throw new Error(tr`Couldn't process the photo.`);
     ctx.drawImage(source, 0, 0, size.width, size.height);
     const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", quality));
-    if (!blob) throw new Error("Couldn't process the photo.");
+    if (!blob) throw new Error(tr`Couldn't process the photo.`);
     return blob;
   } finally {
     cleanup();

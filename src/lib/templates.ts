@@ -4,6 +4,7 @@
  * The server copies it into a client's account (assign_template), so these shapes must match
  * the SQL in supabase/migrations/20261222000210_program_templates.sql.
  */
+import { tr } from "./i18n.ts";
 import type { ProgressionMode } from "./types";
 
 export const TEMPLATE_VERSION = 1;
@@ -77,7 +78,7 @@ function normExercise(x: Partial<Record<keyof TemplateExercise, unknown>>): Temp
   const cue = typeof x.coach_cue === "string" ? x.coach_cue.trim().slice(0, 280) : "";
   return {
     exercise_id: x.exercise_id,
-    exercise_name: typeof x.exercise_name === "string" && x.exercise_name.trim() ? x.exercise_name.trim().slice(0, 120) : "Exercise",
+    exercise_name: typeof x.exercise_name === "string" && x.exercise_name.trim() ? x.exercise_name.trim().slice(0, 120) : tr`Exercise`,
     target_sets: clampInt(x.target_sets, 1, 20, 3),
     min_reps: min,
     max_reps: max,
@@ -98,7 +99,7 @@ export function snapshotSplit(split: SplitInput, exerciseName: (id: string) => s
     .sort((a, b) => a.sort_order - b.sort_order)
     .slice(0, MAX_DAYS)
     .map((d) => ({
-      name: d.name.trim().slice(0, 80) || "Day",
+      name: d.name.trim().slice(0, 80) || tr`Day`,
       exercises: [...d.planned]
         .sort((a, b) => a.sort_order - b.sort_order)
         .slice(0, MAX_EXERCISES)
@@ -119,7 +120,7 @@ export function parseTemplateData(raw: unknown): TemplateData {
       const dd = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;
       const ex = Array.isArray(dd.exercises) ? dd.exercises : [];
       return {
-        name: typeof dd.name === "string" && dd.name.trim() ? dd.name.trim() : `Day ${i + 1}`,
+        name: typeof dd.name === "string" && dd.name.trim() ? dd.name.trim() : tr`Day ${i + 1}`,
         exercises: ex
           .slice(0, MAX_EXERCISES)
           .map((x) => normExercise((x && typeof x === "object" ? x : {}) as Record<string, unknown>))
@@ -132,7 +133,7 @@ export function parseTemplateData(raw: unknown): TemplateData {
 /** "3 days · 14 exercises". */
 export function templateSummary(data: TemplateData): string {
   const ex = data.days.reduce((a, d) => a + d.exercises.length, 0);
-  return `${data.days.length} day${data.days.length === 1 ? "" : "s"} · ${ex} exercise${ex === 1 ? "" : "s"}`;
+  return data.days.length === 1 ? ex === 1 ? tr`${data.days.length} day · ${ex} exercise` : tr`${data.days.length} day · ${ex} exercises` : ex === 1 ? tr`${data.days.length} days · ${ex} exercise` : tr`${data.days.length} days · ${ex} exercises`;
 }
 
 /** "3 × 8–12" or "5 × 5". */

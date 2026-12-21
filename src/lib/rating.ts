@@ -6,6 +6,7 @@
  * Skipped exercises score 0. The session score is the average, graded harshly.
  * Cardio (time-based bouts, no weight/reps) has no targets or progress semantics and is ignored.
  */
+import { tr } from "./i18n.ts";
 import { freshEquivalent } from "./prefatigue.ts";
 
 export interface RateSet {
@@ -82,12 +83,12 @@ export function isCardioExercise(ex: RateExercise): boolean {
 }
 
 export function gradeFor(score: number): { grade: Grade; label: string } {
-  if (score >= 94) return { grade: "S", label: "Beast mode" };
-  if (score >= 84) return { grade: "A", label: "Strong" };
-  if (score >= 70) return { grade: "B", label: "Solid" };
-  if (score >= 56) return { grade: "C", label: "Average" };
-  if (score >= 40) return { grade: "D", label: "Under par" };
-  return { grade: "F", label: "Off day" };
+  if (score >= 94) return { grade: "S", label: tr`Beast mode` };
+  if (score >= 84) return { grade: "A", label: tr`Strong` };
+  if (score >= 70) return { grade: "B", label: tr`Solid` };
+  if (score >= 56) return { grade: "C", label: tr`Average` };
+  if (score >= 40) return { grade: "D", label: tr`Under par` };
+  return { grade: "F", label: tr`Off day` };
 }
 
 function targetScore(ex: RateExercise, done: RateSet[]): { pts: number; hit: number; total: number } {

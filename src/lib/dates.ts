@@ -1,17 +1,18 @@
+import { tr, locale } from "./i18n.ts";
 export function fmtDate(iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }): string {
-  return new Date(iso).toLocaleDateString(undefined, opts);
+  return new Date(iso).toLocaleDateString(locale(), opts);
 }
 
 export function fmtDateLong(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
 export function relativeDays(iso: string): string {
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  if (d <= 0) return "today";
-  if (d === 1) return "yesterday";
-  if (d < 7) return `${d} days ago`;
-  if (d < 14) return "last week";
+  if (d <= 0) return tr`today`;
+  if (d === 1) return tr`yesterday`;
+  if (d < 7) return tr`${d} days ago`;
+  if (d < 14) return tr`last week`;
   return fmtDate(iso);
 }
 

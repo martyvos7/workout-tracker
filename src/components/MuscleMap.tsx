@@ -1,4 +1,5 @@
 "use client";
+import { tr } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import Body, { type ExtendedBodyPart, type Slug } from "react-muscle-highlighter";
 import { fmtNumber } from "@/lib/units";
@@ -24,9 +25,9 @@ const REGIONS: Record<string, Slug[]> = {
 };
 
 const LABEL: Partial<Record<Slug, string>> = {
-  chest: "Chest", deltoids: "Shoulders", triceps: "Triceps", biceps: "Biceps", forearm: "Forearms",
-  "upper-back": "Back", trapezius: "Traps", "lower-back": "Lower back", abs: "Abs", obliques: "Obliques",
-  gluteal: "Glutes", quadriceps: "Quads", hamstring: "Hamstrings", calves: "Calves", adductors: "Adductors",
+  chest: tr`Chest`, deltoids: tr`Shoulders`, triceps: tr`Triceps`, biceps: tr`Biceps`, forearm: tr`Forearms`,
+  "upper-back": tr`Back|muscle`, trapezius: tr`Traps`, "lower-back": tr`Lower back`, abs: tr`Abs`, obliques: tr`Obliques`,
+  gluteal: tr`Glutes`, quadriceps: tr`Quads`, hamstring: tr`Hamstrings`, calves: tr`Calves`, adductors: tr`Adductors`,
 };
 
 /** Dim ember to bright SCARSPLIT red. Weekly working-set bands: 1–3, 4–7, 8–11, 12–15, 16+. */
@@ -68,15 +69,15 @@ export function MuscleMap({ totals, weeks, gender }: { totals: Map<string, numbe
   };
 
   return (
-    <section aria-label="Muscle heat map">
+    <section aria-label={tr`Muscle heat map`}>
       <div className="grid grid-cols-2 gap-2 [&_svg]:h-auto [&_svg]:w-full">
         <figure className="flex flex-col items-center">
           <Body {...common} side="front" />
-          <figcaption className="label mt-1">Front</figcaption>
+          <figcaption className="label mt-1">{tr`Front`}</figcaption>
         </figure>
         <figure className="flex flex-col items-center">
           <Body {...common} side="back" />
-          <figcaption className="label mt-1">Back</figcaption>
+          <figcaption className="label mt-1">{tr`Back|view`}</figcaption>
         </figure>
       </div>
       <p aria-live="polite" className="mt-3 min-h-5 text-center text-sm">
@@ -84,19 +85,19 @@ export function MuscleMap({ totals, weeks, gender }: { totals: Map<string, numbe
           <>
             <span className="font-semibold">{sel.name}</span>{" "}
             <span className="num text-muted">
-              · {sel.sets} sets · {fmtNumber(Math.round((sel.sets / weeks) * 10) / 10)}/week
+              {tr`· ${sel.sets} sets · ${fmtNumber(Math.round((sel.sets / weeks) * 10) / 10)}/week`}
             </span>
           </>
         ) : (
-          <span className="text-dim">Tap a muscle for its sets</span>
+          <span className="text-dim">{tr`Tap a muscle for its sets`}</span>
         )}
       </p>
       <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-dim">
-        <span>Less</span>
+        <span>{tr`Less`}</span>
         {[UNTRAINED, ...HEAT].map((c) => (
           <span key={c} className="h-2.5 w-6 rounded-sm" style={{ background: c }} />
         ))}
-        <span>More</span>
+        <span>{tr`More`}</span>
       </div>
     </section>
   );

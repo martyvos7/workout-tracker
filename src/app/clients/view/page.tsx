@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -19,9 +20,9 @@ export default function ClientViewPage() {
 }
 
 const LINKS = [
-  { href: "/plan", title: "Plan", body: "Edit splits, days, exercises, sets and reps" },
-  { href: "/progress", title: "Progress", body: "Weights, lifts and muscles" },
-  { href: "/history", title: "History", body: "Every workout with weights; tap to edit" },
+  { href: "/plan", title: tr`Plan`, body: tr`Edit splits, days, exercises, sets and reps` },
+  { href: "/progress", title: tr`Progress`, body: tr`Weights, lifts and muscles` },
+  { href: "/history", title: tr`History`, body: tr`Every workout with weights; tap to edit` },
 ];
 
 function ClientView() {
@@ -42,7 +43,7 @@ function ClientView() {
 
   if (loading && !data) return <Spinner />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
-  if (!client || !user) return <EmptyState title="Client not found" action={<LinkButton href="/clients">Back to Clients</LinkButton>} />;
+  if (!client || !user) return <EmptyState title={tr`Client not found`} action={<LinkButton href="/clients">{tr`Back to Clients`}</LinkButton>} />;
 
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,10 +52,10 @@ function ClientView() {
     setBusy(true);
     try {
       await setClientPassword(client.client_id, password);
-      setMsg({ ok: true, text: `Password changed. Tell ${client.username} the new one.` });
+      setMsg({ ok: true, text: tr`Password changed. Tell ${client.username} the new one.` });
       setPassword("");
     } catch (x) {
-      setMsg({ ok: false, text: (x as Error).message });
+      setMsg({ ok: false, text: trText((x as Error).message) });
     } finally {
       setBusy(false);
     }
@@ -67,7 +68,7 @@ function ClientView() {
       setActiveClient(null);
       router.replace("/clients");
     } catch (x) {
-      setMsg({ ok: false, text: (x as Error).message });
+      setMsg({ ok: false, text: trText((x as Error).message) });
     }
   };
 
@@ -77,8 +78,8 @@ function ClientView() {
       <div className="flex flex-col gap-7">
         <section>
           <div className="grid grid-cols-2 border-y border-line">
-            <Stat value={client.workouts_7d} label="This week" />
-            <Stat value={client.workouts_28d} label="Last 4 weeks" className="border-l border-line pl-4" />
+            <Stat value={client.workouts_7d} label={tr`This week`} />
+            <Stat value={client.workouts_28d} label={tr`Last 4 weeks`} className="border-l border-line pl-4" />
           </div>
           {client.live_since && (
             <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-accent">
@@ -86,13 +87,13 @@ function ClientView() {
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
                 <span className="relative inline-flex size-2 rounded-full bg-accent" />
               </span>
-              Live now
+              {tr`Live now`}
             </p>
           )}
         </section>
 
         <LinkButton href={chatHref(client.client_id, client.username)} variant="primary" className="w-full">
-          Message {client.username}
+          {tr`Message ${client.username}`}
         </LinkButton>
 
         <section>
@@ -112,13 +113,13 @@ function ClientView() {
         </section>
 
         <section>
-          <h2 className="label border-b border-line pb-2">Coaching</h2>
+          <h2 className="label border-b border-line pb-2">{tr`Coaching`}</h2>
           <ul>
             <li className="border-b border-line">
               <Link href={`/clients/intake?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">Intake</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">Goals, experience, injuries, food, consent</span>
+                  <span className="block text-[16px] font-semibold text-ink">{tr`Intake`}</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Goals, experience, injuries, food, consent`}</span>
                 </span>
                 <IconChevronRight className="size-4 text-dim" />
               </Link>
@@ -126,8 +127,8 @@ function ClientView() {
             <li className="border-b border-line">
               <Link href={`/clients/nutrition?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">Nutrition</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">Targets, meal plan and food log</span>
+                  <span className="block text-[16px] font-semibold text-ink">{tr`Nutrition`}</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Targets, meal plan and food log`}</span>
                 </span>
                 <IconChevronRight className="size-4 text-dim" />
               </Link>
@@ -135,8 +136,8 @@ function ClientView() {
             <li className="border-b border-line">
               <Link href={`/clients/templates?client=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">Give a template</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">Add one of your saved programs to their plan</span>
+                  <span className="block text-[16px] font-semibold text-ink">{tr`Give a template`}</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Add one of your saved programs to their plan`}</span>
                 </span>
                 <IconChevronRight className="size-4 text-dim" />
               </Link>
@@ -144,26 +145,26 @@ function ClientView() {
             <li className="border-b border-line">
               <Link href={`/clients/track?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">Body &amp; photos</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">Weight trend, steps, water and progress photos</span>
+                  <span className="block text-[16px] font-semibold text-ink">{tr`Body & photos`}</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Weight trend, steps, water and progress photos`}</span>
                 </span>
                 <IconChevronRight className="size-4 text-dim" />
               </Link>
             </li>
             <li className="border-b border-line">
-              <LinkRow href={`/clients/checkins?id=${client.client_id}`} title="Check-ins" body="Form, schedule and answers to review" />
+              <LinkRow href={`/clients/checkins?id=${client.client_id}`} title={tr`Check-ins`} body={tr`Form, schedule and answers to review`} />
             </li>
           </ul>
         </section>
 
         <section>
-          <h2 className="label mb-3 border-b border-line pb-2">Account</h2>
+          <h2 className="label mb-3 border-b border-line pb-2">{tr`Account`}</h2>
           <form onSubmit={changePassword} className="flex flex-col gap-3">
-            <Field label={`New password for ${client.username}`}>
+            <Field label={tr`New password for ${client.username}`}>
               <input className={inputCls} type="text" value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} />
             </Field>
             <Button type="submit" disabled={busy || !password}>
-              Set new password
+              {tr`Set new password`}
             </Button>
           </form>
           {msg && (
@@ -172,8 +173,8 @@ function ClientView() {
             </p>
           )}
           <div className="mt-6 flex flex-col gap-2">
-            <ConfirmButton label="Remove client" confirmLabel={`Tap again: remove ${client.username}`} onConfirm={() => void remove()} />
-            <p className="text-xs text-dim">Their account and workouts stay; you just stop seeing them.</p>
+            <ConfirmButton label={tr`Remove client`} confirmLabel={tr`Tap again: remove ${client.username}`} onConfirm={() => void remove()} />
+            <p className="text-xs text-dim">{tr`Their account and workouts stay; you just stop seeing them.`}</p>
           </div>
         </section>
       </div>
