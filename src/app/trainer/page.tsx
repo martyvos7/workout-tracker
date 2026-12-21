@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { CheckinHubRow } from "@/components/CheckinParts";
 import { ChatView } from "@/components/ChatView";
 import { IntakeLinkRow } from "@/components/Intake";
 import { IconChevronRight } from "@/components/LineIcons";
@@ -40,6 +41,8 @@ export default function TrainerPage() {
             </span>
             <IconChevronRight className="size-4 text-dim" />
           </Link>
+        <li className="border-b border-line">
+          <CheckinHubRow />
         </li>
       </ul>
       <h2 className="label border-b border-line pb-2">Messages</h2>

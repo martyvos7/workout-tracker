@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { LinkRow } from "@/components/CheckinParts";
 import { IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -139,6 +140,9 @@ function ClientView() {
                 </span>
                 <IconChevronRight className="size-4 text-dim" />
               </Link>
+            </li>
+            <li className="border-b border-line">
+              <LinkRow href={`/clients/checkins?id=${client.client_id}`} title="Check-ins" body="Form, schedule and answers to review" />
             </li>
           </ul>
         </section>
