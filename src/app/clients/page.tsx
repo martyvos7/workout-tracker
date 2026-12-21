@@ -6,13 +6,15 @@ import { Avatar } from "@/components/Avatar";
 import { IconChevronRight, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { ago, createClient, listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
+import { lastSeenText } from "@/lib/lastseen";
+import { ago, clientsLastSeen, createClient, listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientsPage() {
   const { user } = useAuth();
   const router = useRouter();
   const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const { data: seen } = useLoad(() => clientsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
 
@@ -74,6 +76,9 @@ export default function ClientsPage() {
                     <span className="mt-0.5 block truncate text-[12.5px] text-muted">
                       {ago(c.last_workout_at)} · <span className="num">{c.workouts_7d}</span> this week
                     </span>
+                  )}
+                  {!c.live_since && lastSeenText(seen?.[c.client_id]) && (
+                    <span className="mt-0.5 block truncate text-[12px] text-dim">{lastSeenText(seen?.[c.client_id])}</span>
                   )}
                 </span>
                 <IconChevronRight className="size-4 text-dim" />

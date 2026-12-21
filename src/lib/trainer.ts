@@ -94,6 +94,12 @@ export async function removeLink(clientId: string, trainerIdArg: string) {
   must(await sb().from("trainer_clients").delete().eq("trainer_id", trainerIdArg).eq("client_id", clientId).select());
 }
 
+/** When each client last had the app open: client id -> ISO time. */
+export async function clientsLastSeen(): Promise<Record<string, string>> {
+  const rows = must<{ client_id: string; last_seen_at: string }[]>(await sb().rpc("trainer_clients_last_seen")) ?? [];
+  return Object.fromEntries(rows.map((r) => [r.client_id, r.last_seen_at]));
+}
+
 export async function myTrainer(): Promise<{ trainer_id: string; username: string; linked_at: string } | null> {
   const rows = must<{ trainer_id: string; username: string; linked_at: string }[]>(await sb().rpc("my_trainer")) ?? [];
   return rows[0] ?? null;

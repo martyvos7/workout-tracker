@@ -5,7 +5,8 @@ import { Suspense, useEffect, useState } from "react";
 import { IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { ago, listClients, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
+import { lastSeenText } from "@/lib/lastseen";
+import { ago, clientsLastSeen, listClients, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientViewPage() {
@@ -28,6 +29,7 @@ function ClientView() {
   const router = useRouter();
   const active = useActiveClient();
   const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const { data: seen } = useLoad(() => clientsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
   const client = data?.find((c) => c.client_id === id) ?? null;
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,7 +72,7 @@ function ClientView() {
 
   return (
     <>
-      <PageHeader title={client.username} subtitle={ago(client.last_workout_at)} back="/clients" />
+      <PageHeader title={client.username} subtitle={[ago(client.last_workout_at), client.live_since ? null : lastSeenText(seen?.[client.client_id])].filter(Boolean).join(" · ")} back="/clients" />
       <div className="flex flex-col gap-7">
         <section>
           <div className="grid grid-cols-2 border-y border-line">
