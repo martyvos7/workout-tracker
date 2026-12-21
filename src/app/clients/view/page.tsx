@@ -6,7 +6,7 @@ import { IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { lastSeenText } from "@/lib/lastseen";
-import { ago, clientsLastSeen, listClients, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
+import { ago, chatHref, clientsLastSeen, listClients, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientViewPage() {
@@ -89,6 +89,10 @@ function ClientView() {
             </p>
           )}
         </section>
+
+        <LinkButton href={chatHref(client.client_id, client.username)} variant="primary" className="w-full">
+          Message {client.username}
+        </LinkButton>
 
         <section>
           <ul className="border-t border-line">

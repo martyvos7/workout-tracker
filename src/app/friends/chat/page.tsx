@@ -6,11 +6,11 @@ import { IconChevronLeft, IconHeart, IconSend } from "@/components/LineIcons";
 import { Avatar } from "@/components/Avatar";
 import { cx, ErrorState, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, useFriendAvatars, MESSAGES_ENABLED } from "@/lib/friends";
-import { EmptyState, LinkButton } from "@/components/ui";
+import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage } from "@/lib/friends";
+import { chatThreads, type ChatThread } from "@/lib/trainer";
 
+/** Trainer <-> client chat (friends can't message any more, martyn 2026-12-21). */
 export default function ChatPage() {
-  if (!MESSAGES_ENABLED) return <EmptyState title="Messages are off" body="Messaging is turned off for now." action={<LinkButton href="/friends">Back to Friends</LinkButton>} />;
   return (
     <Suspense fallback={<Spinner />}>
       <Chat />
@@ -31,8 +31,12 @@ function Chat() {
   const params = useSearchParams();
   const id = params.get("id") ?? "";
   const username = params.get("u") || "Friend";
-  const { user } = useAuth();
-  const avatars = useFriendAvatars();
+  const { user, profile } = useAuth();
+  const [thread, setThread] = useState<ChatThread | null>(null);
+  useEffect(() => {
+    chatThreads().then((t) => setThread(t.find((x) => x.other_id === id) ?? null), () => {});
+  }, [id]);
+  const back = profile?.trainer_mode ? "/messages" : "/";
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [text, setText] = useState("");
@@ -141,14 +145,16 @@ function Chat() {
     <div className="flex min-h-dvh flex-col">
       <header className="pt-safe sticky top-0 z-20 -mx-4 border-b border-line bg-bg px-4">
         <div className="flex min-h-16 items-center gap-2 py-2">
-          <Link href="/friends" aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
+          <Link href={back} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
             <IconChevronLeft className="size-6" />
           </Link>
-          {id && <Avatar src={avatars[id]} name={username} size={34} />}
+          {id && <Avatar src={thread?.avatar_url} name={username} size={34} />}
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-[-0.02em]">{username}</h1>
-          <Link href={`/friends/view?id=${id}&u=${encodeURIComponent(username)}`} className="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-muted">
-            Workouts
-          </Link>
+          {thread?.role === "client" && (
+            <Link href={`/clients/view?id=${id}`} className="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-muted">
+              Client
+            </Link>
+          )}
         </div>
       </header>
 

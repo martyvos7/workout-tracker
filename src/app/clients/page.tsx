@@ -7,13 +7,15 @@ import { IconChevronRight, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { lastSeenText } from "@/lib/lastseen";
-import { ago, clientsLastSeen, createClient, listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
+import { ago, clientsLastSeen, useChatThreads, createClient, listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientsPage() {
   const { user } = useAuth();
   const router = useRouter();
   const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const threads = useChatThreads();
+  const unread = Object.fromEntries((threads ?? []).map((t) => [t.other_id, t.unread]));
   const { data: seen } = useLoad(() => clientsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
@@ -81,6 +83,11 @@ export default function ClientsPage() {
                     <span className="mt-0.5 block truncate text-[12px] text-dim">{lastSeenText(seen?.[c.client_id])}</span>
                   )}
                 </span>
+                {unread[c.client_id] > 0 && (
+                  <span aria-label={`${unread[c.client_id]} unread messages`} className="num grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">
+                    {unread[c.client_id]}
+                  </span>
+                )}
                 <IconChevronRight className="size-4 text-dim" />
               </button>
             </li>

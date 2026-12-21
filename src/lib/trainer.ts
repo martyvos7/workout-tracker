@@ -4,7 +4,7 @@
  * A trainer picks a client; Plan, Progress and History then read and write that client's data
  * (RLS allows it only for linked clients). Everything else stays on the trainer's own account.
  */
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { setDataOwner } from "./data";
 import { sb } from "./supabase";
 
@@ -98,6 +98,43 @@ export async function removeLink(clientId: string, trainerIdArg: string) {
 export async function clientsLastSeen(): Promise<Record<string, string>> {
   const rows = must<{ client_id: string; last_seen_at: string }[]>(await sb().rpc("trainer_clients_last_seen")) ?? [];
   return Object.fromEntries(rows.map((r) => [r.client_id, r.last_seen_at]));
+}
+
+/** Messaging is trainer <-> client only. One row per person I can message, newest chat first. */
+export interface ChatThread {
+  other_id: string;
+  username: string;
+  avatar_url: string | null;
+  role: "client" | "trainer";
+  last_body: string | null;
+  last_at: string | null;
+  last_mine: boolean | null;
+  unread: number;
+}
+export async function chatThreads(): Promise<ChatThread[]> {
+  return must<ChatThread[]>(await sb().rpc("chat_threads")) ?? [];
+}
+
+/** Chat link for a person (the chat screen lives at /friends/chat). */
+export const chatHref = (id: string, username: string) => `/friends/chat?id=${id}&u=${encodeURIComponent(username)}`;
+
+/** Polls my chat threads (for unread badges). */
+export function useChatThreads(pollMs = 15000): ChatThread[] | null {
+  const [rows, setRows] = useState<ChatThread[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      chatThreads().then((r) => alive && setRows(r), () => {});
+    };
+    load();
+    const iv = setInterval(load, pollMs);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+    };
+  }, [pollMs]);
+  return rows;
 }
 
 export async function myTrainer(): Promise<{ trainer_id: string; username: string; linked_at: string } | null> {

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
+import { TrainerChatButton } from "@/components/TrainerChatButton";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
@@ -153,7 +154,8 @@ export default function TodayPage() {
       <header className="pt-safe sticky top-0 z-20 -mx-4 mb-4 bg-bg px-4">
         <div className="flex min-h-16 items-center gap-3 pb-2 pt-3">
           <Logo align="start" className="[&>span:first-child]:text-[26px]" />
-          <div className="ml-auto">
+          <div className="ml-auto flex gap-2">
+            <TrainerChatButton />
             <FriendsButton />
           </div>
           <div className="text-right leading-tight">

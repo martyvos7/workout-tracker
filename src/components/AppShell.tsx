@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { initTrainer, useActiveClient } from "@/lib/trainer";
+import { initTrainer, useActiveClient, useChatThreads } from "@/lib/trainer";
 import { DailyNote } from "./DailyNote";
 import { SyncBadge } from "./SyncBadge";
 import { cx, EmptyState, LinkButton, Spinner } from "./ui";
@@ -17,7 +17,7 @@ const tabs = [
 ];
 
 // Trainer mode: Clients replaces Today; Plan, Progress and History show the picked client.
-const trainerTabs = [{ href: "/clients", label: "Clients", icon: IconClients }, ...tabs.slice(1)];
+const trainerTabs = [{ href: "/clients", label: "Clients", icon: IconClients }, { href: "/messages", label: "Messages", icon: IconMessages }, ...tabs.slice(1)];
 /** Screens that show the picked client's data in Trainer mode. */
 export const CLIENT_SCOPED = ["/plan", "/exercises", "/progress", "/history"];
 const isScoped = (path: string) => CLIENT_SCOPED.some((p) => path === p || path.startsWith(`${p}/`));
@@ -92,7 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {!isWorkout && !isChat && <SyncBadge />}
       {!isWorkout && !isChat && (
         <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
-          <ul className="mx-auto grid max-w-2xl grid-cols-5">
+          <ul className={cx("mx-auto grid max-w-2xl", trainerMode ? "grid-cols-6" : "grid-cols-5")}>
             {(trainerMode ? trainerTabs : tabs).map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
               if (LOCKED_TABS.includes(t.href)) {
@@ -112,7 +112,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     aria-current={active ? "page" : undefined}
                     className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
                   >
-                    <t.icon />
+                    <span className="relative">
+                      <t.icon />
+                      {t.href === "/messages" && <UnreadDot />}
+                    </span>
                     {t.label}
                   </Link>
                 </li>
@@ -130,6 +133,20 @@ function IconToday() {
   return (
     <svg {...svg}>
       <path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11" />
+    </svg>
+  );
+}
+/** Unread messages badge on the trainer's Messages tab. */
+function UnreadDot() {
+  const threads = useChatThreads();
+  const n = (threads ?? []).reduce((a, t) => a + t.unread, 0);
+  if (!n) return null;
+  return <span className="num absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold leading-none text-accent-ink">{n}</span>;
+}
+function IconMessages() {
+  return (
+    <svg {...svg}>
+      <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z" />
     </svg>
   );
 }
