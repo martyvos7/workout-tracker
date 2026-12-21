@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { CheckinHubRow } from "@/components/CheckinParts";
-import { IconChevronRight } from "@/components/LineIcons";
 import { ChatView } from "@/components/ChatView";
 import { IntakeLinkRow } from "@/components/Intake";
 import { IconChevronRight } from "@/components/LineIcons";
@@ -35,27 +34,27 @@ export default function TrainerPage() {
       <ul className="mb-6">
         <IntakeLinkRow />
         <li className="border-b border-line">
-          <Link href="/track" className="flex min-h-[60px] items-center gap-3">
-            <span className="min-w-0 flex-1">
-              <span className="block text-[16px] font-semibold text-ink">Body &amp; photos</span>
-              <span className="mt-0.5 block truncate text-[12.5px] text-muted">Weight, steps, water and progress photos</span>
-            </span>
-            <IconChevronRight className="size-4 text-dim" />
-          </Link>
-        <li className="border-b border-line">
           <CheckinHubRow />
-        <li className="border-b border-line">
-          <Link href="/nutrition" className="flex min-h-[60px] items-center gap-3">
-            <span className="min-w-0 flex-1">
-              <span className="block text-[16px] font-semibold text-ink">Nutrition</span>
-              <span className="mt-0.5 block truncate text-[12.5px] text-muted">Food log, targets and meal plan</span>
-            </span>
-            <IconChevronRight className="size-4 text-dim" />
-          </Link>
         </li>
+        <HubRow href="/nutrition" title="Nutrition" body="Food log, targets and meal plan" />
+        <HubRow href="/track" title="Body & photos" body="Weight, steps, water and progress photos" />
       </ul>
       <h2 className="label border-b border-line pb-2">Messages</h2>
       <ChatView id={trainer.other_id} username={trainer.username} embedded />
     </>
+  );
+}
+
+function HubRow({ href, title, body }: { href: string; title: string; body: string }) {
+  return (
+    <li className="border-b border-line">
+      <Link href={href} className="flex min-h-[60px] items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold text-ink">{title}</span>
+          <span className="mt-0.5 block truncate text-[12.5px] text-muted">{body}</span>
+        </span>
+        <IconChevronRight className="size-4 text-dim" />
+      </Link>
+    </li>
   );
 }
