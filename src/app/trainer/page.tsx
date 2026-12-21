@@ -1,5 +1,6 @@
 "use client";
 import { Avatar } from "@/components/Avatar";
+import { CheckinHubRow } from "@/components/CheckinParts";
 import { ChatView } from "@/components/ChatView";
 import { EmptyState, PageHeader, Spinner } from "@/components/ui";
 import { useChatThreads } from "@/lib/trainer";
@@ -26,6 +27,12 @@ export default function TrainerPage() {
           <p className="text-[12.5px] text-muted">Your trainer</p>
         </div>
       </div>
+      <h2 className="label border-b border-line pb-2">Coaching</h2>
+      <ul className="mb-6">
+        <li className="border-b border-line">
+          <CheckinHubRow />
+        </li>
+      </ul>
       <h2 className="label border-b border-line pb-2">Messages</h2>
       <ChatView id={trainer.other_id} username={trainer.username} embedded />
     </>

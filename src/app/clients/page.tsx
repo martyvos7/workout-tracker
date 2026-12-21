@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LinkRow } from "@/components/CheckinParts";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -94,6 +95,12 @@ export default function ClientsPage() {
           ))}
         </ul>
       )}
+      <h2 className="label mt-8 border-b border-line pb-2">Coaching</h2>
+      <ul>
+        <li className="border-b border-line">
+          <LinkRow href="/clients/forms" title="Check-in forms" body="Questions your clients answer" />
+        </li>
+      </ul>
       <p className="mt-6 text-xs text-dim">
         Logging your own workouts?{" "}
         <Link href="/settings" className="underline underline-offset-2">
