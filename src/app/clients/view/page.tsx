@@ -111,6 +111,21 @@ function ClientView() {
         </section>
 
         <section>
+          <h2 className="label border-b border-line pb-2">Coaching</h2>
+          <ul>
+            <li className="border-b border-line">
+              <Link href={`/clients/track?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] font-semibold text-ink">Body &amp; photos</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">Weight trend, steps, water and progress photos</span>
+                </span>
+                <IconChevronRight className="size-4 text-dim" />
+              </Link>
+            </li>
+          </ul>
+        </section>
+
+        <section>
           <h2 className="label mb-3 border-b border-line pb-2">Account</h2>
           <form onSubmit={changePassword} className="flex flex-col gap-3">
             <Field label={`New password for ${client.username}`}>
