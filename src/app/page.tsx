@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
+import { TodayBody } from "@/components/tracking/TodayBody";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
@@ -333,6 +334,8 @@ export default function TodayPage() {
             Couldn&apos;t start: {startError}
           </p>
         )}
+
+        {user && !(profile.is_trainer && profile.trainer_mode) && <TodayBody userId={user.id} />}
 
         {last && (
           <section className="mt-8">
