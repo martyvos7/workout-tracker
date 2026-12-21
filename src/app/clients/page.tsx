@@ -104,6 +104,13 @@ export default function ClientsPage() {
           ))}
         </ul>
       )}
+      <Link href="/clients/templates" className="mt-6 flex min-h-14 items-center gap-3 border-y border-line">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold text-ink">Templates</span>
+          <span className="block truncate text-[12.5px] text-muted">Saved programs to give to clients</span>
+        </span>
+        <IconChevronRight className="size-4 text-dim" />
+      </Link>
       <p className="mt-6 text-xs text-dim">
         Logging your own workouts?{" "}
         <Link href="/settings" className="underline underline-offset-2">

@@ -122,6 +122,15 @@ function ClientView() {
                 <IconChevronRight className="size-4 text-dim" />
               </Link>
             </li>
+            <li className="border-b border-line">
+              <Link href={`/clients/templates?client=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] font-semibold text-ink">Give a template</span>
+                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">Add one of your saved programs to their plan</span>
+                </span>
+                <IconChevronRight className="size-4 text-dim" />
+              </Link>
+            </li>
           </ul>
         </section>
 

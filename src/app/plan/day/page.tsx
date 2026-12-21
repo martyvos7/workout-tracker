@@ -5,7 +5,7 @@ import { ExercisePicker } from "@/components/ExercisePicker";
 import { ReorderButtons } from "@/components/RowActions";
 import { Stepper } from "@/components/Stepper";
 import { IconChevronRight, IconPlus, IconSwap } from "@/components/LineIcons";
-import { Button, ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getExercises, getPlanTree, ownerId, viewingClient } from "@/lib/data";
 import { addPlanned, deletePlanned, prescriptionSchema, reorder, replacePlanned, updatePlanned } from "@/lib/plans";
@@ -13,6 +13,8 @@ import type { Exercise, PlannedExercise, ProgressionMode, Units } from "@/lib/ty
 import { displayStep, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { startSession } from "@/lib/workout";
+import { TrainerMediaEditor } from "@/components/CoachMedia";
+import { cleanCue, CUE_MAX, type WithCue } from "@/lib/coaching";
 
 export default function DayPage() {
   return (
@@ -35,6 +37,7 @@ function DayView() {
   const [replacing, setReplacing] = useState<PlannedExercise | null>(null);
   const [opError, setOpError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [media, setMedia] = useState<Exercise | null>(null);
 
   if (loading && !data) return <Spinner />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
@@ -46,6 +49,8 @@ function DayView() {
   const exById = new Map(data.exercises.map((e) => [e.id, e]));
   const planned = day.planned;
   const units = profile.preferred_units;
+  // Trainers write cues (on a client's plan, or their own when they have a trainer account).
+  const canCoach = viewingClient() || !!profile.is_trainer;
 
   const run = async (fn: () => Promise<unknown>) => {
     setOpError(null);
@@ -144,6 +149,7 @@ function DayView() {
                       {!ex?.reps_only && <span className="text-dim">{` · +${fmtWeight(p.increment_kg, units)}`}</span>}
                     </span>
                     )}
+                    {(p as WithCue).coach_cue && <span className="truncate text-[13px] text-dim">“{(p as WithCue).coach_cue}”</span>}
                   </button>
                   <button
                     type="button"
@@ -197,6 +203,16 @@ function DayView() {
             repsOnly={!!exById.get(editing.exercise_id)?.reps_only}
             cardio={exById.get(editing.exercise_id)?.cardio_metrics != null}
             units={units}
+            canCoach={canCoach}
+            onMedia={
+              canCoach && exById.get(editing.exercise_id)
+                ? () => {
+                    const ex = exById.get(editing.exercise_id)!;
+                    setEditing(null);
+                    setMedia(ex);
+                  }
+                : undefined
+            }
             onSave={async (patch) => {
               await updatePlanned(editing.id, patch);
               setEditing(null);
@@ -215,6 +231,10 @@ function DayView() {
           />
         )}
       </Sheet>
+
+      <Sheet open={!!media} onClose={() => setMedia(null)} title={media ? `${media.name}: form video` : ""}>
+        {media && <TrainerMediaEditor trainerId={user.id} exerciseId={media.id} exerciseName={media.name} />}
+      </Sheet>
     </>
   );
 }
@@ -223,7 +243,28 @@ function modeLabel(m: ProgressionMode) {
   return m === "double" ? "Double progression" : m === "fixed" ? "Fixed reps" : "Manual";
 }
 
-function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onReplace, onRemove }: { p: PlannedExercise; units: Units; repsOnly: boolean; cardio: boolean; onSave: (patch: Partial<PlannedExercise>) => Promise<void>; onReplace: () => void; onRemove: () => void }) {
+function PrescriptionForm({
+  p,
+  units,
+  repsOnly,
+  cardio,
+  canCoach,
+  onMedia,
+  onSave,
+  onReplace,
+  onRemove,
+}: {
+  p: PlannedExercise;
+  units: Units;
+  repsOnly: boolean;
+  cardio: boolean;
+  canCoach: boolean;
+  onMedia?: () => void;
+  onSave: (patch: Partial<PlannedExercise & WithCue>) => Promise<void>;
+  onReplace: () => void;
+  onRemove: () => void;
+}) {
+  const [cue, setCue] = useState((p as WithCue).coach_cue ?? "");
   const [v, setV] = useState({
     target_sets: p.target_sets,
     min_reps: p.min_reps,
@@ -248,9 +289,15 @@ function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onReplace, onRem
     };
     const parsed = prescriptionSchema.safeParse(candidate);
     if (!parsed.success) return setErr(parsed.error.issues[0].message);
+    let coach: { coach_cue?: string | null } = {};
+    try {
+      if (canCoach) coach = { coach_cue: cleanCue(cue) };
+    } catch (e) {
+      return setErr((e as Error).message);
+    }
     setBusy(true);
     try {
-      await onSave(parsed.data);
+      await onSave({ ...parsed.data, ...coach });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -258,10 +305,24 @@ function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onReplace, onRem
     }
   };
 
+  const coachFields = canCoach && (
+    <div className="flex flex-col gap-2">
+      <Field label="Coach cue" hint="Shown under the exercise during the workout.">
+        <input className={inputCls} value={cue} onChange={(e) => setCue(e.target.value)} maxLength={CUE_MAX} placeholder="e.g. Pause one second at the bottom" />
+      </Field>
+      {onMedia && (
+        <Button size="sm" variant="ghost" className="self-start" onClick={onMedia}>
+          Form video for all clients
+        </Button>
+      )}
+    </div>
+  );
+
   if (cardio)
     return (
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted">Cardio is logged once: how long you went plus the machine&apos;s numbers (speed, incline, distance…). No sets and no overload targets.</p>
+        {coachFields}
         {err && (
           <p role="alert" className="text-sm text-danger">
             {err}
@@ -336,6 +397,7 @@ function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onReplace, onRem
           </div>
         </>
       )}
+      {coachFields}
       {err && (
         <p role="alert" className="text-sm text-danger">
           {err}

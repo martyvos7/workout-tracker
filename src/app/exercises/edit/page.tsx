@@ -8,6 +8,9 @@ import { exerciseSchema, removeExercise, saveExercise } from "@/lib/plans";
 import type { Exercise, Units } from "@/lib/types";
 import { fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
+import { CoachLine, TrainerMediaEditor } from "@/components/CoachMedia";
+import { setExerciseVideo } from "@/lib/coach";
+import { cleanVideoUrl, linkSource, type WithVideo } from "@/lib/coaching";
 
 const METRIC_NAME = { distance: "distance (km)", speed: "speed (km/h)", incline: "incline (%)", level: "level" } as const;
 
@@ -31,8 +34,30 @@ function EditExercise() {
   if (!user || !profile) return null;
   const ex = id ? data?.find((e) => e.id === id) : null;
   if (id && !ex) return <EmptyState title="Exercise not found" action={<LinkButton href="/exercises">Back to library</LinkButton>} />;
-  if (ex && !ex.is_custom) return <BuiltIn ex={ex} units={profile.preferred_units} />;
-  return <ExerciseForm key={ex?.id ?? "new"} ex={ex ?? null} userId={ownerId()} units={profile.preferred_units} />;
+  // Trainer accounts set their own form video and cue on any exercise; their clients see it.
+  const coach = ex && profile.is_trainer ? <CoachSection trainerId={user.id} exerciseId={ex.id} exerciseName={ex.name} /> : null;
+  if (ex && !ex.is_custom)
+    return (
+      <>
+        <BuiltIn ex={ex} units={profile.preferred_units} />
+        {coach}
+      </>
+    );
+  return (
+    <>
+      <ExerciseForm key={ex?.id ?? "new"} ex={ex ?? null} userId={ownerId()} units={profile.preferred_units} />
+      {coach}
+    </>
+  );
+}
+
+function CoachSection({ trainerId, exerciseId, exerciseName }: { trainerId: string; exerciseId: string; exerciseName: string }) {
+  return (
+    <section className="mt-8">
+      <h2 className="label mb-2">Coaching</h2>
+      <TrainerMediaEditor trainerId={trainerId} exerciseId={exerciseId} exerciseName={exerciseName} />
+    </section>
+  );
 }
 
 function BuiltIn({ ex, units }: { ex: Exercise; units: Units }) {
@@ -87,6 +112,8 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
   const [instructions, setInstructions] = useState(ex?.instructions ?? "");
   const [rest, setRest] = useState(ex?.default_rest_seconds != null ? String(ex.default_rest_seconds) : "");
   const [inc, setInc] = useState(ex?.default_increment_kg != null ? String(toDisplay(ex.default_increment_kg, units)) : "");
+  const oldVideo = (ex as (Exercise & WithVideo) | null)?.video_url ?? "";
+  const [video, setVideo] = useState(oldVideo);
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,9 +137,16 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
     };
     const parsed = exerciseSchema.safeParse(values);
     if (!parsed.success) return setErr(parsed.error.issues[0].message);
+    let videoUrl: string | null;
+    try {
+      videoUrl = cleanVideoUrl(video);
+    } catch (x) {
+      return setErr((x as Error).message);
+    }
     setBusy(true);
     try {
-      await saveExercise(userId, ex?.id ?? null, parsed.data);
+      const saved = await saveExercise(userId, ex?.id ?? null, parsed.data);
+      if ((videoUrl ?? "") !== oldVideo) await setExerciseVideo(saved.id, videoUrl ?? "");
       router.push("/exercises");
     } catch (x) {
       setErr((x as Error).message);
@@ -192,6 +226,10 @@ function ExerciseForm({ ex, userId, units }: { ex: Exercise | null; userId: stri
         <Field label="Instructions (optional)">
           <textarea className={`${inputCls} min-h-24 py-3`} value={instructions} onChange={(e) => setInstructions(e.target.value)} maxLength={2000} placeholder="Seat height, grip, cues…" />
         </Field>
+        <Field label="Form video link (optional)" hint="YouTube plays in the workout. Other links open in a new tab.">
+          <input className={inputCls} value={video} onChange={(e) => setVideo(e.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={500} placeholder="https://youtu.be/…" />
+        </Field>
+        {linkSource(video) && <CoachLine cue={null} video={linkSource(video)} title={name || "Form video"} className="-mt-2" />}
         {err && (
           <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
             {err}

@@ -6,7 +6,8 @@ import { ActionsSheet, NameSheet, ReorderButtons } from "@/components/RowActions
 import { IconMore, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getPlanTree, ownerId, type PlanTree } from "@/lib/data";
+import { getExercises, getPlanTree, ownerId, type PlanTree } from "@/lib/data";
+import { saveSplitAsTemplate } from "@/lib/templates-api";
 import { createDay, deleteDay, duplicateDay, reorder, updateDay } from "@/lib/plans";
 import { useLoad } from "@/lib/useLoad";
 
@@ -22,12 +23,14 @@ export default function SplitPage() {
 
 function SplitView() {
   const id = useSearchParams().get("id");
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { data, error, loading, stale, reload } = useLoad(() => getPlanTree(), [user?.id]);
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<Day | null>(null);
   const [renaming, setRenaming] = useState<Day | null>(null);
   const [opError, setOpError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
 
   if (loading && !data) return <Spinner />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
@@ -108,6 +111,19 @@ function SplitView() {
           </ul>
         </section>
       )}
+      {profile?.is_trainer && profile.trainer_mode && days.length > 0 && (
+        <div className="mt-5 flex flex-col gap-2">
+          <Button onClick={() => (setSavedTemplate(null), setSaving(true))}>Save as template</Button>
+          {savedTemplate && (
+            <p role="status" className="text-sm text-ink">
+              Saved as “{savedTemplate}”.{" "}
+              <Link href="/clients/templates" className="font-semibold text-accent underline underline-offset-2">
+                See templates
+              </Link>
+            </p>
+          )}
+        </div>
+      )}
       {archived.length > 0 && (
         <section className="mt-6">
           <h2 className="label mb-2">Archived days</h2>
@@ -145,6 +161,20 @@ function SplitView() {
           await updateDay(renaming!.id, { name });
           setRenaming(null);
           reload();
+        }}
+      />
+      <NameSheet
+        open={saving}
+        title="Save as template"
+        initial={split.name}
+        cta="Save template"
+        onClose={() => setSaving(false)}
+        onSubmit={async (name) => {
+          const ex = await getExercises();
+          const names = new Map(ex.data.map((e) => [e.id, e.name]));
+          const t = await saveSplitAsTemplate(user.id, name, split, (eid) => names.get(eid));
+          setSaving(false);
+          setSavedTemplate(t.name);
         }}
       />
       <ActionsSheet
