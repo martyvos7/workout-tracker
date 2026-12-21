@@ -9,6 +9,8 @@ import { IconChevronRight, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { lastSeenText } from "@/lib/lastseen";
+import { CLIENT_FILTERS, filterClients, filterCounts, type CheckinFlags, type ClientFilter } from "@/lib/clientlist";
+import { loadCheckinFlags } from "@/lib/clientlist-data";
 import { ago, clientsLastSeen, useChatThreads, createClient, listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
@@ -24,11 +26,21 @@ export default function ClientsPage() {
   const [created, setCreated] = useState<string | null>(null);
 
   const open = (c: ClientOverview) => {
-    setActiveClient({ id: c.client_id, username: c.username, gender: c.gender });
+    setActiveClient({
+      id: c.client_id,
+      username: c.username,
+      gender: c.gender,
+    });
     router.push(`/clients/view?id=${c.client_id}`);
   };
 
   const list = data ?? [];
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<ClientFilter>("all");
+  const ids = list.map((c) => c.client_id).join(",");
+  const { data: flags } = useLoad(() => loadCheckinFlags(ids ? ids.split(",") : []).catch(() => ({}) as Record<string, CheckinFlags>), [ids]);
+  const counts = filterCounts(list, flags ?? {});
+  const shown = filterClients(list, query, filter, flags ?? {});
 
   return (
     <>
@@ -70,40 +82,67 @@ export default function ClientsPage() {
           }
         />
       ) : (
-        <ul className="border-t border-line">
-          {list.map((c) => (
-            <li key={c.client_id} className="border-b border-line">
-              <button type="button" onClick={() => open(c)} className="flex min-h-[72px] w-full items-center gap-3 text-left">
-                <Avatar src={c.avatar_url} name={c.username} size={44} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-semibold text-ink">{c.username}</span>
-                  {c.live_since ? (
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
-                      <span className="relative flex size-2">
-                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
-                        <span className="relative inline-flex size-2 rounded-full bg-accent" />
+        <>
+          {list.length > 3 && (
+            <input
+              type="search"
+              className={`${inputCls} mb-3`}
+              placeholder="Search clients"
+              aria-label="Search clients"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          )}
+          <div className="mb-3">
+            <Segmented
+              label="Filter clients"
+              value={filter}
+              onChange={setFilter}
+              options={CLIENT_FILTERS.map((f) => ({
+                value: f.value,
+                label: f.value === "all" ? f.label : `${f.label} ${counts[f.value]}`,
+              }))}
+            />
+          </div>
+          {shown.length === 0 && <p className="py-8 text-center text-sm text-muted">No clients match.</p>}
+          <ul className="border-t border-line">
+            {shown.map((c) => (
+              <li key={c.client_id} className="border-b border-line">
+                <button type="button" onClick={() => open(c)} className="flex min-h-[72px] w-full items-center gap-3 text-left">
+                  <Avatar src={c.avatar_url} name={c.username} size={44} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[16px] font-semibold text-ink">{c.username}</span>
+                    {c.live_since ? (
+                      <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
+                        <span className="relative flex size-2">
+                          <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
+                          <span className="relative inline-flex size-2 rounded-full bg-accent" />
+                        </span>
+                        Training now
                       </span>
-                      Training now
-                    </span>
-                  ) : (
-                    <span className="mt-0.5 block truncate text-[12.5px] text-muted">
-                      {ago(c.last_workout_at)} · <span className="num">{c.workouts_7d}</span> this week
-                    </span>
-                  )}
-                  {!c.live_since && lastSeenText(seen?.[c.client_id]) && (
-                    <span className="mt-0.5 block truncate text-[12px] text-dim">{lastSeenText(seen?.[c.client_id])}</span>
-                  )}
-                </span>
-                {unread[c.client_id] > 0 && (
-                  <span aria-label={`${unread[c.client_id]} unread messages`} className="num grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">
-                    {unread[c.client_id]}
+                    ) : (
+                      <span className="mt-0.5 block truncate text-[12.5px] text-muted">
+                        {ago(c.last_workout_at)} · <span className="num">{c.workouts_7d}</span> this week
+                      </span>
+                    )}
+                    {!c.live_since && lastSeenText(seen?.[c.client_id]) && <span className="mt-0.5 block truncate text-[12px] text-dim">{lastSeenText(seen?.[c.client_id])}</span>}
                   </span>
-                )}
-                <IconChevronRight className="size-4 text-dim" />
-              </button>
-            </li>
-          ))}
-        </ul>
+                  {(flags?.[c.client_id]?.toReview ?? 0) > 0 && <span className="rounded-full border border-accent px-2 py-0.5 text-[11px] font-semibold text-accent">Check-in</span>}
+                  {flags?.[c.client_id]?.state === "overdue" && <span className="text-[11px] font-semibold text-danger">Overdue</span>}
+                  {unread[c.client_id] > 0 && (
+                    <span aria-label={`${unread[c.client_id]} unread messages`} className="num grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">
+                      {unread[c.client_id]}
+                    </span>
+                  )}
+                  <IconChevronRight className="size-4 text-dim" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <Link href="/clients/templates" className="mt-6 flex min-h-14 items-center gap-3 border-y border-line">
         <span className="min-w-0 flex-1">
@@ -125,7 +164,14 @@ export default function ClientsPage() {
         </Link>
       </p>
 
-      <Sheet open={inviting} onClose={() => { setInviting(false); reload(); }} title="Invite a client">
+      <Sheet
+        open={inviting}
+        onClose={() => {
+          setInviting(false);
+          reload();
+        }}
+        title="Invite a client"
+      >
         <InvitesPanel />
       </Sheet>
 
