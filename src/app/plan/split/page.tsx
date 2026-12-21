@@ -6,7 +6,7 @@ import { ActionsSheet, NameSheet, ReorderButtons } from "@/components/RowActions
 import { IconMore, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getPlanTree, type PlanTree } from "@/lib/data";
+import { getPlanTree, ownerId, type PlanTree } from "@/lib/data";
 import { createDay, deleteDay, duplicateDay, reorder, updateDay } from "@/lib/plans";
 import { useLoad } from "@/lib/useLoad";
 
@@ -130,7 +130,7 @@ function SplitView() {
         cta="Add day"
         onClose={() => setCreating(false)}
         onSubmit={async (name) => {
-          await createDay(user.id, split.id, name, split.days.length);
+          await createDay(ownerId(), split.id, name, split.days.length);
           setCreating(false);
           reload();
         }}
@@ -160,7 +160,7 @@ function SplitView() {
                   onClick: () => {
                     const m = menu;
                     setMenu(null);
-                    void run(() => duplicateDay(user.id, m, m.planned, split.days.length));
+                    void run(() => duplicateDay(ownerId(), m, m.planned, split.days.length));
                   },
                 },
                 {

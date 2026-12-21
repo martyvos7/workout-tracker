@@ -6,7 +6,7 @@ import { ActionsSheet, NameSheet, ReorderButtons } from "@/components/RowActions
 import { IconChevronDown, IconChevronRight, IconMore, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getPlanTree, type PlanTree } from "@/lib/data";
+import { getPlanTree, ownerId, type PlanTree } from "@/lib/data";
 import { createSplit, deleteSplit, reorder, updateSplit } from "@/lib/plans";
 import { useLoad } from "@/lib/useLoad";
 
@@ -133,7 +133,7 @@ export default function PlanPage() {
         cta="Create split"
         onClose={() => setCreating(false)}
         onSubmit={async (name) => {
-          await createSplit(user.id, name, active.length);
+          await createSplit(ownerId(), name, active.length);
           setCreating(false);
           reload();
         }}

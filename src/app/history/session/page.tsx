@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Stepper } from "@/components/Stepper";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, PrBadge, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail } from "@/lib/data";
+import { ownerId, fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail } from "@/lib/data";
 import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
@@ -138,7 +138,7 @@ function Detail() {
       const ns: SetRow = cardio ? {
         id: uid(),
         session_exercise_id: e.id,
-        user_id: user.id,
+        user_id: ownerId(),
         set_number: (last?.set_number ?? 0) + 1,
         weight_kg: 0,
         reps: 0,
@@ -154,7 +154,7 @@ function Detail() {
       } : {
         id: uid(),
         session_exercise_id: e.id,
-        user_id: user.id,
+        user_id: ownerId(),
         set_number: (last?.set_number ?? 0) + 1,
         weight_kg: last?.weight_kg ?? 0,
         reps: last?.reps ?? e.min_reps,

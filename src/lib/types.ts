@@ -27,6 +27,8 @@ export interface Profile {
   gender?: "male" | "female" | null;
   /** Small JPEG data URL, resized on the device. */
   avatar_url?: string | null;
+  /** Trainer mode: Clients tab replaces Today; Plan/Progress/History show a picked client. */
+  trainer_mode?: boolean;
   theme: "dark" | "light" | "system";
 }
 

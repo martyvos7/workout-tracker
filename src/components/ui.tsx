@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { useActiveClient } from "@/lib/trainer";
 import { displayLogin } from "@/lib/username";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -46,6 +48,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode; back?: string }) {
   return (
     <header className="pt-safe sticky top-0 z-20 -mx-4 mb-5 bg-bg px-4">
+      <ClientStrip />
       <div className="flex min-h-16 items-center gap-2 pb-2 pt-3">
         {back && (
           <Link href={back} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2">
@@ -60,6 +63,22 @@ export function PageHeader({ title, subtitle, action, back }: { title: string; s
         {!back && <Logo className="ml-1" />}
       </div>
     </header>
+  );
+}
+
+/** Trainer mode: whose data this screen shows, with a way back to the client list. */
+function ClientStrip() {
+  const { profile } = useAuth();
+  const client = useActiveClient();
+  const path = usePathname();
+  const scoped = ["/plan", "/exercises", "/progress", "/history"].some((p) => path === p || path.startsWith(`${p}/`));
+  if (!profile?.trainer_mode || !client || !scoped) return null;
+  return (
+    <Link href={`/clients/view?id=${client.id}`} className="-mx-4 flex items-center gap-2 border-b border-accent/30 bg-accent/10 px-4 py-2 text-[13px]">
+      <span className="label !text-accent">Client</span>
+      <span className="min-w-0 flex-1 truncate font-semibold text-ink">{client.username}</span>
+      <span className="text-muted">Switch ›</span>
+    </Link>
   );
 }
 

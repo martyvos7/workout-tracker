@@ -1,0 +1,158 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Avatar } from "@/components/Avatar";
+import { IconChevronRight, IconPlus } from "@/components/LineIcons";
+import { Button, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Sheet, Spinner } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { ago, createClient, listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
+import { useLoad } from "@/lib/useLoad";
+
+export default function ClientsPage() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const [adding, setAdding] = useState(false);
+  const [created, setCreated] = useState<string | null>(null);
+
+  const open = (c: ClientOverview) => {
+    setActiveClient({ id: c.client_id, username: c.username, gender: c.gender });
+    router.push(`/clients/view?id=${c.client_id}`);
+  };
+
+  const list = data ?? [];
+
+  return (
+    <>
+      <PageHeader
+        title="Clients"
+        subtitle={data ? `${list.length} client${list.length === 1 ? "" : "s"}` : undefined}
+        action={
+          <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
+            <IconPlus className="size-4" />
+            Client
+          </Button>
+        }
+      />
+      {created && (
+        <p role="status" className="mb-4 text-sm text-accent">
+          Account created. {created} can sign in with that username and password.
+        </p>
+      )}
+      {loading && !data ? (
+        <Spinner />
+      ) : error && !data ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : list.length === 0 ? (
+        <EmptyState
+          title="No clients yet"
+          body="Create an account for each client. You'll see their plan, weights and progress, and can edit their workouts."
+          action={
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              Add a client
+            </Button>
+          }
+        />
+      ) : (
+        <ul className="border-t border-line">
+          {list.map((c) => (
+            <li key={c.client_id} className="border-b border-line">
+              <button type="button" onClick={() => open(c)} className="flex min-h-[72px] w-full items-center gap-3 text-left">
+                <Avatar src={c.avatar_url} name={c.username} size={44} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[16px] font-semibold text-ink">{c.username}</span>
+                  {c.live_since ? (
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
+                      <span className="relative flex size-2">
+                        <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
+                        <span className="relative inline-flex size-2 rounded-full bg-accent" />
+                      </span>
+                      Training now
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 block truncate text-[12.5px] text-muted">
+                      {ago(c.last_workout_at)} · <span className="num">{c.workouts_7d}</span> this week
+                    </span>
+                  )}
+                </span>
+                <IconChevronRight className="size-4 text-dim" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-6 text-xs text-dim">
+        Logging your own workouts?{" "}
+        <Link href="/settings" className="underline underline-offset-2">
+          Switch to Personal mode in Settings.
+        </Link>
+      </p>
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title="New client">
+        <NewClientForm
+          onDone={(name) => {
+            setAdding(false);
+            setCreated(name);
+            reload();
+          }}
+        />
+      </Sheet>
+    </>
+  );
+}
+
+function NewClientForm({ onDone }: { onDone: (username: string) => void }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [gender, setGender] = useState<"male" | "female">("male");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const u = username.trim().toLowerCase();
+    if (!u || !password) return;
+    setErr(null);
+    setBusy(true);
+    try {
+      await createClient(u, password, gender);
+      onDone(u);
+    } catch (x) {
+      setErr((x as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      {err && (
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {err}
+        </p>
+      )}
+      <Field label="Username" hint="3–24 characters: letters, numbers, dot, dash or underscore.">
+        <input className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} />
+      </Field>
+      <Field label="Password" hint="Shown so you can give it to your client.">
+        <input className={inputCls} type="text" value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} />
+      </Field>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium text-muted">Body model (muscle map)</span>
+        <Segmented
+          label="Body model"
+          value={gender}
+          onChange={setGender}
+          options={[
+            { value: "male", label: "Male" },
+            { value: "female", label: "Female" },
+          ]}
+        />
+      </div>
+      <Button type="submit" variant="primary" disabled={busy || !username.trim() || !password}>
+        {busy ? "Creating…" : "Create account"}
+      </Button>
+    </form>
+  );
+}

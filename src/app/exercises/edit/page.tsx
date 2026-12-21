@@ -3,7 +3,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getExercises } from "@/lib/data";
+import { getExercises, ownerId } from "@/lib/data";
 import { exerciseSchema, removeExercise, saveExercise } from "@/lib/plans";
 import type { Exercise, Units } from "@/lib/types";
 import { fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
@@ -32,7 +32,7 @@ function EditExercise() {
   const ex = id ? data?.find((e) => e.id === id) : null;
   if (id && !ex) return <EmptyState title="Exercise not found" action={<LinkButton href="/exercises">Back to library</LinkButton>} />;
   if (ex && !ex.is_custom) return <BuiltIn ex={ex} units={profile.preferred_units} />;
-  return <ExerciseForm key={ex?.id ?? "new"} ex={ex ?? null} userId={user.id} units={profile.preferred_units} />;
+  return <ExerciseForm key={ex?.id ?? "new"} ex={ex ?? null} userId={ownerId()} units={profile.preferred_units} />;
 }
 
 function BuiltIn({ ex, units }: { ex: Exercise; units: Units }) {

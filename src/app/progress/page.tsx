@@ -7,6 +7,7 @@ import { IconChevronRight } from "@/components/LineIcons";
 import { MuscleMap } from "@/components/MuscleMap";
 import { EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import { useActiveClient } from "@/lib/trainer";
 import { cached, getExercises } from "@/lib/data";
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { e1rm } from "@/lib/records";
@@ -41,6 +42,7 @@ interface Lift {
 
 export default function ProgressPage() {
   const { profile } = useAuth();
+  const client = useActiveClient();
   const units: Units = profile?.preferred_units ?? "kg";
   const { data, error, loading, stale, reload } = useLoad(async () => {
     const [ex, rows] = await Promise.all([getExercises(), cached("progress-rows1", fetchProgressRows)]);
@@ -114,7 +116,7 @@ export default function ProgressPage() {
             <section>
               <h2 className="label mb-1">Sets per week</h2>
               <p className="mb-3 text-xs text-dim">Working sets per muscle, last 4 weeks. Redder means more.</p>
-              {muscles.list.length > 0 && <MuscleMap totals={muscles.totals} weeks={4} gender={profile?.gender ?? "male"} />}
+              {muscles.list.length > 0 && <MuscleMap totals={muscles.totals} weeks={4} gender={(client ? client.gender : profile?.gender) ?? "male"} />}
               <ul className="mt-3 border-t border-line">
                 {muscles.list.map((m) => (
                   <li key={m.group} className="flex min-h-11 items-center gap-3 border-b border-line">

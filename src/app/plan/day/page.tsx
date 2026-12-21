@@ -7,7 +7,7 @@ import { Stepper } from "@/components/Stepper";
 import { IconChevronRight, IconPlus } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getExercises, getPlanTree } from "@/lib/data";
+import { getExercises, getPlanTree, ownerId, viewingClient } from "@/lib/data";
 import { addPlanned, deletePlanned, prescriptionSchema, reorder, updatePlanned } from "@/lib/plans";
 import type { Exercise, PlannedExercise, ProgressionMode, Units } from "@/lib/types";
 import { displayStep, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
@@ -68,7 +68,7 @@ function DayView() {
 
   const add = (ex: Exercise) => {
     setAdding(false);
-    void run(() => addPlanned(user.id, day.id, ex, profile, planned.length));
+    void run(() => addPlanned(ownerId(), day.id, ex, profile, planned.length));
   };
 
   const start = async () => {
@@ -152,11 +152,13 @@ function DayView() {
         </section>
       )}
 
-      <div className="mt-5 flex flex-col gap-2">
-        <Button variant="primary" size="lg" onClick={start} disabled={starting || planned.length === 0}>
-          {starting ? "Starting…" : "Start this workout"}
-        </Button>
-      </div>
+      {!viewingClient() && (
+        <div className="mt-5 flex flex-col gap-2">
+          <Button variant="primary" size="lg" onClick={start} disabled={starting || planned.length === 0}>
+            {starting ? "Starting…" : "Start this workout"}
+          </Button>
+        </div>
+      )}
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add exercise">
         <ExercisePicker exercises={data.exercises} onPick={add} excludeIds={planned.map((p) => p.exercise_id)} />

@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { useAuth } from "@/lib/auth";
+import { initTrainer, useActiveClient } from "@/lib/trainer";
 import { DailyNote } from "./DailyNote";
 import { SyncBadge } from "./SyncBadge";
-import { cx, Spinner } from "./ui";
+import { cx, EmptyState, LinkButton, Spinner } from "./ui";
 
 const tabs = [
   { href: "/", label: "Today", icon: IconToday },
@@ -15,6 +16,12 @@ const tabs = [
   { href: "/settings", label: "Settings", icon: IconSettings },
 ];
 
+// Trainer mode: Clients replaces Today; Plan, Progress and History show the picked client.
+const trainerTabs = [{ href: "/clients", label: "Clients", icon: IconClients }, ...tabs.slice(1)];
+/** Screens that show the picked client's data in Trainer mode. */
+export const CLIENT_SCOPED = ["/plan", "/exercises", "/progress", "/history"];
+const isScoped = (path: string) => CLIENT_SCOPED.some((p) => path === p || path.startsWith(`${p}/`));
+
 // TEMPORARY (martyn, tester lockdown): tabs listed here show greyed out and can't be tapped.
 // Set to [] to unlock everything again.
 const LOCKED_TABS: string[] = [];
@@ -23,7 +30,9 @@ const PUBLIC = ["/login"];
 const BARE = ["/preview"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { loading, user, configured } = useAuth();
+  const { loading, user, configured, profile } = useAuth();
+  const trainerMode = !!profile?.trainer_mode;
+  const client = useActiveClient();
   const pathname = usePathname();
   const router = useRouter();
   const isPublic = PUBLIC.includes(pathname);
@@ -33,6 +42,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && configured && !user && !isPublic && !BARE.includes(pathname)) router.replace("/login");
   }, [loading, user, isPublic, router, configured, pathname]);
+
+  // Before children fetch (their effects run after this), so reads go to the right account.
+  useLayoutEffect(() => {
+    initTrainer(user?.id ?? null, trainerMode);
+  }, [user?.id, trainerMode]);
+
+  // Trainer mode has no Today or own workouts; Personal mode has no Clients.
+  const offMode = trainerMode ? pathname === "/" || pathname.startsWith("/workout") : pathname.startsWith("/clients");
+  useEffect(() => {
+    if (user && profile && offMode) router.replace(trainerMode ? "/clients" : "/");
+  }, [user, profile, offMode, trainerMode, router]);
 
   if (!configured) {
     return (
@@ -46,16 +66,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
   if (isPublic || BARE.includes(pathname)) return <>{children}</>;
   if (loading || !user) return <Spinner />;
+  if (offMode) return <Spinner />;
+  const pickClient = trainerMode && !client && isScoped(pathname);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
-      <main className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>{children}</main>
+      <main key={trainerMode ? `client:${client?.id ?? ""}` : "own"} className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>
+        {pickClient ? (
+          <div className="pt-safe pt-16">
+            <EmptyState
+              title="Pick a client first"
+              body="In Trainer mode, Plan, Progress and History show the client you pick."
+              action={
+                <LinkButton href="/clients" variant="primary">
+                  Choose a client
+                </LinkButton>
+              }
+            />
+          </div>
+        ) : (
+          children
+        )}
+      </main>
       <DailyNote />
       {!isWorkout && !isChat && <SyncBadge />}
       {!isWorkout && !isChat && (
         <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
           <ul className="mx-auto grid max-w-2xl grid-cols-5">
-            {tabs.map((t) => {
+            {(trainerMode ? trainerTabs : tabs).map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
               if (LOCKED_TABS.includes(t.href)) {
                 return (
@@ -92,6 +130,14 @@ function IconToday() {
   return (
     <svg {...svg}>
       <path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11" />
+    </svg>
+  );
+}
+function IconClients() {
+  return (
+    <svg {...svg}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2" />
     </svg>
   );
 }

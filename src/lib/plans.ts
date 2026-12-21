@@ -1,6 +1,7 @@
 "use client";
 /** Plan editing writes go straight to Supabase (online); errors are surfaced in the UI. */
 import { z } from "zod";
+import { ownerId } from "./data";
 import { sb } from "./supabase";
 import type { PlannedExercise, Profile, Exercise, WorkoutDay } from "./types";
 
@@ -114,8 +115,8 @@ export async function saveExercise(userId: string, id: string | null, values: z.
  */
 export async function removeExercise(id: string): Promise<"deleted" | "archived"> {
   const [{ count: a }, { count: b }] = await Promise.all([
-    sb().from("planned_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id),
-    sb().from("session_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id),
+    sb().from("planned_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id).eq("user_id", ownerId()),
+    sb().from("session_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id).eq("user_id", ownerId()),
   ]);
   if ((a ?? 0) + (b ?? 0) > 0) {
     must(await sb().from("exercises").update({ archived_at: new Date().toISOString() }).eq("id", id).select());

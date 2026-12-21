@@ -11,13 +11,29 @@ export interface Cached<T> {
 }
 
 let currentUser: string | null = null;
+let clientOwner: string | null = null;
 export function setDataUser(uid: string | null) {
   currentUser = uid;
 }
+/** Trainer mode: the picked client whose data Plan/Progress/History read and write (null = own data). */
+export function setDataOwner(uid: string | null) {
+  clientOwner = uid;
+}
+/**
+ * Whose data reads and writes are for. Every table read filters on this: a trainer's RLS also
+ * lets them see linked clients' rows, so "everything I can see" is no longer "my own".
+ */
+export function ownerId(): string {
+  const id = clientOwner ?? currentUser;
+  if (!id) throw new Error("Not signed in");
+  return id;
+}
+/** True while a trainer is looking at a client. */
+export const viewingClient = () => clientOwner != null;
 
 /** Run a read; on success cache it per user, on network failure fall back to the cached copy. */
 export async function cached<T>(key: string, fn: () => Promise<T>): Promise<Cached<T>> {
-  const k = `${currentUser}:${key}`;
+  const k = `${currentUser}:${clientOwner ? `client:${clientOwner}:` : ""}${key}`;
   // Offline: don't wait on network retries, use the cached copy straight away.
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     const hit = await cacheGet<T>(k);
@@ -51,7 +67,7 @@ const normEx = (e: Exercise): Exercise => ({ ...e, default_increment_kg: e.defau
 // Exercises
 // ---------------------------------------------------------------------------
 export async function fetchExercises(): Promise<Exercise[]> {
-  const rows = must<Exercise[]>(await sb().from("exercises").select("*").order("name"));
+  const rows = must<Exercise[]>(await sb().from("exercises").select("*").or(`user_id.is.null,user_id.eq.${ownerId()}`).order("name"));
   return rows.map(normEx);
 }
 export const getExercises = () => cached("exercises", fetchExercises);
@@ -64,10 +80,11 @@ export interface PlanTree {
 }
 
 export async function fetchPlanTree(): Promise<PlanTree> {
+  const uid = ownerId();
   const [splits, days, planned] = await Promise.all([
-    sb().from("training_splits").select("*").order("sort_order").order("created_at"),
-    sb().from("workout_days").select("*").order("sort_order"),
-    sb().from("planned_exercises").select("*").order("sort_order"),
+    sb().from("training_splits").select("*").eq("user_id", uid).order("sort_order").order("created_at"),
+    sb().from("workout_days").select("*").eq("user_id", uid).order("sort_order"),
+    sb().from("planned_exercises").select("*").eq("user_id", uid).order("sort_order"),
   ]);
   const s = must<TrainingSplit[]>(splits);
   const d = must<WorkoutDay[]>(days);
@@ -120,6 +137,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
     await sb()
       .from("workout_sessions")
       .select("*, session_exercises(exercise_id, status, felt_hard, target_sets, min_reps, recommendation_snapshot, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
+      .eq("user_id", ownerId())
       .neq("status", "abandoned")
       .order("started_at", { ascending: false })
       .range(offset, offset + limit - 1),
@@ -147,7 +165,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
 export const getSessions = (limit = 50) => cached(`sessions4:${limit}`, () => fetchSessions(limit));
 
 export async function fetchSessionDetail(id: string): Promise<SessionDetail | null> {
-  const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).maybeSingle());
+  const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).eq("user_id", ownerId()).maybeSingle());
   if (!s) return null;
   const ex = must<(SessionExercise & { sets: SetRow[] })[]>(await sb().from("session_exercises").select("*, sets(*)").eq("session_id", id).order("sort_order"));
   return {
@@ -158,7 +176,7 @@ export async function fetchSessionDetail(id: string): Promise<SessionDetail | nu
 
 export async function fetchInProgress(): Promise<WorkoutSession | null> {
   return must<WorkoutSession | null>(
-    await sb().from("workout_sessions").select("*").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+    await sb().from("workout_sessions").select("*").eq("user_id", ownerId()).eq("status", "in_progress").order("started_at", { ascending: false }).limit(1).maybeSingle(),
   );
 }
 
@@ -173,6 +191,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   let q = sb()
     .from("session_exercises")
     .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
+    .eq("user_id", ownerId())
     .in("exercise_id", exerciseIds)
     .neq("workout_sessions.status", "abandoned")
     .order("created_at", { ascending: false })
@@ -223,6 +242,7 @@ export async function fetchExerciseSets(exerciseId: string): Promise<{ date: str
     await sb()
       .from("session_exercises")
       .select("session_id, notes, workout_sessions!inner(started_at, status), sets(*)")
+      .eq("user_id", ownerId())
       .eq("exercise_id", exerciseId)
       .neq("workout_sessions.status", "abandoned"),
   );
@@ -237,13 +257,13 @@ export async function fetchExerciseSets(exerciseId: string): Promise<{ date: str
 
 /** Exercises that have any completed sets, for the Progress picker. */
 export async function fetchExercisesWithHistory(): Promise<string[]> {
-  const rows = must<{ exercise_id: string }[]>(await sb().from("session_exercises").select("exercise_id, sets!inner(id)").eq("sets.is_completed", true).limit(5000));
+  const rows = must<{ exercise_id: string }[]>(await sb().from("session_exercises").select("exercise_id, sets!inner(id)").eq("user_id", ownerId()).eq("sets.is_completed", true).limit(5000));
   return [...new Set(rows.map((r) => r.exercise_id))];
 }
 
 /** Which exercises set a new PR in which of my workouts (worked out on the server): session id -> exercise ids. */
 export async function fetchMyPRs(): Promise<Record<string, string[]>> {
-  const rows = must<{ session_id: string; exercise_id: string }[]>(await sb().rpc("my_prs")) ?? [];
+  const rows = must<{ session_id: string; exercise_id: string }[]>(await (clientOwner ? sb().rpc("trainer_client_prs", { p_client: clientOwner }) : sb().rpc("my_prs"))) ?? [];
   const out: Record<string, string[]> = {};
   for (const r of rows) (out[r.session_id] ??= []).push(r.exercise_id);
   return out;

@@ -1,0 +1,139 @@
+"use client";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { IconChevronRight } from "@/components/LineIcons";
+import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
+import { useAuth } from "@/lib/auth";
+import { ago, listClients, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
+import { useLoad } from "@/lib/useLoad";
+
+export default function ClientViewPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <ClientView />
+    </Suspense>
+  );
+}
+
+const LINKS = [
+  { href: "/plan", title: "Plan", body: "Edit splits, days, exercises, sets and reps" },
+  { href: "/progress", title: "Progress", body: "Weights, lifts and muscles" },
+  { href: "/history", title: "History", body: "Every workout with weights; tap to edit" },
+];
+
+function ClientView() {
+  const id = useSearchParams().get("id");
+  const { user } = useAuth();
+  const router = useRouter();
+  const active = useActiveClient();
+  const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const client = data?.find((c) => c.client_id === id) ?? null;
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (client && active?.id !== client.client_id) setActiveClient({ id: client.client_id, username: client.username, gender: client.gender });
+  }, [client, active?.id]);
+
+  if (loading && !data) return <Spinner />;
+  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (!client || !user) return <EmptyState title="Client not found" action={<LinkButton href="/clients">Back to Clients</LinkButton>} />;
+
+  const changePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!password) return;
+    setMsg(null);
+    setBusy(true);
+    try {
+      await setClientPassword(client.client_id, password);
+      setMsg({ ok: true, text: `Password changed. Tell ${client.username} the new one.` });
+      setPassword("");
+    } catch (x) {
+      setMsg({ ok: false, text: (x as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    setMsg(null);
+    try {
+      await removeLink(client.client_id, user.id);
+      setActiveClient(null);
+      router.replace("/clients");
+    } catch (x) {
+      setMsg({ ok: false, text: (x as Error).message });
+    }
+  };
+
+  return (
+    <>
+      <PageHeader title={client.username} subtitle={ago(client.last_workout_at)} back="/clients" />
+      <div className="flex flex-col gap-7">
+        <section>
+          <div className="grid grid-cols-2 border-y border-line">
+            <Stat value={client.workouts_7d} label="This week" />
+            <Stat value={client.workouts_28d} label="Last 4 weeks" className="border-l border-line pl-4" />
+          </div>
+          {client.live_since && (
+            <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-accent">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
+                <span className="relative inline-flex size-2 rounded-full bg-accent" />
+              </span>
+              Live now
+            </p>
+          )}
+        </section>
+
+        <section>
+          <ul className="border-t border-line">
+            {LINKS.map((l) => (
+              <li key={l.href} className="border-b border-line">
+                <Link href={l.href} className="flex min-h-[68px] items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-semibold text-ink">{l.title}</span>
+                    <span className="mt-0.5 block truncate text-[12.5px] text-muted">{l.body}</span>
+                  </span>
+                  <IconChevronRight className="size-4 text-dim" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="label mb-3 border-b border-line pb-2">Account</h2>
+          <form onSubmit={changePassword} className="flex flex-col gap-3">
+            <Field label={`New password for ${client.username}`}>
+              <input className={inputCls} type="text" value={password} onChange={(e) => setPassword(e.target.value)} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} />
+            </Field>
+            <Button type="submit" disabled={busy || !password}>
+              Set new password
+            </Button>
+          </form>
+          {msg && (
+            <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "mt-3 text-sm text-accent" : "mt-3 text-sm text-danger"}>
+              {msg.text}
+            </p>
+          )}
+          <div className="mt-6 flex flex-col gap-2">
+            <ConfirmButton label="Remove client" confirmLabel={`Tap again: remove ${client.username}`} onConfirm={() => void remove()} />
+            <p className="text-xs text-dim">Their account and workouts stay; you just stop seeing them.</p>
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function Stat({ value, label, className }: { value: number; label: string; className?: string }) {
+  return (
+    <div className={`py-4 ${className ?? ""}`}>
+      <div className="num text-4xl font-bold leading-none tracking-tight">{value}</div>
+      <div className="label mt-2">{label}</div>
+    </div>
+  );
+}

@@ -1,4 +1,5 @@
 "use client";
+import { ownerId } from "@/lib/data";
 import { sb } from "@/lib/supabase";
 
 export interface ProgressSet {
@@ -24,6 +25,7 @@ export async function fetchProgressRows(): Promise<ProgressRow[]> {
   const { data, error } = await sb()
     .from("session_exercises")
     .select("session_id, exercise_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, duration_sec, distance_km)")
+    .eq("user_id", ownerId())
     .neq("workout_sessions.status", "abandoned")
     .limit(10000);
   if (error) throw error;

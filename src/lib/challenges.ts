@@ -1,5 +1,5 @@
 export { type Challenge, type Outcome, bestByDay, localDay, outcome } from "./challenge-score";
-import { fetchSessions } from "./data";
+import { fetchSessions, viewingClient } from "./data";
 import { bestByDay, type Challenge, localDay } from "./challenge-score";
 import { sb } from "./supabase";
 import { flush } from "./sync";
@@ -13,6 +13,8 @@ let syncing: Promise<void> | null = null;
 /** Rate my recent workouts and post one score per day, so friends' challenges stay current. */
 export function syncChallengeScores(): Promise<void> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return Promise.resolve();
+  // Trainer looking at a client: these are the client's workouts, not mine.
+  if (viewingClient()) return Promise.resolve();
   syncing ??= (async () => {
     try {
       await flush().catch(() => {});

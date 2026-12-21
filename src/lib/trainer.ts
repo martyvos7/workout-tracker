@@ -1,0 +1,110 @@
+"use client";
+/**
+ * Trainer mode (martyn, 2026-12-21).
+ * A trainer picks a client; Plan, Progress and History then read and write that client's data
+ * (RLS allows it only for linked clients). Everything else stays on the trainer's own account.
+ */
+import { useSyncExternalStore } from "react";
+import { setDataOwner } from "./data";
+import { sb } from "./supabase";
+
+export interface ActiveClient {
+  id: string;
+  username: string;
+  gender: "male" | "female" | null;
+}
+
+export interface ClientOverview {
+  client_id: string;
+  username: string;
+  gender: "male" | "female" | null;
+  avatar_url: string | null;
+  linked_at: string;
+  last_workout_at: string | null;
+  workouts_7d: number;
+  workouts_28d: number;
+  live_since: string | null;
+}
+
+let trainerId: string | null = null;
+let active: ActiveClient | null = null;
+const listeners = new Set<() => void>();
+const key = () => `wt-client:${trainerId}`;
+
+function emit() {
+  setDataOwner(active?.id ?? null);
+  listeners.forEach((l) => l());
+}
+
+/** Called by AppShell: restores the last picked client while Trainer mode is on, clears it otherwise. */
+export function initTrainer(uid: string | null, trainerMode: boolean) {
+  const next = uid && trainerMode ? uid : null;
+  let restored: ActiveClient | null = null;
+  if (next) {
+    try {
+      restored = JSON.parse(localStorage.getItem(`wt-client:${next}`) ?? "null");
+    } catch {}
+  }
+  if (next === trainerId && (active?.id ?? null) === (restored?.id ?? null)) return;
+  trainerId = next;
+  active = restored;
+  emit();
+}
+
+export function setActiveClient(c: ActiveClient | null) {
+  if (!trainerId) return;
+  active = c;
+  try {
+    if (c) localStorage.setItem(key(), JSON.stringify(c));
+    else localStorage.removeItem(key());
+  } catch {}
+  emit();
+}
+
+export function useActiveClient(): ActiveClient | null {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => active,
+    () => null,
+  );
+}
+
+function must<T>(r: { data: T | null; error: unknown }): T {
+  if (r.error) throw r.error;
+  return r.data as T;
+}
+
+export async function listClients(): Promise<ClientOverview[]> {
+  return must<ClientOverview[]>(await sb().rpc("trainer_clients_overview")) ?? [];
+}
+
+export async function createClient(username: string, password: string, gender: "male" | "female"): Promise<string> {
+  return must<string>(await sb().rpc("trainer_create_client", { p_username: username.trim().toLowerCase(), p_password: password, p_gender: gender }));
+}
+
+export async function setClientPassword(clientId: string, password: string) {
+  must(await sb().rpc("trainer_set_client_password", { p_client: clientId, p_password: password }));
+}
+
+/** Ends the link (trainer or client side). The client's account and data stay. */
+export async function removeLink(clientId: string, trainerIdArg: string) {
+  must(await sb().from("trainer_clients").delete().eq("trainer_id", trainerIdArg).eq("client_id", clientId).select());
+}
+
+export async function myTrainer(): Promise<{ trainer_id: string; username: string; linked_at: string } | null> {
+  const rows = must<{ trainer_id: string; username: string; linked_at: string }[]>(await sb().rpc("my_trainer")) ?? [];
+  return rows[0] ?? null;
+}
+
+/** "Today", "Yesterday", "3d ago", "2w ago". */
+export function ago(iso: string | null): string {
+  if (!iso) return "No workouts yet";
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (days <= 0) return "Trained today";
+  if (days === 1) return "Trained yesterday";
+  if (days < 14) return `Trained ${days}d ago`;
+  return `Trained ${Math.floor(days / 7)}w ago`;
+}

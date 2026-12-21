@@ -9,6 +9,7 @@ import { BrandWord, Button, LinkButton, ConfirmButton, PageHeader, Segmented, Sp
 import { isAppAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
+import { myTrainer, removeLink } from "@/lib/trainer";
 import type { Profile, Units } from "@/lib/types";
 import { fromDisplay, toDisplay } from "@/lib/units";
 
@@ -28,6 +29,7 @@ const profileSchema = z
     show_warmups: z.boolean(),
     show_deload: z.boolean(),
     gender: z.enum(["male", "female"]),
+    trainer_mode: z.boolean(),
     avatar_url: z.string().startsWith("data:image/").max(400000, "That photo is too big.").nullable(),
   })
   .partial();
@@ -42,6 +44,10 @@ export default function SettingsPage() {
   const [admin, setAdmin] = useState(false);
   useEffect(() => {
     if (user) isAppAdmin().then(setAdmin, () => setAdmin(false));
+  }, [user]);
+  const [trainer, setTrainer] = useState<{ trainer_id: string; username: string } | null>(null);
+  useEffect(() => {
+    if (user) myTrainer().then(setTrainer, () => setTrainer(null));
   }, [user]);
 
   if (!profile || !user) return <Spinner />;
@@ -91,6 +97,50 @@ export default function SettingsPage() {
             />
           </Row>
         </Section>
+
+        <Section title="Mode">
+          <Row label="App mode">
+            <Segmented
+              label="App mode"
+              value={profile.trainer_mode ? "trainer" : "personal"}
+              onChange={async (v) => {
+                await save({ trainer_mode: v === "trainer" });
+                router.push(v === "trainer" ? "/clients" : "/");
+              }}
+              options={[
+                { value: "personal", label: "Personal" },
+                { value: "trainer", label: "Trainer" },
+              ]}
+            />
+          </Row>
+          <p className="text-xs leading-relaxed text-dim">
+            {profile.trainer_mode
+              ? "Your clients' accounts: create them, edit their plans, and see their weights, history and progress."
+              : "Your own workouts, plan and progress."}{" "}
+            Switch any time; nothing is lost.
+          </p>
+        </Section>
+
+        {trainer && (
+          <Section title="Your trainer">
+            <p className="text-sm text-muted">
+              <span className="font-semibold text-ink">{trainer.username}</span> is your trainer and can see and edit your plan, workouts (including weights) and progress.
+            </p>
+            <ConfirmButton
+              label="Remove trainer"
+              confirmLabel={`Tap again: remove ${trainer.username}`}
+              onConfirm={async () => {
+                setErr(null);
+                try {
+                  await removeLink(user.id, trainer.trainer_id);
+                  setTrainer(null);
+                } catch (e) {
+                  setErr((e as Error).message);
+                }
+              }}
+            />
+          </Section>
+        )}
 
         <Section title="Display">
           <Segmented
