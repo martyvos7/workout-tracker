@@ -29,7 +29,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   useEffect(() => {
     chatThreads().then((t) => setThread(t.find((x) => x.other_id === id) ?? null), () => {});
   }, [id]);
-  const back = profile?.trainer_mode ? "/messages" : "/trainer";
+  const back = profile?.is_trainer && profile?.trainer_mode ? "/messages" : "/trainer";
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
   const router = useRouter();
   const [attach, setAttach] = useState<ChatWorkout | null>(null);
@@ -43,7 +43,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   // Open a referenced workout: a trainer views it as their client, a client opens their own history.
   const openWorkout = async (sessionId: string) => {
     if (thread?.role === "client") {
-      if (!profile?.trainer_mode) return;
+      if (!profile?.is_trainer || !profile?.trainer_mode) return;
       const c = (await listClients().catch(() => [])).find((x) => x.client_id === id);
       setActiveClient({ id, username: c?.username ?? username, gender: c?.gender ?? null });
     }

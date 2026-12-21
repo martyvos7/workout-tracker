@@ -33,7 +33,7 @@ const BARE = ["/preview"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, user, configured, profile } = useAuth();
-  const trainerMode = !!profile?.trainer_mode;
+  const trainerMode = !!profile?.is_trainer && !!profile?.trainer_mode;
   const client = useActiveClient();
   const threads = useChatThreads();
   const hasTrainer = !trainerMode && !!threads?.some((t) => t.role === "trainer");

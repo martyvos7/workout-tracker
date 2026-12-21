@@ -29,6 +29,8 @@ export interface Profile {
   avatar_url?: string | null;
   /** Trainer mode: Clients tab replaces Today; Plan/Progress/History show a picked client. */
   trainer_mode?: boolean;
+  /** Trainer account (set by an admin). Only trainer accounts can use Trainer mode or add clients. */
+  is_trainer?: boolean;
   theme: "dark" | "light" | "system";
 }
 

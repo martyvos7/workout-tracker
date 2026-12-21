@@ -98,28 +98,30 @@ export default function SettingsPage() {
           </Row>
         </Section>
 
-        <Section title="Mode">
-          <Row label="App mode">
-            <Segmented
-              label="App mode"
-              value={profile.trainer_mode ? "trainer" : "personal"}
-              onChange={async (v) => {
-                await save({ trainer_mode: v === "trainer" });
-                router.push(v === "trainer" ? "/clients" : "/");
-              }}
-              options={[
-                { value: "personal", label: "Personal" },
-                { value: "trainer", label: "Trainer" },
-              ]}
-            />
-          </Row>
-          <p className="text-xs leading-relaxed text-dim">
-            {profile.trainer_mode
-              ? "Your clients' accounts: create them, edit their plans, and see their weights, history and progress."
-              : "Your own workouts, plan and progress."}{" "}
-            Switch any time; nothing is lost.
-          </p>
-        </Section>
+        {profile.is_trainer && (
+          <Section title="Mode">
+            <Row label="App mode">
+              <Segmented
+                label="App mode"
+                value={profile.trainer_mode ? "trainer" : "personal"}
+                onChange={async (v) => {
+                  await save({ trainer_mode: v === "trainer" });
+                  router.push(v === "trainer" ? "/clients" : "/");
+                }}
+                options={[
+                  { value: "personal", label: "Personal" },
+                  { value: "trainer", label: "Trainer" },
+                ]}
+              />
+            </Row>
+            <p className="text-xs leading-relaxed text-dim">
+              {profile.trainer_mode
+                ? "Your clients' accounts: create them, edit their plans, and see their weights, history and progress."
+                : "Your own workouts, plan and progress."}{" "}
+              Switch any time; nothing is lost.
+            </p>
+          </Section>
+        )}
 
         {trainer && (
           <Section title="Your trainer">

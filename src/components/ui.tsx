@@ -72,7 +72,7 @@ function ClientStrip() {
   const client = useActiveClient();
   const path = usePathname();
   const scoped = ["/plan", "/exercises", "/progress", "/history"].some((p) => path === p || path.startsWith(`${p}/`));
-  if (!profile?.trainer_mode || !client || !scoped) return null;
+  if (!profile?.is_trainer || !profile?.trainer_mode || !client || !scoped) return null;
   return (
     <Link href={`/clients/view?id=${client.id}`} className="-mx-4 flex items-center gap-2 border-b border-accent/30 bg-accent/10 px-4 py-2 text-[13px]">
       <span className="label !text-accent">Client</span>
