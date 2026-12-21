@@ -65,6 +65,22 @@ export interface ChatMessage {
   ref_started_at?: string | null;
   ref_exercise_count?: number | null;
   ref_set_count?: number | null;
+  /** A referenced plan day from the client's split. */
+  ref_day_id?: string | null;
+  ref_day_name?: string | null;
+  ref_split_name?: string | null;
+  ref_day_exercise_count?: number | null;
+}
+
+export interface ChatDay {
+  day_id: string;
+  day_name: string;
+  split_name: string;
+  exercise_count: number;
+}
+/** The client's plan days (whichever side of the chat is the client), to reference in a message. */
+export async function chatDays(otherId: string): Promise<ChatDay[]> {
+  return must(await sb().rpc("chat_days", { p_other: otherId })) ?? [];
 }
 
 export interface ChatWorkout {
@@ -84,12 +100,12 @@ export async function toggleMessageHeart(id: string): Promise<boolean> {
   return must(await sb().rpc("toggle_message_heart", { p_id: id }));
 }
 
-export async function sendChatMessage(friendId: string, body: string, sessionId?: string | null): Promise<string> {
-  return must(await sb().rpc("send_chat_message_v2", { p_to: friendId, p_body: body, p_session: sessionId ?? null }));
+export async function sendChatMessage(friendId: string, body: string, ref?: { sessionId?: string | null; dayId?: string | null }): Promise<string> {
+  return must(await sb().rpc("send_chat_message_v3", { p_to: friendId, p_body: body, p_session: ref?.sessionId ?? null, p_day: ref?.dayId ?? null }));
 }
 
 export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
-  return must(await sb().rpc("get_chat_v3", { p_friend: friendId, p_limit: limit })) ?? [];
+  return must(await sb().rpc("get_chat_v4", { p_friend: friendId, p_limit: limit })) ?? [];
 }
 
 export async function markChatRead(friendId: string): Promise<void> {

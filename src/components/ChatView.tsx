@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconChevronLeft, IconChevronRight, IconClose, IconHeart, IconPlus, IconSend } from "@/components/LineIcons";
 import { Avatar } from "@/components/Avatar";
-import { cx, ErrorState, Sheet, Spinner } from "@/components/ui";
+import { cx, ErrorState, Segmented, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { chatWorkouts, clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
+import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
 import { chatThreads, listClients, setActiveClient, type ChatThread } from "@/lib/trainer";
 
 function workoutDate(iso: string) {
@@ -32,22 +32,26 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   const back = profile?.is_trainer && profile?.trainer_mode ? "/messages" : "/trainer";
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
   const router = useRouter();
-  const [attach, setAttach] = useState<ChatWorkout | null>(null);
+  const [attach, setAttach] = useState<{ kind: "workout"; w: ChatWorkout } | { kind: "day"; d: ChatDay } | null>(null);
   const [picking, setPicking] = useState(false);
+  const [pickTab, setPickTab] = useState<"workouts" | "days">("workouts");
   const [workouts, setWorkouts] = useState<ChatWorkout[] | null>(null);
+  const [days, setDays] = useState<ChatDay[] | null>(null);
   const openPicker = () => {
     setPicking(true);
     setWorkouts(null);
+    setDays(null);
     chatWorkouts(id).then(setWorkouts, () => setWorkouts([]));
+    chatDays(id).then(setDays, () => setDays([]));
   };
   // Open a referenced workout: a trainer views it as their client, a client opens their own history.
-  const openWorkout = async (sessionId: string) => {
+  const openRef = async (href: string) => {
     if (thread?.role === "client") {
       if (!profile?.is_trainer || !profile?.trainer_mode) return;
       const c = (await listClients().catch(() => [])).find((x) => x.client_id === id);
       setActiveClient({ id, username: c?.username ?? username, gender: c?.gender ?? null });
     }
-    router.push(`/history/session?id=${sessionId}`);
+    router.push(href);
   };
   const [error, setError] = useState<Error | null>(null);
   const [text, setText] = useState("");
@@ -142,7 +146,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
     lastBeat.current = 0;
     try {
       void clearTyping(id).catch(() => {});
-      await sendChatMessage(id, body, attach?.session_id);
+      await sendChatMessage(id, body, attach?.kind === "workout" ? { sessionId: attach.w.session_id } : attach?.kind === "day" ? { dayId: attach.d.day_id } : undefined);
       setText("");
       setAttach(null);
       await load();
@@ -190,7 +194,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                   <p
                     onClick={() => onTap(m)}
                     style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
-                    aria-label={`${m.body ?? (m.ref_name ? `Workout: ${m.ref_name}` : "Message")}. Double-tap to ${m.hearted_by_me ? "remove heart" : "heart"}.`}
+                    aria-label={`${m.body ?? (m.ref_name ? `Workout: ${m.ref_name}` : m.ref_day_name ? `Plan day: ${m.ref_day_name}` : "Message")}. Double-tap to ${m.hearted_by_me ? "remove heart" : "heart"}.`}
                     className={cx(
                       "cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
                       m.mine ? "rounded-br-md bg-accent text-accent-ink" : "rounded-bl-md border border-line bg-surface-2 text-ink",
@@ -201,7 +205,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          void openWorkout(m.ref_session_id!);
+                          void openRef(`/history/session?id=${m.ref_session_id}`);
                         }}
                         className={cx(
                           "-mx-1.5 flex w-[calc(100%+0.75rem)] min-w-52 items-center gap-3 rounded-xl px-3 py-2.5 text-left",
@@ -218,8 +222,30 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                         </span>
                         <IconChevronRight className="size-4 opacity-70" />
                       </button>
+                    ) : m.ref_day_id ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openRef(`/plan/day?id=${m.ref_day_id}`);
+                        }}
+                        className={cx(
+                          "-mx-1.5 flex w-[calc(100%+0.75rem)] min-w-52 items-center gap-3 rounded-xl px-3 py-2.5 text-left",
+                          m.mine ? "bg-black/15" : "bg-surface",
+                          m.body && "mb-1.5",
+                        )}
+                      >
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <span className={cx("block text-[10.5px] font-semibold uppercase tracking-[0.08em]", m.mine ? "text-accent-ink/80" : "text-accent")}>Plan day</span>
+                          <span className="block truncate text-[15px] font-bold">{m.ref_day_name}</span>
+                          <span className={cx("num block text-[12.5px]", m.mine ? "text-accent-ink/80" : "text-muted")}>
+                            {m.ref_split_name} · {m.ref_day_exercise_count} exercises
+                          </span>
+                        </span>
+                        <IconChevronRight className="size-4 opacity-70" />
+                      </button>
                     ) : (
-                      !m.body && <span className="italic opacity-70">Workout no longer available</span>
+                      !m.body && <span className="italic opacity-70">No longer available</span>
                     )}
                     {m.body}
                   </p>
@@ -274,18 +300,19 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
         {attach && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2">
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="label !text-accent">Workout</span>
+              <span className="label !text-accent">{attach.kind === "workout" ? "Workout" : "Plan day"}</span>
               <span className="block truncate text-sm font-semibold text-ink">
-                {attach.name} <span className="num font-normal text-muted">· {workoutDate(attach.started_at)}</span>
+                {attach.kind === "workout" ? attach.w.name : attach.d.day_name}{" "}
+                <span className="num font-normal text-muted">· {attach.kind === "workout" ? workoutDate(attach.w.started_at) : attach.d.split_name}</span>
               </span>
             </span>
-            <button type="button" onClick={() => setAttach(null)} aria-label="Remove workout" className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface">
+            <button type="button" onClick={() => setAttach(null)} aria-label="Remove attachment" className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface">
               <IconClose className="size-4" />
             </button>
           </div>
         )}
         <div className="flex items-end gap-2 pb-2">
-          <button type="button" onClick={openPicker} aria-label="Share a workout" className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
+          <button type="button" onClick={openPicker} aria-label="Share a workout or plan day" className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
             <IconPlus className="size-5" />
           </button>
           <textarea
@@ -309,8 +336,48 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
         </div>
       </form>
 
-      <Sheet open={picking} onClose={() => setPicking(false)} title="Share a workout">
-        {workouts === null ? (
+      <Sheet open={picking} onClose={() => setPicking(false)} title="Share">
+        <div className="mb-3">
+          <Segmented
+            label="What to share"
+            value={pickTab}
+            onChange={setPickTab}
+            options={[
+              { value: "workouts", label: "Workouts" },
+              { value: "days", label: "Plan days" },
+            ]}
+          />
+        </div>
+        {pickTab === "days" ? (
+          days === null ? (
+            <Spinner />
+          ) : days.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted">No plan days yet.</p>
+          ) : (
+            <ul className="border-t border-line">
+              {days.map((d) => (
+                <li key={d.day_id} className="border-b border-line">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttach({ kind: "day", d });
+                      setPicking(false);
+                    }}
+                    className="flex min-h-16 w-full items-center gap-3 text-left"
+                  >
+                    <span className="min-w-0 flex-1 leading-tight">
+                      <span className="block truncate font-semibold text-ink">{d.day_name}</span>
+                      <span className="num text-[12.5px] text-muted">
+                        {d.split_name} · {d.exercise_count} exercises
+                      </span>
+                    </span>
+                    <IconPlus className="size-4 text-dim" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : workouts === null ? (
           <Spinner />
         ) : workouts.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">No workouts logged yet.</p>
@@ -321,7 +388,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                 <button
                   type="button"
                   onClick={() => {
-                    setAttach(w);
+                    setAttach({ kind: "workout", w });
                     setPicking(false);
                   }}
                   className="flex min-h-16 w-full items-center gap-3 text-left"
