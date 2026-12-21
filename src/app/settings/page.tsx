@@ -123,6 +123,14 @@ export default function SettingsPage() {
           </Section>
         )}
 
+        {!trainer && !profile.trainer_mode && (
+          <Section title="Nutrition">
+            <LinkButton href="/nutrition" className="w-full">
+              Food log and targets
+            </LinkButton>
+          </Section>
+        )}
+
         {trainer && (
           <Section title="Your trainer">
             <p className="text-sm text-muted">

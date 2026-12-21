@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { CheckinHubRow } from "@/components/CheckinParts";
+import { IconChevronRight } from "@/components/LineIcons";
 import { ChatView } from "@/components/ChatView";
 import { IntakeLinkRow } from "@/components/Intake";
 import { IconChevronRight } from "@/components/LineIcons";
@@ -43,6 +44,14 @@ export default function TrainerPage() {
           </Link>
         <li className="border-b border-line">
           <CheckinHubRow />
+        <li className="border-b border-line">
+          <Link href="/nutrition" className="flex min-h-[60px] items-center gap-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[16px] font-semibold text-ink">Nutrition</span>
+              <span className="mt-0.5 block truncate text-[12.5px] text-muted">Food log, targets and meal plan</span>
+            </span>
+            <IconChevronRight className="size-4 text-dim" />
+          </Link>
         </li>
       </ul>
       <h2 className="label border-b border-line pb-2">Messages</h2>
