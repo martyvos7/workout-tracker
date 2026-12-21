@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { InvitesPanel } from "@/components/Invites";
 import { IconChevronRight, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
@@ -18,6 +19,7 @@ export default function ClientsPage() {
   const unread = Object.fromEntries((threads ?? []).map((t) => [t.other_id, t.unread]));
   const { data: seen } = useLoad(() => clientsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
   const [adding, setAdding] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
 
   const open = (c: ClientOverview) => {
@@ -33,10 +35,15 @@ export default function ClientsPage() {
         title="Clients"
         subtitle={data ? `${list.length} client${list.length === 1 ? "" : "s"}` : undefined}
         action={
-          <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
-            <IconPlus className="size-4" />
-            Client
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => setInviting(true)}>
+              Invite
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => setAdding(true)}>
+              <IconPlus className="size-4" />
+              Client
+            </Button>
+          </div>
         }
       />
       {created && (
@@ -51,11 +58,14 @@ export default function ClientsPage() {
       ) : list.length === 0 ? (
         <EmptyState
           title="No clients yet"
-          body="Create an account for each client. You'll see their plan, weights and progress, and can edit their workouts."
+          body="Send an invite link, or create an account for a client yourself. You'll see their plan, weights and progress, and can edit their workouts."
           action={
-            <Button variant="primary" onClick={() => setAdding(true)}>
-              Add a client
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="primary" onClick={() => setInviting(true)}>
+                Send an invite link
+              </Button>
+              <Button onClick={() => setAdding(true)}>Add a client</Button>
+            </div>
           }
         />
       ) : (
@@ -100,6 +110,10 @@ export default function ClientsPage() {
           Switch to Personal mode in Settings.
         </Link>
       </p>
+
+      <Sheet open={inviting} onClose={() => { setInviting(false); reload(); }} title="Invite a client">
+        <InvitesPanel />
+      </Sheet>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="New client">
         <NewClientForm

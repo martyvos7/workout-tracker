@@ -28,7 +28,7 @@ const isScoped = (path: string) => CLIENT_SCOPED.some((p) => path === p || path.
 // Set to [] to unlock everything again.
 const LOCKED_TABS: string[] = [];
 
-const PUBLIC = ["/login"];
+const PUBLIC = ["/login", "/join"];
 const BARE = ["/preview"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
