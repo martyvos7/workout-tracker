@@ -16,6 +16,9 @@ import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types
 import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
 import { PlateSheet } from "@/components/PlateSheet";
+import { CoachLine } from "@/components/CoachMedia";
+import { fetchWorkoutCoaching, type WorkoutCoaching } from "@/lib/coach";
+import { coachingFor, type Coaching, type WithVideo } from "@/lib/coaching";
 import { warmupPlan, type WarmupPlan, type WarmupSet } from "@/lib/warmup";
 import {
   buildItem,
@@ -65,6 +68,22 @@ function Workout() {
   useEffect(() => {
     sRef.current = s;
   }, [s]);
+
+  // Coach cues and form videos (from the plan day and the trainer); never blocks the workout.
+  const [coaching, setCoaching] = useState<WorkoutCoaching | null>(null);
+  const dayId = s?.session.workout_day_id ?? null;
+  const exKey = s ? [...new Set(s.items.map((i) => i.exercise.id))].sort().join(",") : "";
+  useEffect(() => {
+    if (!user || !exKey) return;
+    let alive = true;
+    fetchWorkoutCoaching(user.id, dayId, exKey.split(",")).then(
+      (c) => alive && setCoaching(c),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [user, dayId, exKey]);
 
 
   useEffect(() => {
@@ -380,6 +399,11 @@ function Workout() {
           onAddWarmups={(ws) => addWarmups(item, ws)}
           onItem={(patch) => updateItem(item.se.id, patch)}
           onMenu={() => setSheet("menu")}
+          coaching={coachingFor({
+            plannedCue: coaching?.cues[item.exercise.id],
+            media: coaching?.media[item.exercise.id],
+            exerciseVideoUrl: (item.exercise as WithVideo).video_url,
+          })}
         />
       )}
 
@@ -592,7 +616,9 @@ function ExerciseCard({
   onAddWarmups,
   onItem,
   onMenu,
+  coaching,
 }: {
+  coaching: Coaching;
   warmup: WarmupPlan | null;
   onAddWarmups: (ws: WarmupSet[]) => void;
   it: LocalItem;
@@ -633,6 +659,7 @@ function ExerciseCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{it.exercise.name}</h2>
+          <CoachLine cue={coaching.cue} video={coaching.video} title={it.exercise.name} />
         </div>
         <button onClick={onMenu} aria-label="Exercise options" className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
           <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
