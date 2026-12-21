@@ -91,12 +91,6 @@ export const IconUsers = (p: P) => (
     <path d="M15.5 5.2a3.2 3.2 0 0 1 0 5.8M17.5 14.8c1.8.6 3.1 2.2 3.5 4.7" />
   </Svg>
 );
-export const IconTrophy = (p: P) => (
-  <Svg {...p}>
-    <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-    <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" />
-  </Svg>
-);
 export const IconFlame = (p: P) => (
   <Svg {...p}>
     <path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.4 3.8-7.5.4 1.6 1.2 2.6 2.2 3.1C11.6 7 13 4.6 15 3c.3 3 3.5 5.8 3.5 11.2C18.5 18.1 15.9 21 12 21Z" />

@@ -2,13 +2,11 @@
 import { Avatar } from "@/components/Avatar";
 import Link from "next/link";
 import { useState } from "react";
-import { Challenges } from "@/components/Challenges";
-import { IconChat, IconChevronRight, IconTrophy } from "@/components/LineIcons";
+import { IconChat, IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { type Friendship, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts, MESSAGES_ENABLED } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
-import { listChallenges, localDay, sendChallenge, syncChallengeScores } from "@/lib/challenges";
 
 const RESULT_TEXT: Record<string, (u: string) => string> = {
   sent: (u) => `Request sent to ${u}.`,
@@ -25,11 +23,6 @@ export default function FriendsPage() {
   const { data: unread } = useLoad(() => (MESSAGES_ENABLED ? unreadMessageCounts() : Promise.resolve({} as Record<string, number>)).catch(() => ({}) as Record<string, number>), [user?.id]);
   const { data: live } = useLoad(() => friendsLive().catch(() => ({}) as Awaited<ReturnType<typeof friendsLive>>), [user?.id]);
   const avatars = useFriendAvatars(true);
-  // Post my latest scores first so the head-to-head is current, then load challenges.
-  const { data: challenges, reload: reloadChallenges } = useLoad(
-    () => syncChallengeScores().catch(() => {}).then(() => listChallenges(30)),
-    [user?.id],
-  );
   const [name, setName] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,15 +37,8 @@ export default function FriendsPage() {
     } finally {
       setBusy(false);
       reload();
-      reloadChallenges();
     }
   };
-
-  const challenge = (f: Friendship) =>
-    act(async () => {
-      const r = await sendChallenge(f.friend_id);
-      setMsg({ ok: true, text: r === "accepted" ? `Challenge on with ${label(f)}! Best workout score today wins.` : r === "already" ? `You already have a challenge with ${label(f)} today.` : `Challenge sent to ${label(f)}.` });
-    });
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,8 +59,6 @@ export default function FriendsPage() {
   };
 
   const list = data ?? [];
-  const today = localDay();
-  const challenged = new Set((challenges ?? []).filter((c) => c.day === today).map((c) => c.friend_id));
   const incoming = list.filter((f) => f.status === "pending" && f.direction === "incoming");
   const friends = list.filter((f) => f.status === "accepted");
   const outgoing = list.filter((f) => f.status === "pending" && f.direction === "outgoing");
@@ -118,8 +102,6 @@ export default function FriendsPage() {
           <EmptyState title="No friends yet" body="Add someone by their username above." />
         ) : (
           <>
-            {challenges && <Challenges list={challenges} avatars={avatars} busy={busy} act={act} />}
-
             {incoming.length > 0 && (
               <Section title="Requests">
                 {incoming.map((f) => (
@@ -169,22 +151,9 @@ export default function FriendsPage() {
                         <span className="num absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-bg bg-accent px-1 text-[10px] font-bold text-accent-ink">{unread[f.friend_id]}</span>
                       )}
                     </Link>}
-                    <button
-                      type="button"
-                      onClick={() => challenge(f)}
-                      disabled={busy || challenged.has(f.friend_id)}
-                      aria-label={challenged.has(f.friend_id) ? `Already challenged ${label(f)} today` : `Challenge ${label(f)} to today`}
-                      className={cx(
-                        "grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 active:scale-[0.98]",
-                        challenged.has(f.friend_id) ? "text-accent" : "text-muted",
-                      )}
-                    >
-                      <IconTrophy className="size-[18px]" />
-                    </button>
                     <ConfirmButton size="sm" label="Remove" confirmLabel="Confirm" onConfirm={() => act(() => removeFriendship(f.id))} />
                   </li>
                 ))}
-                <p className="pt-2 text-xs text-dim">Tap the trophy to challenge a friend for today. Best workout score wins: 0–100 for hitting your targets and beating your last time, so any strength level can win.</p>
               </Section>
             )}
 

@@ -1,22 +1,19 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { listChallenges, localDay } from "@/lib/challenges";
 import { listFriendships, MESSAGES_ENABLED, unreadMessageCounts } from "@/lib/friends";
 
-/** Friends shortcut for the Today header (martyn moved Friends out of the tab bar). Badge = incoming friend requests + today's challenges + unread messages. */
+/** Friends shortcut for the Today header (martyn moved Friends out of the tab bar). Badge = incoming friend requests + unread messages. */
 export function FriendsButton() {
   const [incoming, setIncoming] = useState(0);
   useEffect(() => {
     if (typeof navigator !== "undefined" && !navigator.onLine) return;
     let live = true;
-    Promise.all([listFriendships(), (MESSAGES_ENABLED ? unreadMessageCounts() : Promise.resolve({} as Record<string, number>)).catch(() => ({}) as Record<string, number>), listChallenges(1).catch(() => [])])
-      .then(([rows, unread, challenges]) => {
+    Promise.all([listFriendships(), (MESSAGES_ENABLED ? unreadMessageCounts() : Promise.resolve({} as Record<string, number>)).catch(() => ({}) as Record<string, number>)])
+      .then(([rows, unread]) => {
         if (!live) return;
         const requests = rows.filter((r) => r.status === "pending" && r.direction === "incoming").length;
-        const today = localDay();
-        const dares = challenges.filter((c) => c.status === "pending" && c.direction === "incoming" && c.day >= today).length;
-        setIncoming(requests + dares + Object.values(unread).reduce((a, n) => a + n, 0));
+        setIncoming(requests + Object.values(unread).reduce((a, n) => a + n, 0));
       })
       .catch(() => {});
     return () => {
