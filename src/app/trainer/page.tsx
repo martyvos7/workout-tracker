@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { IconChevronRight } from "@/components/LineIcons";
 import { ChatView } from "@/components/ChatView";
 import { EmptyState, PageHeader, Spinner } from "@/components/ui";
 import { useChatThreads } from "@/lib/trainer";
@@ -26,6 +28,18 @@ export default function TrainerPage() {
           <p className="text-[12.5px] text-muted">Your trainer</p>
         </div>
       </div>
+      <h2 className="label border-b border-line pb-2">Coaching</h2>
+      <ul className="mb-6">
+        <li className="border-b border-line">
+          <Link href="/nutrition" className="flex min-h-[60px] items-center gap-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[16px] font-semibold text-ink">Nutrition</span>
+              <span className="mt-0.5 block truncate text-[12.5px] text-muted">Food log, targets and meal plan</span>
+            </span>
+            <IconChevronRight className="size-4 text-dim" />
+          </Link>
+        </li>
+      </ul>
       <h2 className="label border-b border-line pb-2">Messages</h2>
       <ChatView id={trainer.other_id} username={trainer.username} embedded />
     </>
