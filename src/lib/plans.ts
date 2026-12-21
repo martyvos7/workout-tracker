@@ -96,6 +96,23 @@ export async function addPlanned(userId: string, dayId: string, ex: Exercise, pr
       .single(),
   ) as PlannedExercise;
 }
+/**
+ * Swap the exercise in a plan slot for another, in one step: same position, sets and rep range.
+ * The weight step follows the new exercise; cardio slots are a single entry.
+ */
+export async function replacePlanned(p: PlannedExercise, ex: Exercise, profile: Profile, wasCardio = false) {
+  must(
+    await sb()
+      .from("planned_exercises")
+      .update({
+        exercise_id: ex.id,
+        increment_kg: ex.default_increment_kg ?? profile.default_increment_kg,
+        target_sets: ex.cardio_metrics != null ? 1 : wasCardio ? profile.default_target_sets : p.target_sets,
+      })
+      .eq("id", p.id)
+      .select(),
+  );
+}
 export async function updatePlanned(id: string, patch: Partial<PlannedExercise>) {
   must(await sb().from("planned_exercises").update(patch).eq("id", id).select());
 }

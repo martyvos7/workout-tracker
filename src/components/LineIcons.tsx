@@ -27,6 +27,11 @@ export const IconMore = (p: P) => (
     <circle cx="19" cy="12" r="1" fill="currentColor" />
   </Svg>
 );
+export const IconSwap = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+  </Svg>
+);
 export const IconChevronRight = (p: P) => (
   <Svg {...p}>
     <path d="m9 6 6 6-6 6" />

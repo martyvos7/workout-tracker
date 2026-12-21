@@ -4,11 +4,11 @@ import { Suspense, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { ReorderButtons } from "@/components/RowActions";
 import { Stepper } from "@/components/Stepper";
-import { IconChevronRight, IconPlus } from "@/components/LineIcons";
+import { IconChevronRight, IconPlus, IconSwap } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getExercises, getPlanTree, ownerId, viewingClient } from "@/lib/data";
-import { addPlanned, deletePlanned, prescriptionSchema, reorder, updatePlanned } from "@/lib/plans";
+import { addPlanned, deletePlanned, prescriptionSchema, reorder, replacePlanned, updatePlanned } from "@/lib/plans";
 import type { Exercise, PlannedExercise, ProgressionMode, Units } from "@/lib/types";
 import { displayStep, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
@@ -32,6 +32,7 @@ function DayView() {
   }, [user?.id]);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<PlannedExercise | null>(null);
+  const [replacing, setReplacing] = useState<PlannedExercise | null>(null);
   const [opError, setOpError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
@@ -144,7 +145,14 @@ function DayView() {
                     </span>
                     )}
                   </button>
-                  <IconChevronRight className="mr-1 size-4 text-dim" />
+                  <button
+                    type="button"
+                    onClick={() => setReplacing(p)}
+                    aria-label={`Replace ${ex?.name ?? "exercise"}`}
+                    className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 active:scale-95"
+                  >
+                    <IconSwap className="size-[18px]" />
+                  </button>
                 </li>
               );
             })}
@@ -164,6 +172,23 @@ function DayView() {
         <ExercisePicker exercises={data.exercises} onPick={add} excludeIds={planned.map((p) => p.exercise_id)} />
       </Sheet>
 
+      <Sheet open={!!replacing} onClose={() => setReplacing(null)} title={replacing ? `Replace ${exById.get(replacing.exercise_id)?.name ?? "exercise"}` : ""}>
+        {replacing && (
+          <>
+            <p className="mb-3 text-sm text-muted">Pick the new exercise. It takes the same spot in the day, with the same sets and reps.</p>
+            <ExercisePicker
+              exercises={data.exercises}
+              excludeIds={planned.map((p) => p.exercise_id)}
+              onPick={(ex) => {
+                const target = replacing;
+                setReplacing(null);
+                void run(() => replacePlanned(target, ex, profile, exById.get(target.exercise_id)?.cardio_metrics != null));
+              }}
+            />
+          </>
+        )}
+      </Sheet>
+
       <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing ? exById.get(editing.exercise_id)?.name ?? "Exercise" : ""}>
         {editing && (
           <PrescriptionForm
@@ -176,6 +201,11 @@ function DayView() {
               await updatePlanned(editing.id, patch);
               setEditing(null);
               reload();
+            }}
+            onReplace={() => {
+              const e = editing;
+              setEditing(null);
+              setReplacing(e);
             }}
             onRemove={() => {
               const e = editing;
@@ -193,7 +223,7 @@ function modeLabel(m: ProgressionMode) {
   return m === "double" ? "Double progression" : m === "fixed" ? "Fixed reps" : "Manual";
 }
 
-function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onRemove }: { p: PlannedExercise; units: Units; repsOnly: boolean; cardio: boolean; onSave: (patch: Partial<PlannedExercise>) => Promise<void>; onRemove: () => void }) {
+function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onReplace, onRemove }: { p: PlannedExercise; units: Units; repsOnly: boolean; cardio: boolean; onSave: (patch: Partial<PlannedExercise>) => Promise<void>; onReplace: () => void; onRemove: () => void }) {
   const [v, setV] = useState({
     target_sets: p.target_sets,
     min_reps: p.min_reps,
@@ -240,7 +270,15 @@ function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onRemove }: { p:
         <Button variant="primary" size="lg" onClick={save} disabled={busy}>
           {busy ? "Saving…" : "Save targets"}
         </Button>
-        <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
+        <Button onClick={onReplace}>
+          <IconSwap className="size-4" />
+          Replace exercise
+        </Button>
+        <Button onClick={onReplace}>
+        <IconSwap className="size-4" />
+        Replace exercise
+      </Button>
+      <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
         <p className="text-xs text-dim">Removing it from the plan keeps all past history for this exercise.</p>
       </div>
     );
@@ -305,6 +343,10 @@ function PrescriptionForm({ p, units, repsOnly, cardio, onSave, onRemove }: { p:
       )}
       <Button variant="primary" size="lg" onClick={save} disabled={busy}>
         {busy ? "Saving…" : "Save targets"}
+      </Button>
+      <Button onClick={onReplace}>
+        <IconSwap className="size-4" />
+        Replace exercise
       </Button>
       <ConfirmButton label="Remove from this day" onConfirm={onRemove} />
       <p className="text-xs text-dim">Removing it from the plan keeps all past history for this exercise.{!repsOnly && ` Step size for the +/- buttons is about ${displayStep(fromDisplay(v.increment, units), units)} ${units}.`}</p>
