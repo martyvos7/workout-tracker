@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { initTrainer, useActiveClient, useChatThreads } from "@/lib/trainer";
+import { touchLastSeen } from "@/lib/friends";
 import { DailyNote } from "./DailyNote";
 import { SyncBadge } from "./SyncBadge";
 import { cx, EmptyState, LinkButton, Spinner } from "./ui";
@@ -58,6 +59,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (user && profile && offMode) router.replace(trainerMode ? "/clients" : "/");
   }, [user, profile, offMode, trainerMode, router]);
+  // "Last seen" for friends: ping while the app is open and in the foreground.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const ping = () => {
+      if (document.visibilityState === "visible") touchLastSeen().catch(() => {});
+    };
+    ping();
+    const iv = setInterval(ping, 60_000);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [userId]);
 
   if (!configured) {
     return (
