@@ -1,477 +1,413 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { fetchMuscleSets, RANGES, rangeStart, type RangeKey } from "@/components/progress/queries";
-import { IconCheck, IconChevronDown } from "@/components/LineIcons";
+import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { fetchProgressRows, type ProgressRow, type ProgressSet } from "@/components/progress/queries";
+import { IconChevronRight } from "@/components/LineIcons";
 import { MuscleMap } from "@/components/MuscleMap";
-import { EmptyState, ErrorState, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
+import { EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { cached, fetchExerciseSets, fetchExercisesWithHistory, fetchSessions, getExercises } from "@/lib/data";
-import { fmtDate, fmtDateLong, weekStart } from "@/lib/dates";
-import { e1rm, summarize, type DatedSet } from "@/lib/records";
+import { cached, getExercises } from "@/lib/data";
+import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
+import { e1rm } from "@/lib/records";
 import type { Exercise, Units } from "@/lib/types";
-import { fmtCardio, fmtNumber, fmtSet, fmtWeight, toDisplay } from "@/lib/units";
+import { fmtNumber, fmtSet, fmtWeight, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 
-type View = "exercise" | "consistency" | "muscles";
-type Metric = "weight" | "e1rm" | "volume";
-type CardioChart = "minutes" | "distance";
+const DAY = 86400000;
+const LIFTS_SHOWN = 8;
 
-const isCardioEx = (e: Exercise | null | undefined) => e?.cardio_metrics != null;
-const fmtKm = (km: number) => `${fmtNumber(Math.round(km * 100) / 100)} km`;
+type Kind = "weight" | "reps" | "cardio";
 
-const axisTick = { fill: "var(--dim)", fontSize: 11 };
-const tooltipStyle = {
-  contentStyle: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--text)" },
-  labelStyle: { color: "var(--muted)" },
-  itemStyle: { color: "var(--text)" },
-};
+interface LiftSession {
+  session_id: string;
+  date: string;
+  deload: boolean;
+  sets: ProgressSet[];
+  /** Top set by weight (then reps); for reps-only lifts the set with most reps. */
+  top: ProgressSet | null;
+  /** Chart value: top weight (kg), top reps, or cardio minutes. */
+  value: number;
+}
+
+interface Lift {
+  exercise: Exercise;
+  kind: Kind;
+  sessions: LiftSession[];
+  last: LiftSession;
+  /** Change in the chart value over the last ~6 weeks (null when there's nothing to compare). */
+  change: number | null;
+}
 
 export default function ProgressPage() {
-  const [view, setView] = useState<View>("exercise");
-  const [range, setRange] = useState<RangeKey>("3m");
+  const { profile } = useAuth();
+  const units: Units = profile?.preferred_units ?? "kg";
+  const { data, error, loading, stale, reload } = useLoad(async () => {
+    const [ex, rows] = await Promise.all([getExercises(), cached("progress-rows1", fetchProgressRows)]);
+    return { data: { exercises: ex.data, rows: rows.data }, stale: ex.stale || rows.stale };
+  }, []);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
+
+  const lifts = useMemo(() => (data ? buildLifts(data.exercises, data.rows) : []), [data]);
+  const weeks = useMemo(() => (data ? buildWeeks(data.rows) : null), [data]);
+  const muscles = useMemo(() => (data ? buildMuscles(data.exercises, data.rows) : null), [data]);
+
+  const open = lifts.find((l) => l.exercise.id === openId) ?? null;
+  const shown = showAll ? lifts : lifts.slice(0, LIFTS_SHOWN);
+
   return (
     <>
       <PageHeader title="Progress" />
-      <div className="flex flex-col gap-2">
-        <Segmented
-          label="Progress view"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "exercise", label: "Exercise" },
-            { value: "consistency", label: "Consistency" },
-            { value: "muscles", label: "Muscles" },
-          ]}
+      {loading && !data ? (
+        <Spinner />
+      ) : error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : !lifts.length || !weeks ? (
+        <EmptyState
+          title="No progress to show yet"
+          body="Finish a workout and your progress will show up here."
+          action={<LinkButton href="/" variant="primary">Go to Today</LinkButton>}
         />
-        <Segmented label="Time range" value={range} onChange={setRange} options={RANGES} />
-        <div className="h-3" aria-hidden />
-        {view === "exercise" && <ExerciseView range={range} />}
-        {view === "consistency" && <ConsistencyView range={range} />}
-        {view === "muscles" && <MusclesView range={range} />}
-      </div>
+      ) : (
+        <div className="flex flex-col gap-8 pb-4">
+          <StaleBanner show={stale} />
+
+          {/* Consistency */}
+          <section>
+            <div className="grid grid-cols-3 border-y border-line">
+              <Stat value={String(weeks.thisWeek)} label="This week" />
+              <Stat value={fmtNumber(weeks.avg)} label="Avg / week" />
+              <Stat value={String(weeks.streak)} label="Week streak" />
+            </div>
+            <WeekBars counts={weeks.bars} />
+          </section>
+
+          {/* Lifts */}
+          <section>
+            <h2 className="label mb-2">Lifts</h2>
+            <ul className="border-t border-line">
+              {shown.map((l) => (
+                <li key={l.exercise.id} className="border-b border-line">
+                  <button onClick={() => setOpenId(l.exercise.id)} className="flex min-h-15 w-full items-center gap-3 py-3 text-left active:bg-surface">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">{l.exercise.name}</span>
+                      <span className="num mt-0.5 block truncate text-[13px] text-dim">
+                        {lastLabel(l, units)} · {relativeDays(l.last.date)}
+                      </span>
+                    </span>
+                    <Change lift={l} units={units} />
+                    <IconChevronRight className="size-4 shrink-0 text-dim" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {lifts.length > LIFTS_SHOWN && (
+              <button onClick={() => setShowAll((v) => !v)} className="mt-1 min-h-11 text-sm font-semibold text-muted">
+                {showAll ? "Show less" : `Show all ${lifts.length}`}
+              </button>
+            )}
+          </section>
+
+          {/* Muscles */}
+          {muscles && (muscles.list.length > 0 || muscles.cardioPerWeek > 0) && (
+            <section>
+              <h2 className="label mb-1">Sets per week</h2>
+              <p className="mb-3 text-xs text-dim">Working sets per muscle, last 4 weeks. Redder means more.</p>
+              {muscles.list.length > 0 && <MuscleMap totals={muscles.totals} weeks={4} gender={profile?.gender ?? "male"} />}
+              <ul className="mt-3 border-t border-line">
+                {muscles.list.map((m) => (
+                  <li key={m.group} className="flex min-h-11 items-center gap-3 border-b border-line">
+                    <span className="w-28 shrink-0 truncate text-[15px] font-medium">{m.group}</span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                      <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.max(4, (m.perWeek / muscles.max) * 100)}%` }} />
+                    </span>
+                    <span className="num w-10 shrink-0 text-right text-[15px] font-semibold">{fmtNumber(m.perWeek)}</span>
+                  </li>
+                ))}
+                {muscles.cardioPerWeek > 0 && (
+                  <li className="flex min-h-11 items-center justify-between border-b border-line">
+                    <span className="text-[15px] font-medium">Cardio</span>
+                    <span className="num text-[15px] font-semibold">
+                      {muscles.cardioPerWeek} <span className="text-[13px] font-normal text-dim">min</span>
+                    </span>
+                  </li>
+                )}
+              </ul>
+            </section>
+          )}
+        </div>
+      )}
+
+      <Sheet open={!!open} onClose={() => setOpenId(null)} title={open?.exercise.name ?? ""}>
+        {open && <LiftDetail lift={open} units={units} />}
+      </Sheet>
     </>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Exercise view
+// Pieces
 // ---------------------------------------------------------------------------
-function ExerciseView({ range }: { range: RangeKey }) {
-  const { profile } = useAuth();
-  const units: Units = profile?.preferred_units ?? "kg";
-  const [selected, setSelected] = useState<string | null>(null);
-  const [picker, setPicker] = useState(false);
-  const [metric, setMetric] = useState<Metric>("weight");
-  const [cardioMetric, setCardioMetric] = useState<CardioChart>("minutes");
-
-  const list = useLoad(async () => {
-    const [ex, ids] = await Promise.all([getExercises(), cached("ex-with-history", fetchExercisesWithHistory)]);
-    const set = new Set(ids.data);
-    return { data: ex.data.filter((e) => set.has(e.id)).sort((a, b) => a.name.localeCompare(b.name)), stale: ex.stale || ids.stale };
-  }, []);
-
-  const options = list.data ?? [];
-  const exId = selected ?? options[0]?.id ?? null;
-  const exercise = options.find((e) => e.id === exId) ?? null;
-  const cardio = isCardioEx(exercise);
-  const hasDistance = !!exercise?.cardio_metrics?.includes("distance");
-  const cMetric: CardioChart = hasDistance ? cardioMetric : "minutes";
-
-  const hist = useLoad(async () => {
-    if (!exId) return { data: [], stale: false };
-    return cached(`ex-sets:${exId}`, () => fetchExerciseSets(exId));
-  }, [exId]);
-
-  const start = useMemo(() => rangeStart(range), [range]);
-  const sessions = useMemo(() => {
-    return (hist.data ?? [])
-      .filter((r) => !start || new Date(r.date) >= start)
-      .map((r) => {
-        const working = r.sets.filter((s) => s.set_type === "working" && s.is_completed && s.reps > 0);
-        return { ...r, working };
-      });
-  }, [hist.data, start]);
-
-  const points = useMemo(
-    () =>
-      sessions
-        .filter((s) => s.working.length)
-        .map((s) => {
-          const top = s.working.reduce((a, b) => (b.weight_kg > a.weight_kg || (b.weight_kg === a.weight_kg && b.reps > a.reps) ? b : a));
-          const best = Math.max(0, ...s.working.map((w) => e1rm(w.weight_kg, w.reps) ?? 0));
-          const vol = s.working.reduce((a, w) => a + Math.max(0, w.weight_kg) * w.reps, 0);
-          const valueKg = metric === "weight" ? top.weight_kg : metric === "e1rm" ? best : vol;
-          return {
-            date: s.date,
-            label: fmtDate(s.date),
-            value: Math.round(toDisplay(valueKg, units) * 10) / 10,
-            context: `${s.working.length} sets · top ${fmtSet(top.weight_kg, top.reps, units)}`,
-          };
-        })
-        .filter((p) => metric !== "e1rm" || p.value > 0),
-    [sessions, metric, units],
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="min-w-0 border-line py-3 pr-2 not-first:border-l not-first:pl-3">
+      <p className="num truncate text-[28px] font-bold leading-tight tracking-[-0.03em]">{value}</p>
+      <p className="mt-1 text-[10.5px] font-semibold uppercase leading-tight tracking-[0.1em] text-dim">{label}</p>
+    </div>
   );
+}
 
-  // Cardio: total minutes (or distance) per session.
-  const cardioSessions = useMemo(
-    () =>
-      sessions
-        .map((s) => {
-          const bouts = s.sets.filter((x) => x.is_completed && x.set_type !== "warmup" && (x.duration_sec ?? 0) > 0);
-          const sec = bouts.reduce((a, x) => a + (x.duration_sec ?? 0), 0);
-          const km = bouts.reduce((a, x) => a + (x.distance_km ?? 0), 0);
-          return { ...s, bouts, minutes: Math.round((sec / 60) * 10) / 10, km: Math.round(km * 100) / 100 };
-        })
-        .filter((s) => s.bouts.length),
-    [sessions],
+function WeekBars({ counts }: { counts: number[] }) {
+  const max = Math.max(1, ...counts);
+  return (
+    <div className="mt-3" role="img" aria-label={`Workouts per week, last ${counts.length} weeks: ${counts.join(", ")}`}>
+      <div className="flex h-10 items-end gap-1">
+        {counts.map((c, i) => (
+          <span
+            key={i}
+            className={`flex-1 rounded-sm ${i === counts.length - 1 ? "bg-accent" : c ? "bg-muted/50" : "bg-surface-2"}`}
+            style={{ height: c ? `${Math.max(12, (c / max) * 100)}%` : "3px" }}
+          />
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[10.5px] text-dim">
+        <span>{counts.length} weeks ago</span>
+        <span>This week</span>
+      </div>
+    </div>
   );
-  const cardioPoints = useMemo(
-    () =>
-      cardioSessions
-        .map((s) => ({
-          date: s.date,
-          label: fmtDate(s.date),
-          value: cMetric === "distance" ? s.km : s.minutes,
-          context: `${fmtNumber(Math.round(s.minutes))} min${hasDistance ? ` · ${fmtKm(s.km)}` : ""}`,
-        }))
-        .filter((p) => cMetric !== "distance" || p.value > 0),
-    [cardioSessions, cMetric, hasDistance],
+}
+
+function Change({ lift, units }: { lift: Lift; units: Units }) {
+  if (lift.change === null) return null;
+  const c = lift.change;
+  const text =
+    lift.kind === "weight"
+      ? `${fmtNumber(Math.abs(Math.round(toDisplay(c, units) * 10) / 10))} ${units}`
+      : lift.kind === "reps"
+        ? `${Math.abs(c)} rep${Math.abs(c) === 1 ? "" : "s"}`
+        : `${fmtNumber(Math.abs(Math.round(c)))} min`;
+  if (Math.abs(c) < 0.05) return <span className="num shrink-0 text-[13px] font-semibold text-dim">=</span>;
+  return (
+    <span className={`num shrink-0 text-[13px] font-semibold ${c > 0 ? "text-accent" : "text-dim"}`} aria-label={`${c > 0 ? "Up" : "Down"} ${text} in 6 weeks`}>
+      {c > 0 ? "+" : "−"}
+      {text}
+    </span>
   );
-  const cardioRecords = useMemo(() => {
-    let longest: { minutes: number; date: string } | null = null;
-    let farthest: { km: number; date: string } | null = null;
-    let totalMin = 0;
-    for (const r of hist.data ?? []) {
-      const bouts = r.sets.filter((x) => x.is_completed && x.set_type !== "warmup" && (x.duration_sec ?? 0) > 0);
-      if (!bouts.length) continue;
-      const minutes = bouts.reduce((a, x) => a + (x.duration_sec ?? 0), 0) / 60;
-      const km = bouts.reduce((a, x) => a + (x.distance_km ?? 0), 0);
-      totalMin += minutes;
-      if (!longest || minutes > longest.minutes) longest = { minutes, date: r.date };
-      if (km > 0 && (!farthest || km > farthest.km)) farthest = { km, date: r.date };
-    }
-    return { longest, farthest, totalMin };
-  }, [hist.data]);
+}
 
-  const records = useMemo(() => {
-    const all: DatedSet[] = (hist.data ?? []).flatMap((r) => r.sets.filter((s) => s.set_type === "working" && s.is_completed).map((s) => ({ weight_kg: s.weight_kg, reps: s.reps, date: r.date })));
-    const sum = summarize(all);
-    const heavyReps = sum.heaviest ? sum.repsAtWeight.get(sum.heaviest.weight_kg.toFixed(3)) : undefined;
-    return { ...sum, heavyReps };
-  }, [hist.data]);
+function lastLabel(l: Lift, units: Units): string {
+  const t = l.last.top;
+  if (l.kind === "cardio") return `${fmtNumber(Math.round(l.last.value))} min`;
+  if (!t) return "—";
+  if (l.kind === "reps") return `${t.reps} reps`;
+  return fmtSet(t.weight_kg, t.reps, units);
+}
 
-  if (list.loading && !list.data) return <Spinner />;
-  if (list.error) return <ErrorState error={list.error} onRetry={list.reload} />;
-  if (!options.length)
-    return (
-      <EmptyState
-        title="No progress to show yet"
-        body="Complete a few sets in a workout and your exercise trends will appear here."
-        action={<LinkButton href="/" variant="primary">Go to Today</LinkButton>}
-      />
-    );
+function setText(s: ProgressSet, kind: Kind, units: Units): string {
+  if (kind === "cardio") return `${fmtNumber(Math.round(s.duration_sec / 60))} min${s.distance_km ? ` · ${fmtNumber(Math.round(s.distance_km * 100) / 100)} km` : ""}`;
+  if (kind === "reps" || s.weight_kg <= 0) return `${s.reps}`;
+  return fmtSet(s.weight_kg, s.reps, units);
+}
 
-  const metricLabel = cardio
-    ? cMetric === "distance"
-      ? "Distance per session (km)"
-      : "Cardio time per session (min)"
-    : metric === "weight" ? `Top set weight (${units})` : metric === "e1rm" ? `Estimated 1RM (${units}, estimate)` : `Working volume (${units} × reps)`;
+function LiftDetail({ lift, units }: { lift: Lift; units: Units }) {
+  const normal = lift.sessions.filter((s) => !s.deload);
+  const points = normal.map((s) => ({
+    date: s.date,
+    label: fmtDate(s.date),
+    value: lift.kind === "weight" ? Math.round(toDisplay(s.value, units) * 10) / 10 : Math.round(s.value * 10) / 10,
+  }));
+  const unit = lift.kind === "weight" ? ` ${units}` : lift.kind === "reps" ? " reps" : " min";
+  const chartLabel = lift.kind === "weight" ? "Top set" : lift.kind === "reps" ? "Best set (reps)" : "Minutes";
+
+  // Bests (all time, deloads included: a best is a best).
+  const all = lift.sessions.flatMap((s) => s.sets.map((x) => ({ ...x, date: s.date })));
+  let best1: { v: number; s: (typeof all)[number] } | null = null;
+  let heaviest: (typeof all)[number] | null = null;
+  let mostReps: (typeof all)[number] | null = null;
+  let longest = 0;
+  for (const s of all) {
+    if (!heaviest || s.weight_kg > heaviest.weight_kg || (s.weight_kg === heaviest.weight_kg && s.reps > heaviest.reps)) heaviest = s;
+    if (!mostReps || s.reps > mostReps.reps) mostReps = s;
+    const e = e1rm(s.weight_kg, s.reps);
+    if (e !== null && (!best1 || e > best1.v)) best1 = { v: e, s };
+  }
+  for (const s of lift.sessions) longest = Math.max(longest, s.value);
+  const recent = [...lift.sessions].reverse().slice(0, 6);
 
   return (
-    <div className="flex flex-col gap-3">
-      <StaleBanner show={list.stale || hist.stale} />
-      <button onClick={() => setPicker(true)} className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 text-left active:bg-surface-2" aria-haspopup="dialog">
-        <span className="min-w-0">
-          <span className="label block">Exercise</span>
-          <span className="mt-0.5 block truncate text-lg font-bold tracking-[-0.02em]">{exercise?.name}</span>
-        </span>
-        <IconChevronDown className="text-dim" />
-      </button>
-      {cardio ? (
-        hasDistance && (
-          <Segmented
-            label="Metric"
-            value={cMetric}
-            onChange={setCardioMetric}
-            options={[
-              { value: "minutes", label: "Minutes" },
-              { value: "distance", label: "Distance" },
-            ]}
-          />
-        )
-      ) : (
-        <Segmented
-          label="Metric"
-          value={metric}
-          onChange={setMetric}
-          options={[
-            { value: "weight", label: "Top weight" },
-            { value: "e1rm", label: "Est. 1RM" },
-            { value: "volume", label: "Volume" },
-          ]}
-        />
-      )}
-
-      <section className="mt-3">
-        <h2 className="label mb-3">{metricLabel}</h2>
-        {hist.loading && !hist.data ? (
-          <Spinner />
-        ) : hist.error ? (
-          <ErrorState error={hist.error} onRetry={hist.reload} />
-        ) : cardio ? (
-          cardioPoints.length < 2 ? (
-            <p className="border-y border-line py-10 text-center text-sm text-muted">Log at least two sessions{start ? " in this range" : ""} to see a trend.</p>
-          ) : (
-            <div className="h-60 w-full" role="img" aria-label={`${metricLabel} over time for ${exercise?.name}`}>
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={cardioPoints} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={24} />
-                  <YAxis tick={axisTick} tickLine={false} axisLine={false} width={48} domain={["auto", "auto"]} tickFormatter={(v: number) => fmtNumber(v)} />
-                  <Tooltip
-                    {...tooltipStyle}
-                    formatter={(v) => [fmtNumber(Number(v)) + (cMetric === "distance" ? " km" : " min"), cMetric === "distance" ? "Distance" : "Time"]}
-                    labelFormatter={(_l, payload) => {
-                      const p = payload?.[0]?.payload as { date: string; context: string } | undefined;
-                      return p ? `${fmtDateLong(p.date)} · ${p.context}` : "";
-                    }}
-                  />
-                  <Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3.5, fill: "var(--accent)", strokeWidth: 0 }} activeDot={{ r: 5.5 }} isAnimationActive={false} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          )
-        ) : points.length < 2 ? (
-          <p className="border-y border-line py-10 text-center text-sm text-muted">Log at least two sessions{start ? " in this range" : ""} to see a trend.</p>
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 border-y border-line">
+        {lift.kind === "weight" ? (
+          <>
+            <Stat value={heaviest ? fmtWeight(heaviest.weight_kg, units) : "—"} label={heaviest ? `Heaviest · × ${heaviest.reps}` : "Heaviest"} />
+            <Stat value={best1 ? fmtWeight(Math.round(best1.v * 2) / 2, units) : "—"} label="Est. 1 rep max" />
+          </>
+        ) : lift.kind === "reps" ? (
+          <>
+            <Stat value={mostReps ? String(mostReps.reps) : "—"} label="Most reps" />
+            <Stat value={String(lift.sessions.length)} label="Sessions" />
+          </>
         ) : (
-          <div className="h-60 w-full" role="img" aria-label={`${metricLabel} over time for ${exercise?.name}`}>
+          <>
+            <Stat value={`${fmtNumber(Math.round(longest))} min`} label="Longest" />
+            <Stat value={String(lift.sessions.length)} label="Sessions" />
+          </>
+        )}
+      </div>
+
+      <section>
+        <h3 className="label mb-2">{chartLabel}</h3>
+        {points.length < 2 ? (
+          <p className="border-y border-line py-8 text-center text-sm text-muted">Log it twice to see a trend.</p>
+        ) : (
+          <div className="h-48 w-full" role="img" aria-label={`${chartLabel} over time`}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={24} />
-                <YAxis tick={axisTick} tickLine={false} axisLine={false} width={48} domain={["auto", "auto"]} tickFormatter={(v: number) => fmtNumber(v)} />
+              <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                <XAxis dataKey="label" tick={{ fill: "var(--dim)", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={28} />
+                <YAxis tick={{ fill: "var(--dim)", fontSize: 11 }} tickLine={false} axisLine={false} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => fmtNumber(v)} />
                 <Tooltip
-                  {...tooltipStyle}
-                  formatter={(v) => [fmtNumber(Number(v)) + (metric === "volume" ? "" : ` ${units}`), metric === "e1rm" ? "Est. 1RM" : metric === "weight" ? "Top weight" : "Volume"]}
-                  labelFormatter={(_l, payload) => {
-                    const p = payload?.[0]?.payload as { date: string; context: string } | undefined;
-                    return p ? `${fmtDateLong(p.date)} · ${p.context}` : "";
+                  contentStyle={{ background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--text)" }}
+                  labelStyle={{ color: "var(--muted)" }}
+                  itemStyle={{ color: "var(--text)" }}
+                  formatter={(v) => [fmtNumber(Number(v)) + unit, chartLabel]}
+                  labelFormatter={(_l, p) => {
+                    const d = p?.[0]?.payload as { date: string } | undefined;
+                    return d ? fmtDateLong(d.date) : "";
                   }}
                 />
-                <Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3.5, fill: "var(--accent)", strokeWidth: 0 }} activeDot={{ r: 5.5 }} isAnimationActive={false} />
+                <Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--accent)", strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         )}
-        {!cardio && metric === "e1rm" && <p className="mt-2 text-xs text-dim">Estimated with the Epley formula from sets of 1–12 reps. It&apos;s an estimate, not a tested max.</p>}
       </section>
 
-      {/* Personal records */}
-      <h2 className="label mt-4">Records</h2>
-      {cardio ? (
-        <div className={`grid border-y border-line ${hasDistance ? "grid-cols-3" : "grid-cols-2"}`}>
-          <RecordCard
-            label="Longest session"
-            value={cardioRecords.longest ? `${Math.round(cardioRecords.longest.minutes)} min` : "—"}
-            sub={cardioRecords.longest ? fmtDate(cardioRecords.longest.date) : ""}
-          />
-          {hasDistance && (
-            <RecordCard label="Farthest" value={cardioRecords.farthest ? fmtKm(cardioRecords.farthest.km) : "—"} sub={cardioRecords.farthest ? fmtDate(cardioRecords.farthest.date) : ""} />
-          )}
-          <RecordCard label="Total time" value={`${Math.round(cardioRecords.totalMin)} min`} sub="all time" />
-        </div>
-      ) : (
-      <div className="grid grid-cols-3 border-y border-line">
-        <RecordCard label="Heaviest" value={records.heaviest ? fmtWeight(records.heaviest.weight_kg, units) : "—"} sub={records.heaviest ? `× ${records.heaviest.reps} · ${fmtDate(records.heaviest.date)}` : ""} />
-        <RecordCard label="Best e1RM (est.)" value={records.bestE1rm ? fmtWeight(records.bestE1rm.value, units) : "—"} sub={records.bestE1rm ? fmtSet(records.bestE1rm.weight_kg, records.bestE1rm.reps, units) : ""} />
-        <RecordCard
-          label="Most reps at top weight"
-          value={records.heavyReps ? `${records.heavyReps.reps}` : "—"}
-          sub={records.heaviest ? `@ ${fmtWeight(records.heaviest.weight_kg, units)}` : ""}
-        />
-      </div>
-      )}
-
-      {/* History rows */}
-      <h2 className="label mt-4">History</h2>
-      {sessions.length === 0 ? (
-        <p className="text-sm text-muted">No sessions in this range.</p>
-      ) : (
+      <section>
+        <h3 className="label mb-2">Recent</h3>
         <ul className="border-t border-line">
-          {[...sessions].reverse().map((s) => (
+          {recent.map((s) => (
             <li key={s.session_id} className="border-b border-line">
-              <Link href={`/history/session?id=${s.session_id}`} className="block py-3 active:bg-surface">
-                <p className="text-[13px] font-medium text-dim">{fmtDateLong(s.date)}</p>
-                <p className="num mt-1 text-[15px] font-semibold">
-                  {cardio
-                    ? s.sets.map((x) => fmtCardio(x, exercise?.cardio_metrics)).join(", ")
-                    : s.sets.map((x) => fmtSet(x.weight_kg, x.reps, units) + (x.set_type !== "working" ? ` (${x.set_type})` : "")).join(", ")}
-                </p>
-                {s.notes && <p className="mt-1 text-sm text-muted">“{s.notes}”</p>}
+              <Link href={`/history/session?id=${s.session_id}`} className="flex items-center gap-3 py-3 active:bg-surface-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium text-dim">
+                    {fmtDateLong(s.date)}
+                    {s.deload && " · Deload"}
+                  </span>
+                  <span className="num mt-0.5 block text-[15px] font-semibold">{s.sets.map((x) => setText(x, lift.kind, units)).join(", ")}</span>
+                </span>
+                <IconChevronRight className="size-4 shrink-0 text-dim" />
               </Link>
             </li>
           ))}
         </ul>
-      )}
-
-      <Sheet open={picker} onClose={() => setPicker(false)} title="Choose exercise">
-        <ul className="border-t border-line">
-          {options.map((e: Exercise) => (
-            <li key={e.id} className="border-b border-line">
-              <button
-                onClick={() => {
-                  setSelected(e.id);
-                  setPicker(false);
-                }}
-                aria-current={e.id === exId ? "true" : undefined}
-                className={`flex min-h-13 w-full items-center justify-between gap-3 text-left font-medium ${e.id === exId ? "text-ink" : "text-muted"}`}
-              >
-                <span className="min-w-0 truncate">{e.name}</span>
-                {e.id === exId && <IconCheck className="text-accent" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Sheet>
-    </div>
-  );
-}
-
-function RecordCard({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="min-w-0 border-line py-3 pr-2 not-first:border-l not-first:pl-3">
-      <p className="num truncate text-[22px] font-bold leading-tight tracking-[-0.03em]">{value}</p>
-      <p className="mt-1 text-[10.5px] font-semibold uppercase leading-tight tracking-[0.1em] text-dim">{label}</p>
-      {sub && <p className="num mt-1 truncate text-xs text-muted">{sub}</p>}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Consistency view
-// ---------------------------------------------------------------------------
-function ConsistencyView({ range }: { range: RangeKey }) {
-  const { data, error, loading, stale, reload } = useLoad(() => cached("sessions:500", () => fetchSessions(500)), []);
-  const start = useMemo(() => rangeStart(range), [range]);
-  const weeks = useMemo(() => {
-    const completed = (data ?? []).filter((s) => s.status === "completed" && (!start || new Date(s.started_at) >= start));
-    const counts = new Map<string, number>();
-    completed.forEach((s) => counts.set(weekStart(s.started_at), (counts.get(weekStart(s.started_at)) ?? 0) + 1));
-    // Fill empty weeks so gaps are visible.
-    const first = start ? weekStart(start.toISOString()) : completed.length ? weekStart(completed[completed.length - 1].started_at) : weekStart(new Date().toISOString());
-    const out: { week: string; label: string; count: number }[] = [];
-    const d = new Date(first + "T00:00:00");
-    const end = new Date();
-    while (d <= end && out.length < 520) {
-      const k = d.toISOString().slice(0, 10);
-      const key = weekStart(d.toISOString());
-      out.push({ week: k, label: fmtDate(d.toISOString()), count: counts.get(key) ?? 0 });
-      d.setDate(d.getDate() + 7);
-    }
-    return { out, total: completed.length };
-  }, [data, start]);
-
-  if (loading && !data) return <Spinner />;
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!weeks.total) return <EmptyState title="No completed workouts in this range" body="Finish a workout and it will show up here." />;
-  const avg = weeks.out.length ? weeks.total / weeks.out.length : 0;
-
-  return (
-    <div className="flex flex-col gap-3">
-      <StaleBanner show={stale} />
-      <div className="grid grid-cols-2 border-y border-line">
-        <RecordCard label="Workouts" value={String(weeks.total)} sub="in range" />
-        <RecordCard label="Per week" value={fmtNumber(Math.round(avg * 10) / 10)} sub="average" />
-      </div>
-      <section className="mt-3">
-        <h2 className="label mb-3">Completed workouts per week</h2>
-        <div className="h-60 w-full" role="img" aria-label="Completed workouts per week">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weeks.out} margin={{ top: 8, right: 8, bottom: 0, left: -24 }}>
-              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={24} />
-              <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={40} />
-              <Tooltip {...tooltipStyle} cursor={{ fill: "var(--surface-2)" }} formatter={(v) => [String(v), "Workouts"]} labelFormatter={(l) => `Week of ${l}`} />
-              <Bar dataKey="count" fill="var(--accent)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
       </section>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Muscles view
+// Data shaping
 // ---------------------------------------------------------------------------
-function MusclesView({ range }: { range: RangeKey }) {
-  const { profile } = useAuth();
-  const start = useMemo(() => rangeStart(range), [range]);
-  const startIso = start?.toISOString() ?? null;
-  const { data, error, loading, stale, reload } = useLoad(async () => {
-    const [ex, rows] = await Promise.all([getExercises(), cached(`muscles2:${range}`, () => fetchMuscleSets(startIso))]);
-    return { data: { exercises: ex.data, rows: rows.data }, stale: ex.stale || rows.stale };
-  }, [range]);
-
-  const groups = useMemo(() => {
-    if (!data) return { list: [], totals: new Map<string, number>(), weeks: 1, cardioMin: 0, cardioPerWeek: 0 };
-    const byId = new Map(data.exercises.map((e) => [e.id, e]));
-    const totals = new Map<string, number>();
-    let cardioSec = 0;
-    for (const r of data.rows) {
-      const ex = byId.get(r.exercise_id);
-      // Cardio isn't muscle volume: tally its minutes separately.
-      if (isCardioEx(ex) || ((r.cardio_sec ?? 0) > 0 && !ex)) {
-        cardioSec += r.cardio_sec ?? 0;
-        continue;
+function buildLifts(exercises: Exercise[], rows: ProgressRow[]): Lift[] {
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const grouped = new Map<string, ProgressRow[]>();
+  for (const r of rows) {
+    if (!byId.has(r.exercise_id)) continue;
+    const list = grouped.get(r.exercise_id) ?? [];
+    list.push(r);
+    grouped.set(r.exercise_id, list);
+  }
+  const out: Lift[] = [];
+  for (const [id, list] of grouped) {
+    const exercise = byId.get(id)!;
+    const cardio = exercise.cardio_metrics != null;
+    const sessions: LiftSession[] = [];
+    for (const r of list) {
+      if (cardio) {
+        const sets = r.sets.filter((s) => s.set_type !== "warmup" && s.duration_sec > 0);
+        if (!sets.length) continue;
+        sessions.push({ session_id: r.session_id, date: r.started_at, deload: r.is_deload, sets, top: null, value: sets.reduce((a, s) => a + s.duration_sec, 0) / 60 });
+      } else {
+        const sets = r.sets.filter((s) => s.set_type !== "warmup" && s.reps > 0);
+        if (!sets.length) continue;
+        sessions.push({ session_id: r.session_id, date: r.started_at, deload: r.is_deload, sets, top: null, value: 0 });
       }
-      if (!r.working_sets) continue;
-      const groupsFor = byId.get(r.exercise_id)?.muscle_groups ?? [];
-      for (const g of groupsFor.length ? groupsFor : ["untagged"]) totals.set(g, (totals.get(g) ?? 0) + r.working_sets);
     }
-    const firstDate = start ?? (data.rows.length ? new Date(Math.min(...data.rows.map((r) => new Date(r.started_at).getTime()))) : new Date());
-    const weeks = Math.max(1, Math.ceil((Date.now() - firstDate.getTime()) / (7 * 86400000)));
-    const list = [...totals.entries()]
-      .map(([group, sets]) => ({ group: group.charAt(0).toUpperCase() + group.slice(1), sets, perWeek: Math.round((sets / weeks) * 10) / 10 }))
-      .sort((a, b) => b.sets - a.sets);
-    const cardioMin = Math.round(cardioSec / 60);
-    return { list, totals, weeks, cardioMin, cardioPerWeek: Math.round(cardioMin / weeks) };
-  }, [data, start]);
+    if (!sessions.length) continue;
+    const kind: Kind = cardio ? "cardio" : exercise.reps_only || sessions.every((s) => s.sets.every((x) => x.weight_kg <= 0)) ? "reps" : "weight";
+    if (kind !== "cardio") {
+      for (const s of sessions) {
+        s.top =
+          kind === "reps"
+            ? s.sets.reduce((a, b) => (b.reps > a.reps ? b : a))
+            : s.sets.reduce((a, b) => (b.weight_kg > a.weight_kg || (b.weight_kg === a.weight_kg && b.reps > a.reps) ? b : a));
+        s.value = kind === "reps" ? s.top.reps : s.top.weight_kg;
+      }
+    }
+    const last = sessions[sessions.length - 1];
+    // Change: latest normal session vs the first normal session in the 6 weeks before it.
+    const normal = sessions.filter((s) => !s.deload);
+    const latest = normal[normal.length - 1];
+    let change: number | null = null;
+    if (latest) {
+      const from = new Date(latest.date).getTime() - 42 * DAY;
+      const base = normal.find((s) => new Date(s.date).getTime() >= from);
+      if (base && base !== latest) change = latest.value - base.value;
+    }
+    out.push({ exercise, kind, sessions, last, change });
+  }
+  return out.sort((a, b) => b.last.date.localeCompare(a.last.date));
+}
 
-  if (loading && !data) return <Spinner />;
-  if (error) return <ErrorState error={error} onRetry={reload} />;
-  if (!groups.list.length && !groups.cardioMin) return <EmptyState title="No working sets in this range" body="Sets are counted toward every muscle group tagged on the exercise." />;
+function buildWeeks(rows: ProgressRow[]) {
+  const done = new Map<string, string>(); // session id -> started_at
+  for (const r of rows) if (r.status === "completed") done.set(r.session_id, r.started_at);
+  const counts = new Map<string, number>();
+  for (const d of done.values()) counts.set(weekStart(d), (counts.get(weekStart(d)) ?? 0) + 1);
 
-  return (
-    <div className="flex flex-col gap-3">
-      <StaleBanner show={stale} />
-      {groups.list.length > 0 && (
-        <section>
-          <h2 className="label mb-1">Muscles trained</h2>
-          <p className="mb-3 text-xs text-dim">Redder means more working sets per week. Average over {groups.weeks} week{groups.weeks > 1 ? "s" : ""}.</p>
-          <MuscleMap totals={groups.totals} weeks={groups.weeks} gender={profile?.gender ?? "male"} />
-        </section>
-      )}
-      <ul className="mt-2 border-t border-line">
-        {groups.list.map((g) => (
-          <li key={g.group} className="flex min-h-12 items-center justify-between border-b border-line">
-            <span className="font-medium">{g.group}</span>
-            <span className="num text-[13px] text-dim">
-              <span className="text-[15px] font-semibold text-ink">{g.sets}</span> sets · <span className="text-muted">{fmtNumber(g.perWeek)}</span>/week
-            </span>
-          </li>
-        ))}
-        {groups.cardioMin > 0 && (
-          <li className="flex min-h-12 items-center justify-between border-b border-line">
-            <span className="font-medium">Cardio</span>
-            <span className="num text-[13px] text-dim">
-              <span className="text-[15px] font-semibold text-ink">{groups.cardioMin}</span> min · <span className="text-muted">{groups.cardioPerWeek}</span> min/week
-            </span>
-          </li>
-        )}
-      </ul>
-    </div>
-  );
+  const keys: string[] = []; // oldest -> this week, 12 weeks
+  const d = new Date();
+  for (let i = 0; i < 12; i++) {
+    keys.unshift(weekStart(d.toISOString()));
+    d.setDate(d.getDate() - 7);
+  }
+  const bars = keys.map((k) => counts.get(k) ?? 0);
+  const thisWeek = bars[bars.length - 1];
+  const prev8 = bars.slice(-9, -1);
+  const avg = Math.round((prev8.reduce((a, b) => a + b, 0) / prev8.length) * 10) / 10;
+
+  // Streak: weeks in a row with a workout, counting this week only once it has one.
+  let streak = 0;
+  const w = new Date();
+  if (!thisWeek) w.setDate(w.getDate() - 7);
+  for (let i = 0; i < 520; i++) {
+    if (!counts.get(weekStart(w.toISOString()))) break;
+    streak++;
+    w.setDate(w.getDate() - 7);
+  }
+  return { bars, thisWeek, avg, streak };
+}
+
+function buildMuscles(exercises: Exercise[], rows: ProgressRow[]) {
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const since = Date.now() - 28 * DAY;
+  const totals = new Map<string, number>();
+  let cardioSec = 0;
+  for (const r of rows) {
+    if (new Date(r.started_at).getTime() < since) continue;
+    const ex = byId.get(r.exercise_id);
+    if (ex?.cardio_metrics != null) {
+      cardioSec += r.sets.reduce((a, s) => a + s.duration_sec, 0);
+      continue;
+    }
+    const n = r.sets.filter((s) => s.set_type !== "warmup" && s.reps > 0).length;
+    if (!n) continue;
+    for (const g of ex?.muscle_groups?.length ? ex.muscle_groups : ["other"]) totals.set(g, (totals.get(g) ?? 0) + n);
+  }
+  const list = [...totals.entries()]
+    .map(([g, sets]) => ({ group: g.charAt(0).toUpperCase() + g.slice(1), perWeek: Math.round((sets / 4) * 10) / 10 }))
+    .sort((a, b) => b.perWeek - a.perWeek);
+  return { list, totals, max: Math.max(1, ...list.map((m) => m.perWeek)), cardioPerWeek: Math.round(cardioSec / 60 / 4) };
 }
