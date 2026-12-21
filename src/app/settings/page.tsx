@@ -9,7 +9,7 @@ import { BrandWord, Button, LinkButton, ConfirmButton, PageHeader, Segmented, Sp
 import { isAppAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
-import { chatHref, myTrainer, removeLink } from "@/lib/trainer";
+import { myTrainer, removeLink } from "@/lib/trainer";
 import type { Profile, Units } from "@/lib/types";
 import { fromDisplay, toDisplay } from "@/lib/units";
 
@@ -126,7 +126,7 @@ export default function SettingsPage() {
             <p className="text-sm text-muted">
               <span className="font-semibold text-ink">{trainer.username}</span> is your trainer and can see and edit your plan, workouts (including weights) and progress.
             </p>
-            <LinkButton href={chatHref(trainer.trainer_id, trainer.username)} className="w-full">
+            <LinkButton href="/trainer" className="w-full">
               Message {trainer.username}
             </LinkButton>
             <ConfirmButton

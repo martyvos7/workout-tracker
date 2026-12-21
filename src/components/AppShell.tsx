@@ -17,6 +17,8 @@ const tabs = [
 ];
 
 // Trainer mode: Clients replaces Today; Plan, Progress and History show the picked client.
+// Clients with a trainer get a Trainer tab (messages for now; later form videos, nutrition).
+const clientTabs = [...tabs.slice(0, 4), { href: "/trainer", label: "Trainer", icon: IconTrainer }, tabs[4]];
 const trainerTabs = [{ href: "/clients", label: "Clients", icon: IconClients }, { href: "/messages", label: "Messages", icon: IconMessages }, ...tabs.slice(1)];
 /** Screens that show the picked client's data in Trainer mode. */
 export const CLIENT_SCOPED = ["/plan", "/exercises", "/progress", "/history"];
@@ -33,6 +35,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, user, configured, profile } = useAuth();
   const trainerMode = !!profile?.trainer_mode;
   const client = useActiveClient();
+  const threads = useChatThreads();
+  const hasTrainer = !trainerMode && !!threads?.some((t) => t.role === "trainer");
+  const navTabs = trainerMode ? trainerTabs : hasTrainer ? clientTabs : tabs;
   const pathname = usePathname();
   const router = useRouter();
   const isPublic = PUBLIC.includes(pathname);
@@ -92,8 +97,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {!isWorkout && !isChat && <SyncBadge />}
       {!isWorkout && !isChat && (
         <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
-          <ul className={cx("mx-auto grid max-w-2xl", trainerMode ? "grid-cols-6" : "grid-cols-5")}>
-            {(trainerMode ? trainerTabs : tabs).map((t) => {
+          <ul className={cx("mx-auto grid max-w-2xl", navTabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
+            {navTabs.map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
               if (LOCKED_TABS.includes(t.href)) {
                 return (
@@ -114,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     <span className="relative">
                       <t.icon />
-                      {t.href === "/messages" && <UnreadDot />}
+                      {(t.href === "/messages" || t.href === "/trainer") && <UnreadDot threads={threads} />}
                     </span>
                     {t.label}
                   </Link>
@@ -137,11 +142,18 @@ function IconToday() {
   );
 }
 /** Unread messages badge on the trainer's Messages tab. */
-function UnreadDot() {
-  const threads = useChatThreads();
+function UnreadDot({ threads }: { threads: ReturnType<typeof useChatThreads> }) {
   const n = (threads ?? []).reduce((a, t) => a + t.unread, 0);
   if (!n) return null;
   return <span className="num absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold leading-none text-accent-ink">{n}</span>;
+}
+function IconTrainer() {
+  return (
+    <svg {...svg}>
+      <circle cx="12" cy="7" r="3.5" />
+      <path d="M5 20.5c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5M8.5 14.8 12 18l3.5-3.2" />
+    </svg>
+  );
 }
 function IconMessages() {
   return (
