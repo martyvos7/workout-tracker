@@ -6,6 +6,7 @@
 import { cacheGet, cacheSet, sessionDel, sessionGet, sessionSet } from "./localdb";
 import { fetchHistory, fetchSessionDetail } from "./data";
 import { deloadPrescription, deloadSets } from "./deload";
+import { assessFatigue, fatigueUnits, fatiguedTargets, type FatigueInfo } from "./prefatigue";
 import { recommend, type HistoryEntry } from "./recommend";
 import { enqueue } from "./sync";
 import type { Exercise, PlannedExercise, Prescription, Profile, SessionExercise, SetRow, WorkoutSession } from "./types";
@@ -196,6 +197,7 @@ export async function startSession(opts: {
   const items = opts.planned
     .filter((p) => byId.has(p.exercise_id))
     .map((p, i) => buildItem({ sessionId, userId: opts.userId, exercise: byId.get(p.exercise_id)!, planned: p, profile: opts.profile, history: history[p.exercise_id] ?? [], sortOrder: i, deload: opts.deload }));
+  setFatigueBaselines(items);
   const local: LocalSession = { session, items, currentIndex: 0 };
   await saveLocal(opts.userId, local);
   await setActiveId(opts.userId, sessionId);
@@ -203,6 +205,71 @@ export async function startSession(opts: {
   for (const it of items) await enqueue("session_exercises", "upsert", it.se.id, { ...it.se });
   // Prefilled set rows are only written once the user completes them (keeps history clean).
   return sessionId;
+}
+
+/**
+ * Pre-fatigue baseline: the overlapping work that normally comes before each exercise in the plan
+ * order (all earlier planned sets done). Doing more than that first lowers today's targets.
+ */
+export function setFatigueBaselines(items: LocalItem[], only?: LocalItem) {
+  items.forEach((it, i) => {
+    if (only && it !== only) return;
+    const rec = it.se.recommendation_snapshot;
+    if (!rec || isCardio(it.exercise)) return;
+    const before = items.slice(0, i).filter((o) => !isCardio(o.exercise)).map((o) => ({ name: o.exercise.name, muscle_groups: o.exercise.muscle_groups, sets: o.se.target_sets }));
+    rec.fatigue_baseline = Math.round(fatigueUnits(it.exercise.muscle_groups, before) * 100) / 100;
+  });
+}
+
+/**
+ * Pre-fatigue for the exercise at idx, or null when it doesn't apply (cardio, deload, manual,
+ * already started). Compares the overlapping sets already logged today with the plan baseline.
+ */
+export function fatigueFor(local: LocalSession, idx: number): FatigueInfo | null {
+  const it = local.items[idx];
+  const rec = it?.se.recommendation_snapshot;
+  if (!it || !rec || local.session.is_deload || isCardio(it.exercise) || rec.state === "manual" || rec.state === "deload") return null;
+  if (it.sets.some((x) => x.is_completed && x.set_type === "working")) return null;
+  const done = local.items
+    .filter((o) => o !== it && !isCardio(o.exercise))
+    .map((o) => ({ name: o.exercise.name, muscle_groups: o.exercise.muscle_groups, sets: o.sets.filter((x) => x.is_completed && x.set_type === "working").length }))
+    .filter((o) => o.sets > 0);
+  let baseline = rec.fatigue_baseline;
+  if (baseline === undefined) {
+    // Workouts started before baselines existed: use the current list order.
+    const before = local.items.slice(0, idx).filter((o) => !isCardio(o.exercise)).map((o) => ({ name: o.exercise.name, muscle_groups: o.exercise.muscle_groups, sets: o.se.target_sets }));
+    baseline = fatigueUnits(it.exercise.muscle_groups, before);
+  }
+  return assessFatigue(it.exercise.muscle_groups, done, baseline);
+}
+
+/**
+ * Store the fatigue on the item and swap its targets (and untouched pre-filled sets) between the
+ * fresh targets and the fatigue-adjusted ones. Returns false when nothing changed.
+ */
+export function applyFatigue(it: LocalItem, info: FatigueInfo): boolean {
+  const rec = it.se.recommendation_snapshot;
+  if (!rec) return false;
+  const prev = rec.fatigue;
+  if (prev && prev.pct === info.pct && prev.units === info.units && prev.baseline === info.baseline && !!prev.off === !!info.off) return false;
+  const fresh = rec.fresh_targets ?? rec.targets;
+  const old = rec.targets;
+  const next = info.off || !info.pct ? fresh.map((t) => ({ ...t })) : fatiguedTargets(fresh, info.pct, it.se);
+  rec.fresh_targets = fresh;
+  rec.targets = next;
+  rec.fatigue = { ...info, off: info.off || undefined };
+  const rows = it.sets.filter((x) => x.set_type === "working");
+  rows.forEach((row, j) => {
+    const o = old[j] ?? old[old.length - 1];
+    const n = next[j] ?? next[next.length - 1];
+    if (!o || !n || row.is_completed || row.completed_at) return;
+    // Only pre-filled numbers move; anything you typed yourself stays.
+    if (Math.abs(row.weight_kg - o.weight_kg) < 0.001 && row.reps === o.reps) {
+      row.weight_kg = n.weight_kg;
+      row.reps = n.reps;
+    }
+  });
+  return true;
 }
 
 /** Fetch history online and cache it; offline, fall back to the last cached copy per exercise. */
