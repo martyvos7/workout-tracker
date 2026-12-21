@@ -1,12 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IconChevronLeft, IconHeart, IconSend } from "@/components/LineIcons";
+import { useRouter } from "next/navigation";
+import { IconChevronLeft, IconChevronRight, IconClose, IconHeart, IconPlus, IconSend } from "@/components/LineIcons";
 import { Avatar } from "@/components/Avatar";
-import { cx, ErrorState, Spinner } from "@/components/ui";
+import { cx, ErrorState, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage } from "@/lib/friends";
-import { chatThreads, type ChatThread } from "@/lib/trainer";
+import { chatWorkouts, clearTyping, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
+import { chatThreads, listClients, setActiveClient, type ChatThread } from "@/lib/trainer";
+
+function workoutDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
 
 const POLL_MS = 2500;
 const TYPING_BEAT_MS = 2500;
@@ -26,6 +31,24 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   }, [id]);
   const back = profile?.trainer_mode ? "/messages" : "/trainer";
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
+  const router = useRouter();
+  const [attach, setAttach] = useState<ChatWorkout | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [workouts, setWorkouts] = useState<ChatWorkout[] | null>(null);
+  const openPicker = () => {
+    setPicking(true);
+    setWorkouts(null);
+    chatWorkouts(id).then(setWorkouts, () => setWorkouts([]));
+  };
+  // Open a referenced workout: a trainer views it as their client, a client opens their own history.
+  const openWorkout = async (sessionId: string) => {
+    if (thread?.role === "client") {
+      if (!profile?.trainer_mode) return;
+      const c = (await listClients().catch(() => [])).find((x) => x.client_id === id);
+      setActiveClient({ id, username: c?.username ?? username, gender: c?.gender ?? null });
+    }
+    router.push(`/history/session?id=${sessionId}`);
+  };
   const [error, setError] = useState<Error | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -113,14 +136,15 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     const body = text.trim();
-    if (!body || sending) return;
+    if ((!body && !attach) || sending) return;
     setSending(true);
     setSendErr(null);
     lastBeat.current = 0;
     try {
       void clearTyping(id).catch(() => {});
-      await sendChatMessage(id, body);
+      await sendChatMessage(id, body, attach?.session_id);
       setText("");
+      setAttach(null);
       await load();
     } catch (err) {
       setSendErr((err as Error).message);
@@ -166,12 +190,37 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                   <p
                     onClick={() => onTap(m)}
                     style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
-                    aria-label={`${m.body}. Double-tap to ${m.hearted_by_me ? "remove heart" : "heart"}.`}
+                    aria-label={`${m.body ?? (m.ref_name ? `Workout: ${m.ref_name}` : "Message")}. Double-tap to ${m.hearted_by_me ? "remove heart" : "heart"}.`}
                     className={cx(
                       "cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
                       m.mine ? "rounded-br-md bg-accent text-accent-ink" : "rounded-bl-md border border-line bg-surface-2 text-ink",
                     )}
                   >
+                    {m.ref_session_id ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void openWorkout(m.ref_session_id!);
+                        }}
+                        className={cx(
+                          "-mx-1.5 flex w-[calc(100%+0.75rem)] min-w-52 items-center gap-3 rounded-xl px-3 py-2.5 text-left",
+                          m.mine ? "bg-black/15" : "bg-surface",
+                          m.body && "mb-1.5",
+                        )}
+                      >
+                        <span className="min-w-0 flex-1 leading-tight">
+                          <span className={cx("block text-[10.5px] font-semibold uppercase tracking-[0.08em]", m.mine ? "text-accent-ink/80" : "text-accent")}>Workout</span>
+                          <span className="block truncate text-[15px] font-bold">{m.ref_name}</span>
+                          <span className={cx("num block text-[12.5px]", m.mine ? "text-accent-ink/80" : "text-muted")}>
+                            {workoutDate(m.ref_started_at!)} · {m.ref_exercise_count} exercises · {m.ref_set_count} sets
+                          </span>
+                        </span>
+                        <IconChevronRight className="size-4 opacity-70" />
+                      </button>
+                    ) : (
+                      !m.body && <span className="italic opacity-70">Workout no longer available</span>
+                    )}
                     {m.body}
                   </p>
                   {popId === m.id && (
@@ -222,7 +271,23 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
             {sendErr}
           </p>
         )}
+        {attach && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-line bg-surface-2 px-3 py-2">
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="label !text-accent">Workout</span>
+              <span className="block truncate text-sm font-semibold text-ink">
+                {attach.name} <span className="num font-normal text-muted">· {workoutDate(attach.started_at)}</span>
+              </span>
+            </span>
+            <button type="button" onClick={() => setAttach(null)} aria-label="Remove workout" className="grid size-9 place-items-center rounded-full text-muted hover:bg-surface">
+              <IconClose className="size-4" />
+            </button>
+          </div>
+        )}
         <div className="flex items-end gap-2 pb-2">
+          <button type="button" onClick={openPicker} aria-label="Share a workout" className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
+            <IconPlus className="size-5" />
+          </button>
           <textarea
             value={text}
             onChange={(e) => onType(e.target.value)}
@@ -238,11 +303,42 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
             aria-label={`Message ${username}`}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-line bg-surface-2 px-4 py-2.5 text-base text-ink outline-none placeholder:text-dim focus:border-accent"
           />
-          <button type="submit" disabled={!text.trim() || sending} aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink disabled:opacity-40">
+          <button type="submit" disabled={(!text.trim() && !attach) || sending} aria-label="Send" className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink disabled:opacity-40">
             <IconSend className="size-5" />
           </button>
         </div>
       </form>
+
+      <Sheet open={picking} onClose={() => setPicking(false)} title="Share a workout">
+        {workouts === null ? (
+          <Spinner />
+        ) : workouts.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">No workouts logged yet.</p>
+        ) : (
+          <ul className="border-t border-line">
+            {workouts.map((w) => (
+              <li key={w.session_id} className="border-b border-line">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttach(w);
+                    setPicking(false);
+                  }}
+                  className="flex min-h-16 w-full items-center gap-3 text-left"
+                >
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate font-semibold text-ink">{w.name}</span>
+                    <span className="num text-[12.5px] text-muted">
+                      {workoutDate(w.started_at)} · {w.exercise_count} exercises · {w.set_count} sets
+                    </span>
+                  </span>
+                  <IconPlus className="size-4 text-dim" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
     </div>
   );
 }
