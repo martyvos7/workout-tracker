@@ -1,17 +1,20 @@
 "use client";
+import { tr, trText, trExercise } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Stepper } from "@/components/Stepper";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, PrBadge, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail } from "@/lib/data";
+import { ownerId, fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail } from "@/lib/data";
 import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
-import { enqueue } from "@/lib/sync";
+import { enqueue, flush } from "@/lib/sync";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { displayStep, fmtCardio, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { uid } from "@/lib/uid";
+import { dropDiscarded } from "@/lib/workout";
 
 export default function SessionDetailPage() {
   return (
@@ -21,16 +24,16 @@ export default function SessionDetailPage() {
   );
 }
 
-const TYPE_LABEL: Record<SetType, string> = { working: "Working", warmup: "Warm-up", drop: "Working", partial: "Working", failure: "Working" };
+const TYPE_LABEL: Record<SetType, string> = { working: tr`Working`, warmup: tr`Warm-up`, drop: tr`Working`, partial: tr`Working`, failure: tr`Working` };
 // martyn removed drop/partial/failure (2026-12-20): only normal and warm-up are offered now.
 const TYPES: SetType[] = ["working", "warmup"];
 
 type CardioKey = "distance_km" | "speed_kmh" | "incline_pct" | "level";
 const METRIC_INPUT: Record<CardioMetric, { key: CardioKey; label: string; step: number; max: number; decimals: number; suffix: string }> = {
-  distance: { key: "distance_km", label: "distance", step: 0.1, max: 200, decimals: 2, suffix: "km" },
-  speed: { key: "speed_kmh", label: "speed", step: 0.1, max: 40, decimals: 1, suffix: "km/h" },
-  incline: { key: "incline_pct", label: "incline", step: 0.5, max: 40, decimals: 1, suffix: "%" },
-  level: { key: "level", label: "level", step: 1, max: 50, decimals: 1, suffix: "lvl" },
+  distance: { key: "distance_km", label: tr`distance`, step: 0.1, max: 200, decimals: 2, suffix: "km" },
+  speed: { key: "speed_kmh", label: tr`speed`, step: 0.1, max: 40, decimals: 1, suffix: "km/h" },
+  incline: { key: "incline_pct", label: tr`incline`, step: 0.5, max: 40, decimals: 1, suffix: "%" },
+  level: { key: "level", label: tr`level`, step: 1, max: 50, decimals: 1, suffix: tr`lvl` },
 };
 
 /** Cardio = the exercise has cardio metrics; if the exercise is unknown, infer from timed 0 × 0 bouts. */
@@ -86,10 +89,10 @@ function Detail() {
     };
   }, [id, user, tick, profile?.show_ratings]);
 
-  if (!id) return <EmptyState title="No session selected" action={<LinkButton href="/history">Back to History</LinkButton>} />;
-  if (loading) return <Spinner />;
+  if (!id) return <EmptyState title={tr`No session selected`} action={<LinkButton href="/history">{tr`Back to History`}</LinkButton>} />;
+  if (loading && detail?.session.id !== id) return <Spinner />;
   if (error) return <ErrorState error={error} onRetry={() => setTick((t) => t + 1)} />;
-  if (!detail || !user) return <EmptyState title="Session not found" body="It may have been deleted, or it hasn't synced yet." action={<LinkButton href="/history">Back to History</LinkButton>} />;
+  if (!detail || !user) return <EmptyState title={tr`Session not found`} body={tr`It may have been deleted, or it hasn't synced yet.`} action={<LinkButton href="/history">{tr`Back to History`}</LinkButton>} />;
 
   const s = detail.session;
 
@@ -138,7 +141,7 @@ function Detail() {
       const ns: SetRow = cardio ? {
         id: uid(),
         session_exercise_id: e.id,
-        user_id: user.id,
+        user_id: ownerId(),
         set_number: (last?.set_number ?? 0) + 1,
         weight_kg: 0,
         reps: 0,
@@ -154,7 +157,7 @@ function Detail() {
       } : {
         id: uid(),
         session_exercise_id: e.id,
-        user_id: user.id,
+        user_id: ownerId(),
         set_number: (last?.set_number ?? 0) + 1,
         weight_kg: last?.weight_kg ?? 0,
         reps: last?.reps ?? e.min_reps,
@@ -178,11 +181,15 @@ function Detail() {
   };
 
   const deleteSession = async () => {
+    // Send waiting edits first: afterwards there is no workout left for them to belong to.
+    await flush();
     const { error: err } = await sb().from("workout_sessions").delete().eq("id", s.id);
     if (err) {
       setError(err);
       return;
     }
+    // Also forget it on this phone, or Today would still offer to resume it.
+    if (s.user_id === user.id) await dropDiscarded(user.id, s.id).catch(() => {});
     router.push("/history");
   };
 
@@ -199,34 +206,34 @@ function Detail() {
     <>
       <PageHeader
         title={s.name}
-        subtitle={s.is_deload ? `Deload day · ${fmtDateLong(s.started_at)}` : fmtDateLong(s.started_at)}
+        subtitle={s.is_deload ? tr`Deload day · ${fmtDateLong(s.started_at)}` : fmtDateLong(s.started_at)}
         back="/history"
         action={
           <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((v) => !v)}>
-            {editing ? "Done" : "Edit"}
+            {editing ? tr`Done` : tr`Edit`}
           </Button>
         }
       />
       {s.status === "in_progress" && (
         <section className="mb-5">
-          <p className="label text-accent!">In progress</p>
-          <p className="mt-1 text-[15px] text-muted">This workout is still in progress.</p>
+          <p className="label text-accent!">{tr`In progress`}</p>
+          <p className="mt-1 text-[15px] text-muted">{tr`This workout is still in progress.`}</p>
           <LinkButton href={`/workout?id=${s.id}`} variant="primary" className="mt-3 w-full">
-            Resume workout
+            {tr`Resume workout`}
           </LinkButton>
         </section>
       )}
       <div className={cx("-mx-4 grid divide-x divide-line border-y border-line", statCols === 4 ? "grid-cols-4" : statCols === 3 ? "grid-cols-3" : "grid-cols-2")}>
         <div className="min-w-0 px-4 py-3">
           <p className="num text-[22px] font-bold leading-tight tracking-[-0.03em]">{allDone.filter((x) => x.set_type !== "warmup").length}</p>
-          <p className="label mt-0.5 truncate">Sets</p>
+          <p className="label mt-0.5 truncate">{tr`Sets`}</p>
         </div>
         <div className="min-w-0 px-4 py-3">
           <p className="num truncate text-[22px] font-bold leading-tight tracking-[-0.03em]">
             {Math.round(toDisplay(volume, units)).toLocaleString()}
             <span className="ml-0.5 text-[13px] font-semibold text-dim">{units}</span>
           </p>
-          <p className="label mt-0.5 truncate">Volume</p>
+          <p className="label mt-0.5 truncate">{tr`Volume`}</p>
         </div>
         {cardioMin > 0 && (
           <div className="min-w-0 px-4 py-3">
@@ -234,7 +241,7 @@ function Detail() {
               {cardioMin}
               <span className="ml-0.5 text-[13px] font-semibold text-dim">min</span>
             </p>
-            <p className="label mt-0.5 truncate">Cardio</p>
+            <p className="label mt-0.5 truncate">{tr`Cardio`}</p>
           </div>
         )}
         {rating && profile?.show_ratings && (
@@ -248,7 +255,7 @@ function Detail() {
         )}
       </div>
       {rating && profile?.show_ratings && (
-        <p className="mt-2 text-[12.5px] text-dim">Scored strictly on hitting your targets and beating last time on each exercise.</p>
+        <p className="mt-2 text-[12.5px] text-dim">{tr`Scored strictly on hitting your targets and beating last time on each exercise.`}</p>
       )}
 
       <ul className="mt-2 flex flex-col">
@@ -262,26 +269,26 @@ function Detail() {
           return (
             <li key={e.id} className="border-b border-line py-5 last:border-b-0">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 className="text-[19px] font-bold leading-tight tracking-[-0.025em]">{ex?.name ?? "Exercise"}</h2>
-                {e.status === "skipped" ? <span className="label shrink-0">Skipped</span> : prIds.has(e.exercise_id) && <PrBadge className="self-center" />}
+                <h2 className="text-[19px] font-bold leading-tight tracking-[-0.025em]">{trExercise(ex?.name) ?? tr`Exercise`}</h2>
+                {e.status === "skipped" ? <span className="label shrink-0">{tr`Skipped`}</span> : prIds.has(e.exercise_id) && <PrBadge className="self-center" />}
               </div>
               {er && !er.skipped && (
                 <p className="num mt-1 text-[12.5px] text-dim">
-                  <span className="font-bold text-ink">{er.score}</span>/100 · <span className="text-muted">{er.targetHit}/{er.targetTotal}</span> sets on target ·{" "}
-                  {er.trend === "up" ? <span className="font-semibold text-accent">beat last time</span> : er.trend === "same" ? "same as last time" : er.trend === "down" ? "below last time" : "first time"}
+                  {trx`${<span className="font-bold text-ink">{er.score}</span>}/100 · ${<span className="text-muted">{er.targetHit}/{er.targetTotal}</span>} sets on target · `}
+                  {er.trend === "up" ? <span className="font-semibold text-accent">{tr`beat last time`}</span> : er.trend === "same" ? tr`same as last time` : er.trend === "down" ? tr`below last time` : tr`first time`}
                 </p>
               )}
               {rec && (
                 <details className="mt-1 text-[13px]">
                   <summary className="min-h-11 cursor-pointer py-2 text-dim">
-                    Target was: <span className="font-semibold text-muted">{rec.title}</span>
+                    {trx`Target was: ${<span className="font-semibold text-muted">{trText(rec.title)}</span>}`}
                   </summary>
                   <p className="text-ink">{rec.message}</p>
-                  <p className="mt-1 text-muted">Why: {rec.reason}</p>
+                  <p className="mt-1 text-muted">{tr`Why: ${rec.reason}`}</p>
                 </details>
               )}
               {visible.length === 0 ? (
-                <p className="mt-3 text-[13px] text-dim">{cardio ? "Not completed." : "No completed sets."}</p>
+                <p className="mt-3 text-[13px] text-dim">{cardio ? tr`Not completed.` : tr`No completed sets.`}</p>
               ) : editing ? (
                 <ol className="mt-3 border-t border-line">
                   {visible.map((st, i) => (
@@ -290,21 +297,21 @@ function Detail() {
                         <button
                           className={cx("min-h-9 text-[11px] font-bold uppercase tracking-[0.1em]", st.is_completed ? "text-accent" : "text-dim")}
                           onClick={() => updateSet(e.id, st.id, { set_type: TYPES[(TYPES.indexOf(st.set_type) + 1) % TYPES.length] })}
-                          aria-label={`${cardio ? "Cardio" : `Set ${i + 1}`} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
+                          aria-label={tr`${cardio ? tr`Cardio` : tr`Set ${i + 1}`} type ${TYPE_LABEL[st.set_type]}. Tap to change.`}
                         >
-                          {cardio ? "Cardio" : `Set ${i + 1}`} · {TYPE_LABEL[st.set_type]}
+                          {cardio ? tr`Cardio` : tr`Set ${i + 1}`} · {TYPE_LABEL[st.set_type]}
                         </button>
                         <div className="flex gap-1">
                           <Button size="sm" variant={st.is_completed ? "primary" : "secondary"} onClick={() => updateSet(e.id, st.id, { is_completed: !st.is_completed })} aria-pressed={st.is_completed}>
-                            {st.is_completed ? "Done ✓" : "Not done"}
+                            {st.is_completed ? tr`Done ✓` : tr`Not done`}
                           </Button>
-                          <ConfirmButton size="sm" label="Delete" confirmLabel="Confirm" onConfirm={() => deleteSet(e.id, st.id)} />
+                          <ConfirmButton size="sm" label={tr`Delete`} confirmLabel={tr`Confirm`} onConfirm={() => deleteSet(e.id, st.id)} />
                         </div>
                       </div>
                       {cardio ? (
                         <div className={cx("grid gap-2", metrics.length ? "grid-cols-2" : "grid-cols-1")}>
                           <Stepper
-                            label="Minutes"
+                            label={tr`Minutes`}
                             value={Math.round((st.duration_sec ?? 0) / 6) / 10}
                             step={1}
                             min={0}
@@ -333,7 +340,7 @@ function Detail() {
                       ) : (
                       <div className={cx("grid gap-2", ex?.reps_only ? "grid-cols-1" : "grid-cols-2")}>
                         {!ex?.reps_only && <Stepper
-                          label={`Set ${i + 1} weight (${units})`}
+                          label={tr`Set ${i + 1} weight (${units})`}
                           value={toDisplay(st.weight_kg, units)}
                           step={displayStep(e.increment_kg, units)}
                           min={-500}
@@ -341,7 +348,7 @@ function Detail() {
                           suffix={units}
                           onChange={(v) => updateSet(e.id, st.id, { weight_kg: fromDisplay(v, units) })}
                         />}
-                        <Stepper label={`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix="reps" onChange={(v) => updateSet(e.id, st.id, { reps: v })} />
+                        <Stepper label={tr`Set ${i + 1} reps`} value={st.reps} step={1} min={0} max={200} decimals={0} suffix={tr`reps`} onChange={(v) => updateSet(e.id, st.id, { reps: v })} />
                       </div>
                       )}
                     </li>
@@ -358,18 +365,18 @@ function Detail() {
               ) : (
                 <div className="mt-3">
                   <div className="grid grid-cols-[40px_1fr_72px_56px] items-center gap-2 border-b border-line pb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-dim" aria-hidden>
-                    <span>Set</span>
+                    <span>{tr`Set`}</span>
                     <span />
                     <span className="text-right">{units}</span>
-                    <span className="text-right">Reps</span>
+                    <span className="text-right">{tr`Reps`}</span>
                   </div>
                   <ol className="num">
                     {visible.map((st, i) => (
                       <li key={st.id} className="grid min-h-11 grid-cols-[40px_1fr_72px_56px] items-center gap-2 border-b border-line">
-                        <span className="text-sm font-bold text-muted"><span className="sr-only">Set </span>{i + 1}</span>
+                        <span className="text-sm font-bold text-muted"><span className="sr-only">{tr`Set `}</span>{i + 1}</span>
                         <span className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">{st.set_type === "warmup" ? TYPE_LABEL[st.set_type] : ""}</span>
-                        <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.weight_kg === 0 ? "BW" : <>{fmtWeight(st.weight_kg, units, false)}<span className="sr-only"> {units} ×</span></>}</span>
-                        <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.reps}<span className="sr-only"> reps</span></span>
+                        <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.weight_kg === 0 ? tr`BW` : <>{fmtWeight(st.weight_kg, units, false)}<span className="sr-only"> {units} ×</span></>}</span>
+                        <span className="text-right text-[17px] font-bold tracking-[-0.02em]">{st.reps}<span className="sr-only">{tr` reps`}</span></span>
                       </li>
                     ))}
                   </ol>
@@ -380,7 +387,7 @@ function Detail() {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
                     <path d="M12 5v14M5 12h14" />
                   </svg>
-                  {cardio ? "Add time" : "Add set"}
+                  {cardio ? tr`Add time` : tr`Add set`}
                 </Button>
               )}
               {e.notes && <p className="mt-3 border-l-2 border-line pl-3 text-[13px] text-muted">{e.notes}</p>}
@@ -391,10 +398,10 @@ function Detail() {
 
       <section className="mt-2 flex flex-col gap-2 border-t border-line pt-5">
         <label className="flex flex-col gap-2">
-          <span className="label">Session notes</span>
-          <textarea className={cx(inputCls, "min-h-20 py-3")} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} placeholder="How did it go?" />
+          <span className="label">{tr`Session notes`}</span>
+          <textarea className={cx(inputCls, "min-h-20 py-3")} value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} placeholder={tr`How did it go?`} />
         </label>
-        {editing && <ConfirmButton label="Delete this session" confirmLabel="Tap again to delete permanently" onConfirm={deleteSession} className="mt-4" />}
+        {editing && <ConfirmButton label={tr`Delete this session`} confirmLabel={tr`Tap again to delete permanently`} onConfirm={deleteSession} className="mt-4" />}
       </section>
     </>
   );

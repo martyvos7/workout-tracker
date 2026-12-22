@@ -20,6 +20,7 @@
  * Deload workouts never count as "last time" for the overload engine, ratings or stall checks, so
  * your next normal session picks up where you left off.
  */
+import { tr } from "./i18n.ts";
 import { epley, predictReps, workingSets, type ExerciseTraits, type HistoryEntry } from "./recommend.ts";
 import { rateSessions, type RateSession } from "./rating.ts";
 import type { Prescription, RecommendationSnapshot, SetTarget } from "./types";
@@ -127,18 +128,18 @@ export function deloadAdvice(all: DeloadSession[], now = new Date()): DeloadAdvi
   // Deloads come up every 4–8 weeks: by week 8 it's always offered; from week 4 it's offered early
   // when fatigue shows up. It's only ever a suggestion: you accept or decline it on Today.
   const signals: { pts: number; text: string }[] = [];
-  if (lifts >= 3 && stallFrac >= 0.5) signals.push({ pts: 2, text: `${stalled} of ${lifts} lifts haven't gone up in their last 3 sessions` });
-  else if (lifts >= 3 && stallFrac >= 0.3) signals.push({ pts: 1, text: `${stalled} of ${lifts} lifts have stalled` });
-  if (drop >= 10) signals.push({ pts: 2, text: "Your workout scores are trending down" });
-  else if (drop >= 6) signals.push({ pts: 1, text: "Your workout scores have dipped" });
-  if (hard >= 2 && hardFrac >= 0.25) signals.push({ pts: 1, text: `${hard} exercises felt unusually hard lately` });
+  if (lifts >= 3 && stallFrac >= 0.5) signals.push({ pts: 2, text: tr`${stalled} of ${lifts} lifts haven't gone up in their last 3 sessions` });
+  else if (lifts >= 3 && stallFrac >= 0.3) signals.push({ pts: 1, text: tr`${stalled} of ${lifts} lifts have stalled` });
+  if (drop >= 10) signals.push({ pts: 2, text: tr`Your workout scores are trending down` });
+  else if (drop >= 6) signals.push({ pts: 1, text: tr`Your workout scores have dipped` });
+  if (hard >= 2 && hardFrac >= 0.25) signals.push({ pts: 1, text: tr`${hard} exercises felt unusually hard lately` });
   signals.sort((a, b) => b.pts - a.pts);
   const fatigue = signals.reduce((a, s) => a + s.pts, 0);
 
   let level: DeloadAdvice["level"] = "none";
   if (weeks >= 8) level = fatigue >= 2 ? "overdue" : "due";
   else if (fatigue >= 2) level = fatigue >= 4 ? "overdue" : "due";
-  const blockLine = `${weeks} weeks of training since your last break`;
+  const blockLine = tr`${weeks} weeks of training since your last break`;
   const reasons = level === "none" ? [] : weeks >= 8 ? [blockLine, ...signals.map((s) => s.text)] : [...signals.map((s) => s.text), blockLine];
   return { level, score: fatigue, reasons, weeks, stalled, lifts };
 }
@@ -165,9 +166,9 @@ export function deloadPrescription(input: {
     return {
       ...base,
       state: "deload",
-      title: "Deload",
-      message: `Deload: ${sets} easy set${sets === 1 ? "" : "s"}.`,
-      reason: "No history yet, so pick a light weight and stop every set well before it gets hard.",
+      title: tr`Deload`,
+      message: (sets === 1 ? tr`Deload: ${sets} easy set.` : tr`Deload: ${sets} easy sets.`),
+      reason: tr`No history yet, so pick a light weight and stop every set well before it gets hard.`,
       targets: [],
       based_on: null,
     };
@@ -182,9 +183,9 @@ export function deloadPrescription(input: {
     return {
       ...base,
       state: "deload",
-      title: "Deload",
-      message: `Deload: ${sets} × ${reps}. Easy reps, never to failure.`,
-      reason: `Last time you did ${first.reps}. Stopping 4–5 reps short with fewer sets lets you recover while keeping the movement sharp.`,
+      title: tr`Deload`,
+      message: tr`Deload: ${sets} × ${reps}. Easy reps, never to failure.`,
+      reason: tr`Last time you did ${first.reps}. Stopping 4–5 reps short with fewer sets lets you recover while keeping the movement sharp.`,
       targets,
       based_on,
     };
@@ -209,9 +210,9 @@ export function deloadPrescription(input: {
   return {
     ...base,
     state: "deload",
-    title: "Deload",
-    message: `Deload: ${sets} × ${reps} at ${input.fmt(w)}. Leave 4–5 reps in the tank, never to failure.`,
-    reason: `${lighter}% lighter than last time's ${input.fmt(topW)} with fewer sets. Easy work keeps your technique sharp while joints and nerves recover, so you come back stronger.`,
+    title: tr`Deload`,
+    message: tr`Deload: ${sets} × ${reps} at ${input.fmt(w)}. Leave 4–5 reps in the tank, never to failure.`,
+    reason: tr`${lighter}% lighter than last time's ${input.fmt(topW)} with fewer sets. Easy work keeps your technique sharp while joints and nerves recover, so you come back stronger.`,
     targets,
     based_on,
   };

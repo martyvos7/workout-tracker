@@ -1,3 +1,4 @@
+import type { Language } from "./i18n.ts";
 export type Units = "kg" | "lb";
 export type ProgressionMode = "double" | "fixed" | "manual";
 export type SetType = "warmup" | "working" | "drop" | "partial" | "failure";
@@ -27,7 +28,13 @@ export interface Profile {
   gender?: "male" | "female" | null;
   /** Small JPEG data URL, resized on the device. */
   avatar_url?: string | null;
+  /** Trainer mode: Clients tab replaces Today; Plan/Progress/History show a picked client. */
+  trainer_mode?: boolean;
+  /** Trainer account (set by an admin). Only trainer accounts can use Trainer mode or add clients. */
+  is_trainer?: boolean;
   theme: "dark" | "light" | "system";
+  /** App language; missing until the language migration is applied. */
+  language?: Language;
 }
 
 export type CardioMetric = "distance" | "speed" | "incline" | "level";
@@ -149,4 +156,10 @@ export interface RecommendationSnapshot {
   based_on: { date: string; sets: SetTarget[] } | null;
   prescription: Omit<Prescription, "rest_seconds">;
   generated_at: string;
+  /** Pre-fatigue from doing exercises out of order (see prefatigue.ts). */
+  fatigue?: { pct: number; units: number; baseline: number; after: string[]; off?: boolean } | null;
+  /** Plan-order sets-equivalent normally done before this exercise. */
+  fatigue_baseline?: number;
+  /** Targets before any pre-fatigue adjustment. */
+  fresh_targets?: SetTarget[];
 }

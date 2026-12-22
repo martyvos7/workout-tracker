@@ -1,8 +1,9 @@
 "use client";
+import { tr } from "./i18n.ts";
 import { cacheGet, cacheSet } from "./localdb";
 import type { RateExercise } from "./rating";
 import type { HistoryEntry } from "./recommend";
-import { isNetworkError, sb } from "./supabase";
+import { isNetworkError, lastChange, sb } from "./supabase";
 import type { Exercise, PlannedExercise, SessionExercise, SetRow, TrainingSplit, WorkoutDay, WorkoutSession } from "./types";
 
 export interface Cached<T> {
@@ -11,13 +12,46 @@ export interface Cached<T> {
 }
 
 let currentUser: string | null = null;
+let clientOwner: string | null = null;
 export function setDataUser(uid: string | null) {
   currentUser = uid;
 }
+/** Trainer mode: the picked client whose data Plan/Progress/History read and write (null = own data). */
+export function setDataOwner(uid: string | null) {
+  clientOwner = uid;
+}
+/**
+ * Whose data reads and writes are for. Every table read filters on this: a trainer's RLS also
+ * lets them see linked clients' rows, so "everything I can see" is no longer "my own".
+ */
+export function ownerId(): string {
+  const id = clientOwner ?? currentUser;
+  if (!id) throw new Error(tr`Not signed in`);
+  return id;
+}
+/** The signed-in account. */
+export const dataUser = () => currentUser;
+/** True while a trainer is looking at a client. */
+export const viewingClient = () => clientOwner != null;
 
-/** Run a read; on success cache it per user, on network failure fall back to the cached copy. */
-export async function cached<T>(key: string, fn: () => Promise<T>): Promise<Cached<T>> {
-  const k = `${currentUser}:${key}`;
+/** "saved": only the copy on this phone, instantly. "fresh": ask the server. See useLoad. */
+export type LoadMode = "saved" | "fresh";
+/** When each saved copy was asked for, since the app opened. */
+const savedAt = new Map<string, number>();
+
+/**
+ * Run a read; on success cache it per user, on network failure fall back to the cached copy.
+ * In "saved" mode it never touches the network, and rejects when there is no copy or when
+ * something was changed on this phone after the copy was made.
+ */
+export async function cached<T>(key: string, fn: () => Promise<T>, mode: LoadMode = "fresh"): Promise<Cached<T>> {
+  const k = `${currentUser}:${clientOwner ? `client:${clientOwner}:` : ""}${key}`;
+  if (mode === "saved") {
+    const hit = lastChange() && (savedAt.get(k) ?? 0) <= lastChange() ? undefined : await cacheGet<T>(k);
+    if (hit === undefined) throw new Error("No saved copy");
+    return { data: hit, stale: false };
+  }
+  const asked = Date.now();
   // Offline: don't wait on network retries, use the cached copy straight away.
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     const hit = await cacheGet<T>(k);
@@ -25,7 +59,8 @@ export async function cached<T>(key: string, fn: () => Promise<T>): Promise<Cach
   }
   try {
     const data = await fn();
-    void cacheSet(k, data);
+    savedAt.set(k, asked);
+    void cacheSet(k, data).catch(() => {});
     return { data, stale: false };
   } catch (err) {
     if (isNetworkError(err)) {
@@ -51,10 +86,10 @@ const normEx = (e: Exercise): Exercise => ({ ...e, default_increment_kg: e.defau
 // Exercises
 // ---------------------------------------------------------------------------
 export async function fetchExercises(): Promise<Exercise[]> {
-  const rows = must<Exercise[]>(await sb().from("exercises").select("*").order("name"));
+  const rows = must<Exercise[]>(await sb().from("exercises").select("*").or(`user_id.is.null,user_id.eq.${ownerId()}`).order("name"));
   return rows.map(normEx);
 }
-export const getExercises = () => cached("exercises", fetchExercises);
+export const getExercises = (mode?: LoadMode) => cached("exercises", fetchExercises, mode);
 
 // ---------------------------------------------------------------------------
 // Plans
@@ -64,10 +99,11 @@ export interface PlanTree {
 }
 
 export async function fetchPlanTree(): Promise<PlanTree> {
+  const uid = ownerId();
   const [splits, days, planned] = await Promise.all([
-    sb().from("training_splits").select("*").order("sort_order").order("created_at"),
-    sb().from("workout_days").select("*").order("sort_order"),
-    sb().from("planned_exercises").select("*").order("sort_order"),
+    sb().from("training_splits").select("*").eq("user_id", uid).order("sort_order").order("created_at"),
+    sb().from("workout_days").select("*").eq("user_id", uid).order("sort_order"),
+    sb().from("planned_exercises").select("*").eq("user_id", uid).order("sort_order"),
   ]);
   const s = must<TrainingSplit[]>(splits);
   const d = must<WorkoutDay[]>(days);
@@ -79,7 +115,7 @@ export async function fetchPlanTree(): Promise<PlanTree> {
     })),
   };
 }
-export const getPlanTree = () => cached("plan", fetchPlanTree);
+export const getPlanTree = (mode?: LoadMode) => cached("plan", fetchPlanTree, mode);
 
 // ---------------------------------------------------------------------------
 // Sessions & history
@@ -112,14 +148,16 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
         felt_hard: boolean | null;
         target_sets: number | null;
         min_reps: number | null;
-        recommendation_snapshot: { targets?: { weight_kg: number; reps: number }[] } | null;
+        targets: { weight_kg: number; reps: number }[] | null;
+        fatigue_pct: number | null;
         sets: { weight_kg: number; reps: number; is_completed: boolean; set_type: string; set_number: number; duration_sec: number | null }[];
       }[];
     })[]
   >(
     await sb()
       .from("workout_sessions")
-      .select("*, session_exercises(exercise_id, status, felt_hard, target_sets, min_reps, recommendation_snapshot, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
+      .select("*, session_exercises(exercise_id, status, felt_hard, target_sets, min_reps, targets:recommendation_snapshot->targets, fatigue_pct:recommendation_snapshot->fatigue->pct, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
+      .eq("user_id", ownerId())
       .neq("status", "abandoned")
       .order("started_at", { ascending: false })
       .range(offset, offset + limit - 1),
@@ -138,16 +176,17 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
         felt_hard: e.felt_hard,
         target_sets: e.target_sets,
         min_reps: e.min_reps,
-        targets: (e.recommendation_snapshot?.targets ?? []).map((t) => ({ weight_kg: num(t.weight_kg), reps: t.reps })),
+        targets: (e.targets ?? []).map((t) => ({ weight_kg: num(t.weight_kg), reps: t.reps })),
+        fatigue_pct: num(e.fatigue_pct ?? 0),
         sets: e.sets.map((x) => ({ ...x, weight_kg: num(x.weight_kg), duration_sec: x.duration_sec == null ? null : num(x.duration_sec) })),
       })),
     };
   });
 }
-export const getSessions = (limit = 50) => cached(`sessions4:${limit}`, () => fetchSessions(limit));
+export const getSessions = (limit = 50, mode?: LoadMode) => cached(`sessions5:${limit}`, () => fetchSessions(limit), mode);
 
 export async function fetchSessionDetail(id: string): Promise<SessionDetail | null> {
-  const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).maybeSingle());
+  const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).eq("user_id", ownerId()).maybeSingle());
   if (!s) return null;
   const ex = must<(SessionExercise & { sets: SetRow[] })[]>(await sb().from("session_exercises").select("*, sets(*)").eq("session_id", id).order("sort_order"));
   return {
@@ -158,7 +197,7 @@ export async function fetchSessionDetail(id: string): Promise<SessionDetail | nu
 
 export async function fetchInProgress(): Promise<WorkoutSession | null> {
   return must<WorkoutSession | null>(
-    await sb().from("workout_sessions").select("*").eq("status", "in_progress").order("started_at", { ascending: false }).limit(1).maybeSingle(),
+    await sb().from("workout_sessions").select("*").eq("user_id", ownerId()).eq("status", "in_progress").order("started_at", { ascending: false }).limit(1).maybeSingle(),
   );
 }
 
@@ -172,7 +211,8 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   if (!exerciseIds.length) return out;
   let q = sb()
     .from("session_exercises")
-    .select("id, exercise_id, felt_hard, hold_load, session_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
+    .select("id, exercise_id, felt_hard, hold_load, session_id, fatigue_pct:recommendation_snapshot->fatigue->pct, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
+    .eq("user_id", ownerId())
     .in("exercise_id", exerciseIds)
     .neq("workout_sessions.status", "abandoned")
     .order("created_at", { ascending: false })
@@ -183,6 +223,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
       exercise_id: string;
       felt_hard: boolean;
       hold_load: boolean;
+      fatigue_pct?: unknown;
       workout_sessions: { started_at: string; is_deload?: boolean | null } | { started_at: string; is_deload?: boolean | null }[];
       sets: { weight_kg: number; reps: number; set_type: SetRow["set_type"]; is_completed: boolean; set_number: number; duration_sec?: number | null; distance_km?: number | null; speed_kmh?: number | null; incline_pct?: number | null; level?: number | null }[];
     }[]
@@ -197,6 +238,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
         date: ws.started_at,
         felt_hard: r.felt_hard,
         hold_load: r.hold_load,
+        fatigue_pct: typeof r.fatigue_pct === "number" || typeof r.fatigue_pct === "string" ? num(r.fatigue_pct) : null,
         sets: r.sets.sort((a, b) => a.set_number - b.set_number).map((s) => ({
             ...s,
             weight_kg: num(s.weight_kg),
@@ -223,6 +265,7 @@ export async function fetchExerciseSets(exerciseId: string): Promise<{ date: str
     await sb()
       .from("session_exercises")
       .select("session_id, notes, workout_sessions!inner(started_at, status), sets(*)")
+      .eq("user_id", ownerId())
       .eq("exercise_id", exerciseId)
       .neq("workout_sessions.status", "abandoned"),
   );
@@ -237,15 +280,15 @@ export async function fetchExerciseSets(exerciseId: string): Promise<{ date: str
 
 /** Exercises that have any completed sets, for the Progress picker. */
 export async function fetchExercisesWithHistory(): Promise<string[]> {
-  const rows = must<{ exercise_id: string }[]>(await sb().from("session_exercises").select("exercise_id, sets!inner(id)").eq("sets.is_completed", true).limit(5000));
+  const rows = must<{ exercise_id: string }[]>(await sb().from("session_exercises").select("exercise_id, sets!inner(id)").eq("user_id", ownerId()).eq("sets.is_completed", true).limit(5000));
   return [...new Set(rows.map((r) => r.exercise_id))];
 }
 
 /** Which exercises set a new PR in which of my workouts (worked out on the server): session id -> exercise ids. */
 export async function fetchMyPRs(): Promise<Record<string, string[]>> {
-  const rows = must<{ session_id: string; exercise_id: string }[]>(await sb().rpc("my_prs")) ?? [];
+  const rows = must<{ session_id: string; exercise_id: string }[]>(await (clientOwner ? sb().rpc("trainer_client_prs", { p_client: clientOwner }) : sb().rpc("my_prs"))) ?? [];
   const out: Record<string, string[]> = {};
   for (const r of rows) (out[r.session_id] ??= []).push(r.exercise_id);
   return out;
 }
-export const getMyPRs = () => cached("prs1", fetchMyPRs);
+export const getMyPRs = (mode?: LoadMode) => cached("prs1", fetchMyPRs, mode);

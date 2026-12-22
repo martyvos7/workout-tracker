@@ -1,4 +1,5 @@
 "use client";
+import { tr, trText } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { cx } from "@/components/ui";
 
@@ -21,7 +22,7 @@ async function toSquareJpeg(file: File, px = 320): Promise<string> {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = px;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Couldn't read that photo.");
+  if (!ctx) throw new Error(tr`Couldn't read that photo.`);
   ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, px, px);
   bmp.close();
   return canvas.toDataURL("image/jpeg", 0.85);
@@ -39,7 +40,7 @@ export function AvatarPicker({ src, name, onChange }: { src?: string | null; nam
     try {
       await onChange(await toSquareJpeg(f));
     } catch (e) {
-      setErr((e as Error).message || "Couldn't use that photo.");
+      setErr(trText((e as Error).message) || tr`Couldn't use that photo.`);
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -47,18 +48,18 @@ export function AvatarPicker({ src, name, onChange }: { src?: string | null; nam
   };
   return (
     <div className="flex items-center gap-4">
-      <button type="button" onClick={() => input.current?.click()} aria-label="Change profile picture" className={cx("rounded-full active:opacity-70", busy && "opacity-50")}>
+      <button type="button" onClick={() => input.current?.click()} aria-label={tr`Change profile picture`} className={cx("rounded-full active:opacity-70", busy && "opacity-50")}>
         <Avatar src={src} name={name} />
       </button>
       <div className="flex min-w-0 flex-col items-start gap-1">
         <span className="truncate text-lg font-semibold">{name}</span>
         <div className="flex gap-4 text-sm font-semibold">
           <button type="button" onClick={() => input.current?.click()} className="min-h-8 text-accent active:opacity-70" disabled={busy}>
-            {busy ? "Saving…" : src ? "Change photo" : "Add photo"}
+            {busy ? tr`Saving…` : src ? tr`Change photo` : tr`Add photo`}
           </button>
           {src && !busy && (
             <button type="button" onClick={() => onChange(null)} className="min-h-8 text-dim active:text-ink">
-              Remove
+              {tr`Remove`}
             </button>
           )}
         </div>

@@ -1,4 +1,6 @@
 "use client";
+import { tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import { useState } from "react";
 import { platesFor, plateColor, plateHeight } from "@/lib/plates";
 import { fmtNumber } from "@/lib/units";
@@ -72,19 +74,19 @@ export function PlateSheet({ kg, onClose }: { kg: number; onClose: () => void })
   }
 
   return (
-    <Sheet open onClose={onClose} title="Plates">
-      <Stepper label="Total weight (kg)" value={weight} step={2.5} min={0} max={1000} suffix="kg total" onChange={setWeight} />
+    <Sheet open onClose={onClose} title={tr`Plates`}>
+      <Stepper label={tr`Total weight (kg)`} value={weight} step={2.5} min={0} max={1000} suffix={tr`kg total`} onChange={setWeight} />
 
       <div className="mt-4">
         <BarDrawing perSide={load?.perSide ?? []} />
       </div>
 
       <div className="mt-2 border-t border-line pt-3">
-        <p className="label text-[11px]">Each side</p>
+        <p className="label text-[11px]">{tr`Each side`}</p>
         {!load ? (
-          <p className="mt-1 text-[15px] text-muted">Lighter than the {bar} kg bar.</p>
+          <p className="mt-1 text-[15px] text-muted">{tr`Lighter than the ${bar} kg bar.`}</p>
         ) : groups.length === 0 ? (
-          <p className="mt-1 text-[15px] font-semibold text-ink">Empty bar</p>
+          <p className="mt-1 text-[15px] font-semibold text-ink">{tr`Empty bar`}</p>
         ) : (
           <ul className="mt-1.5 flex flex-wrap gap-2">
             {groups.map((g) => (
@@ -98,14 +100,14 @@ export function PlateSheet({ kg, onClose }: { kg: number; onClose: () => void })
         )}
         {load && load.leftover > 0 && (
           <p className="mt-2 text-[13px] text-warn">
-            Can&apos;t make it exactly. Closest is <span className="num font-semibold">{fmtNumber(load.loaded)} kg</span>.
+            {trx`Can't make it exactly. Closest is ${<span className="num font-semibold">{fmtNumber(load.loaded)} kg</span>}.`}
           </p>
         )}
       </div>
 
       <div className="mt-4">
-        <p className="label mb-1.5 text-[11px]">Bar</p>
-        <Segmented label="Bar weight" value={bar} onChange={pickBar} options={BARS.map((b) => ({ value: b, label: `${b} kg` }))} />
+        <p className="label mb-1.5 text-[11px]">{tr`Bar`}</p>
+        <Segmented label={tr`Bar weight`} value={bar} onChange={pickBar} options={BARS.map((b) => ({ value: b, label: `${b} kg` }))} />
       </div>
     </Sheet>
   );

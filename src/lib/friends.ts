@@ -59,6 +59,40 @@ export interface ChatMessage {
   read_at: string | null;
   hearted_by_me: boolean;
   hearted_by_them: boolean;
+  /** A referenced workout (trainer <-> client chat). Body can be null when only a workout was shared. */
+  ref_session_id?: string | null;
+  ref_name?: string | null;
+  ref_started_at?: string | null;
+  ref_exercise_count?: number | null;
+  ref_set_count?: number | null;
+  /** A referenced plan day from the client's split. */
+  ref_day_id?: string | null;
+  ref_day_name?: string | null;
+  ref_split_name?: string | null;
+  ref_day_exercise_count?: number | null;
+}
+
+export interface ChatDay {
+  day_id: string;
+  day_name: string;
+  split_name: string;
+  exercise_count: number;
+}
+/** The client's plan days (whichever side of the chat is the client), to reference in a message. */
+export async function chatDays(otherId: string): Promise<ChatDay[]> {
+  return must(await sb().rpc("chat_days", { p_other: otherId })) ?? [];
+}
+
+export interface ChatWorkout {
+  session_id: string;
+  name: string;
+  started_at: string;
+  exercise_count: number;
+  set_count: number;
+}
+/** Recent workouts of the client in this chat (whichever side is the client), to reference in a message. */
+export async function chatWorkouts(otherId: string): Promise<ChatWorkout[]> {
+  return must(await sb().rpc("chat_workouts", { p_other: otherId, p_limit: 30 })) ?? [];
 }
 
 /** Toggle my heart on a chat message; returns whether it's now hearted. */
@@ -66,12 +100,12 @@ export async function toggleMessageHeart(id: string): Promise<boolean> {
   return must(await sb().rpc("toggle_message_heart", { p_id: id }));
 }
 
-export async function sendChatMessage(friendId: string, body: string): Promise<string> {
-  return must(await sb().rpc("send_chat_message", { p_to: friendId, p_body: body }));
+export async function sendChatMessage(friendId: string, body: string, ref?: { sessionId?: string | null; dayId?: string | null }): Promise<string> {
+  return must(await sb().rpc("send_chat_message_v3", { p_to: friendId, p_body: body, p_session: ref?.sessionId ?? null, p_day: ref?.dayId ?? null }));
 }
 
 export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
-  return must(await sb().rpc("get_chat_v2", { p_friend: friendId, p_limit: limit })) ?? [];
+  return must(await sb().rpc("get_chat_v4", { p_friend: friendId, p_limit: limit })) ?? [];
 }
 
 export async function markChatRead(friendId: string): Promise<void> {
@@ -153,4 +187,15 @@ export interface FriendPlan {
 
 export async function friendPlans(friendId: string): Promise<FriendPlan[]> {
   return must(await sb().rpc("friend_plans", { p_friend: friendId })) ?? [];
+}
+
+/** Heartbeat: mark me as active now (server ignores calls within 30s of the last one). */
+export async function touchLastSeen(): Promise<void> {
+  must(await sb().rpc("touch_last_seen"));
+}
+
+/** When each accepted friend last had the app open, keyed by friend id. */
+export async function friendsLastSeen(): Promise<Record<string, string>> {
+  const rows: { friend_id: string; last_seen_at: string }[] = must(await sb().rpc("friends_last_seen")) ?? [];
+  return Object.fromEntries(rows.map((r) => [r.friend_id, r.last_seen_at]));
 }

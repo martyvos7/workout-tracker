@@ -1,3 +1,4 @@
+import { tr } from "./i18n.ts";
 import type { Units } from "./types";
 
 export const KG_PER_LB = 0.45359237;
@@ -53,7 +54,7 @@ export function fmtVolume(kg: number, units: Units): string {
 // ---------------------------------------------------------------------------
 export type CardioFields = { duration_sec?: number | null; distance_km?: number | null; speed_kmh?: number | null; incline_pct?: number | null; level?: number | null };
 
-export const CARDIO_LABEL = { distance: "km", speed: "km/h", incline: "% incline", level: "level" } as const;
+export const CARDIO_LABEL = { distance: "km", speed: "km/h", incline: tr`% incline`, level: tr`level` } as const;
 
 /** "30 min · 5.5 km/h · 12% incline" (only the exercise's metrics that have values). */
 export function fmtCardio(s: CardioFields, metrics: readonly string[] | null | undefined): string {
@@ -63,8 +64,8 @@ export function fmtCardio(s: CardioFields, metrics: readonly string[] | null | u
   for (const m of metrics ?? []) {
     if (m === "distance" && s.distance_km) parts.push(`${+Number(s.distance_km).toFixed(2)} km`);
     if (m === "speed" && s.speed_kmh) parts.push(`${+Number(s.speed_kmh).toFixed(1)} km/h`);
-    if (m === "incline" && s.incline_pct) parts.push(`${+Number(s.incline_pct).toFixed(1)}% incline`);
-    if (m === "level" && s.level) parts.push(`level ${+Number(s.level).toFixed(1)}`);
+    if (m === "incline" && s.incline_pct) parts.push(tr`${+Number(s.incline_pct).toFixed(1)}% incline`);
+    if (m === "level" && s.level) parts.push(tr`level ${+Number(s.level).toFixed(1)}`);
   }
   return parts.join(" · ");
 }

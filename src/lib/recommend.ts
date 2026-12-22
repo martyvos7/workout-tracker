@@ -17,6 +17,8 @@
  *  - One bad day = repeat; reductions need a configurable streak of regressions.
  * The user can always override every number.
  */
+import { tr } from "./i18n.ts";
+import { freshEquivalent } from "./prefatigue.ts";
 import type { Prescription, RecommendationSnapshot, RecommendationState, SetTarget, SetType } from "./types";
 
 export type ProgressionStyle = "conservative" | "standard" | "push";
@@ -40,6 +42,8 @@ export interface HistoryEntry {
   felt_hard: boolean;
   hold_load: boolean;
   sets: HistorySet[];
+  /** Extra fatigue that session from doing the exercise out of order (0–0.15). */
+  fatigue_pct?: number | null;
 }
 
 export interface ExerciseTraits {
@@ -91,14 +95,14 @@ export function exerciseProfile(ex?: ExerciseTraits): ExerciseProfile {
   if (ex?.movement_type !== "isolation") {
     const lower = muscles.some((m) => LOWER_MUSCLES.includes(m));
     return lower
-      ? { kind: "lower_compound", label: "big lower-body lift", maxJumpPct: 0.05, overshoot: 0, maxSteps: 3 }
-      : { kind: "upper_compound", label: "upper-body compound", maxJumpPct: 0.035, overshoot: 0, maxSteps: 2 };
+      ? { kind: "lower_compound", label: tr`a big lower-body lift`, maxJumpPct: 0.05, overshoot: 0, maxSteps: 3 }
+      : { kind: "upper_compound", label: tr`an upper-body compound`, maxJumpPct: 0.035, overshoot: 0, maxSteps: 2 };
   }
   const primary = muscles[0];
   const small = !primary || SMALL_MUSCLES.includes(primary);
   return small
-    ? { kind: "small_isolation", label: "small isolation lift", maxJumpPct: 0.08, overshoot: 2, maxSteps: 1 }
-    : { kind: "large_isolation", label: "isolation lift", maxJumpPct: 0.06, overshoot: 1, maxSteps: 2 };
+    ? { kind: "small_isolation", label: tr`a small isolation lift`, maxJumpPct: 0.08, overshoot: 2, maxSteps: 1 }
+    : { kind: "large_isolation", label: tr`an isolation lift`, maxJumpPct: 0.06, overshoot: 1, maxSteps: 2 };
 }
 
 const STYLE = {
@@ -155,20 +159,19 @@ function uniformWeight(sets: SetTarget[]): number | null {
   return sets.every((s) => Math.abs(s.weight_kg - w) < 0.001) ? w : null;
 }
 
-const article = (w: string) => (/^[aeiou]/i.test(w) ? "an" : "a");
 const roundKg = (kg: number) => Math.round(kg * 1000) / 1000;
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 
 function repsPhrase(targets: SetTarget[]): string {
   const reps = targets.map((t) => t.reps);
-  if (reps.every((r) => r === reps[0])) return `${reps[0]} reps on each set`;
-  return `${reps.join(", ")} reps`;
+  if (reps.every((r) => r === reps[0])) return tr`${reps[0]} reps on each set`;
+  return tr`${reps.join(", ")} reps`;
 }
 
 function weightPhrase(sets: SetTarget[], fmt: (kg: number) => string): string {
   const u = uniformWeight(sets);
   if (u !== null) return fmt(u);
-  return `your set weights (top ${fmt(maxWeight(sets))})`;
+  return tr`your set weights (top ${fmt(maxWeight(sets))})`;
 }
 
 /** Distribute `add` extra reps, weakest sets first, never above `cap`. */
@@ -196,8 +199,8 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
     // Cardio has no load progression: log time and machine numbers freely.
     return {
       state: "manual",
-      title: "Cardio",
-      message: "Log time and machine settings.",
+      title: tr`Cardio`,
+      message: tr`Log time and machine settings.`,
       reason: "",
       targets: [],
       based_on: null,
@@ -205,7 +208,16 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
       generated_at,
     };
   }
-  const entries = input.history.map((h) => ({ ...h, working: workingSets(h.sets) })).filter((h) => h.working.length > 0);
+  const raw = input.history.map((h) => ({ ...h, actual: workingSets(h.sets) })).filter((h) => h.actual.length > 0);
+  // Pre-fatigued sessions (exercise done out of order) are judged as if you'd been fresh. If even
+  // that falls short of the session before, the session is left out: a busy gym isn't a regression.
+  const entries = raw
+    .map((h) => ({ ...h, working: freshEquivalent(h.actual, h.fatigue_pct ?? 0) }))
+    .filter((h, i, all) => {
+      if (!h.fatigue_pct) return true;
+      const prev = all.slice(i + 1).find((x) => !x.fatigue_pct) ?? all[i + 1];
+      return !prev || !isRegression(h.working.slice(0, input.prescription.target_sets), prev.working.slice(0, input.prescription.target_sets));
+    });
 
   const snap = (state: RecommendationState, title: string, message: string, reason: string, targets: SetTarget[]): RecommendationSnapshot => ({
     state,
@@ -213,18 +225,18 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
     message,
     reason,
     targets,
-    based_on: entries[0] ? { date: entries[0].date, sets: entries[0].working } : null,
+    based_on: entries[0] ? { date: entries[0].date, sets: entries[0].actual } : null,
     prescription: { target_sets: p.target_sets, min_reps: p.min_reps, max_reps: p.max_reps, progression_mode: p.progression_mode, increment_kg: p.increment_kg },
     generated_at,
   });
 
   if (p.progression_mode === "manual") {
-    return snap("manual", "Manual mode", "No automatic recommendation. Use your own target.", "Progression is set to manual for this exercise.", (entries[0]?.working ?? []).slice(0, p.target_sets));
+    return snap("manual", tr`Manual mode`, tr`No automatic recommendation. Use your own target.`, tr`Progression is set to manual for this exercise.`, (entries[0]?.actual ?? []).slice(0, p.target_sets));
   }
   if (!entries.length) {
     return input.exercise?.reps_only
-      ? snap("new", "No history yet", "No previous data. Do as many clean reps as you can on each set.", "There are no completed working sets for this exercise yet.", [])
-      : snap("new", "No history yet", "No previous data. Choose a comfortable starting weight and log your sets.", "There are no completed working sets for this exercise yet.", []);
+      ? snap("new", tr`No history yet`, tr`No previous data. Do as many clean reps as you can on each set.`, tr`There are no completed working sets for this exercise yet.`, [])
+      : snap("new", tr`No history yet`, tr`No previous data. Choose a comfortable starting weight and log your sets.`, tr`There are no completed working sets for this exercise yet.`, []);
   }
 
   const last = entries[0];
@@ -260,8 +272,8 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
 
   // --- Holds and regressions take priority ------------------------------------------------
   if (last.hold_load || (allAtTop && last.felt_hard)) {
-    const why = last.hold_load ? "You chose to hold the load last session." : "You reached the top of the range but marked it as unusually hard.";
-    return snap("repeat", "Repeat target", `Repeat ${weightPhrase(prescribed, fmt)} and aim to match or beat last time.`, why, base);
+    const why = last.hold_load ? tr`You chose to hold the load last session.` : tr`You reached the top of the range but marked it as unusually hard.`;
+    return snap("repeat", tr`Repeat target`, tr`Repeat ${weightPhrase(prescribed, fmt)} and aim to match or beat last time.`, why, base);
   }
   let streak = 0;
   for (let i = 0; i + 1 < entries.length; i++) {
@@ -271,26 +283,26 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
   if (input.regressionsBeforeReduce > 0 && streak >= input.regressionsBeforeReduce) {
     return snap(
       "reduce",
-      "Consider reducing",
-      `Performance dropped notably. Consider repeating ${weightPhrase(prescribed, fmt)} or reducing by ${fmt(p.increment_kg)}; check recovery and technique.`,
-      `Volume fell by 10% or more for ${streak} sessions in a row without a load increase.`,
+      tr`Consider reducing`,
+      tr`Performance dropped notably. Consider repeating ${weightPhrase(prescribed, fmt)} or reducing by ${fmt(p.increment_kg)}; check recovery and technique.`,
+      tr`Volume fell by 10% or more for ${streak} sessions in a row without a load increase.`,
       base,
     );
   }
   if (streak >= 1) {
     const prev = entries[1].working.slice(0, p.target_sets);
     const targets = base.map((t, i) => ({ weight_kg: t.weight_kg, reps: Math.min(Math.max(ceiling, p.max_reps), Math.max(t.reps, prev[i]?.reps ?? t.reps)) }));
-    return snap("repeat", "Repeat target", `Repeat ${weightPhrase(prescribed, fmt)} and aim to match or beat last time.`, "Last session was below the one before. One off day isn't a trend, so keep the load.", targets);
+    return snap("repeat", tr`Repeat target`, tr`Repeat ${weightPhrase(prescribed, fmt)} and aim to match or beat last time.`, tr`Last session was below the one before. One off day isn't a trend, so keep the load.`, targets);
   }
 
   // --- Fixed reps: load is the only lever ---------------------------------------------------
   if (p.progression_mode === "fixed") {
     if (allAtTop) {
       const targets = prescribed.map((s) => ({ weight_kg: roundKg(s.weight_kg + p.increment_kg), reps: p.max_reps }));
-      return snap("increase", "Ready to increase", `You hit ${p.max_reps} reps on every set. Try ${weightPhrase(targets, fmt)} next.`, `All ${p.target_sets} sets reached ${p.max_reps} reps, so add one increment (${fmt(p.increment_kg)}).`, targets);
+      return snap("increase", tr`Ready to increase`, tr`You hit ${p.max_reps} reps on every set. Try ${weightPhrase(targets, fmt)} next.`, tr`All ${p.target_sets} sets reached ${p.max_reps} reps, so add one increment (${fmt(p.increment_kg)}).`, targets);
     }
     const targets = base.map((t) => ({ weight_kg: t.weight_kg, reps: p.max_reps }));
-    return snap("repeat", "Repeat target", `Repeat ${weightPhrase(prescribed, fmt)} for ${p.target_sets} × ${p.max_reps}.`, `Not every set reached ${p.max_reps} reps yet.`, targets);
+    return snap("repeat", tr`Repeat target`, tr`Repeat ${weightPhrase(prescribed, fmt)} for ${p.target_sets} × ${p.max_reps}.`, tr`Not every set reached ${p.max_reps} reps yet.`, targets);
   }
 
   // --- Double progression: add load or add reps? -------------------------------------------
@@ -330,14 +342,14 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
       });
       const volNow = volume(prescribed);
       const volNext = volume(targets);
-      const volNote = volNext >= volNow * 0.97 ? "about the same total volume or more" : `${pct(1 - volNext / volNow)} less volume but heavier`;
-      const why = chosen.k > 1 ? (momentum ? ": you've improved two sessions in a row" : ": you beat the top of the range by 2+ reps") : "";
-      const jumpNote = chosen.k > 1 ? ` (+${fmt(add)}, ${chosen.k} steps${why})` : "";
+      const volNote = volNext >= volNow * 0.97 ? tr`about the same total volume or more` : tr`${pct(1 - volNext / volNow)} less volume but heavier`;
+      const why = chosen.k > 1 ? (momentum ? tr`: you've improved two sessions in a row` : tr`: you beat the top of the range by 2+ reps`) : "";
+      const jumpNote = chosen.k > 1 ? tr` (+${fmt(add)}, ${chosen.k} steps${why})` : "";
       return snap(
         "increase",
-        "Ready to increase",
-        `You reached ${p.max_reps}+ reps on every set. Try ${weightPhrase(targets, fmt)}${jumpNote} for ${repsPhrase(targets)}.`,
-        `Your best set estimates a ${fmt(Math.round(e1rm * 10) / 10)} 1RM. At ${fmt(roundKg(topW + add))} that predicts about ${chosen.reps[0]} reps on set 1, inside your ${p.min_reps}–${p.max_reps} range, for ${volNote}. ${bigJump ? `You pushed reps to ${ceiling}+ first, so this ${pct(add / topW)} jump still lands in range.` : `A ${pct(add / topW)} jump suits ${article(prof.label)} ${prof.label}.`}`,
+        tr`Ready to increase`,
+        tr`You reached ${p.max_reps}+ reps on every set. Try ${weightPhrase(targets, fmt)}${jumpNote} for ${repsPhrase(targets)}.`,
+        tr`Your best set estimates a ${fmt(Math.round(e1rm * 10) / 10)} 1RM. At ${fmt(roundKg(topW + add))} that predicts about ${chosen.reps[0]} reps on set 1, inside your ${p.min_reps}–${p.max_reps} range, for ${volNote}. ${bigJump ? tr`You pushed reps to ${ceiling}+ first, so this ${pct(add / topW)} jump still lands in range.` : tr`A ${pct(add / topW)} jump suits ${prof.label}.`}`,
         targets,
       );
     }
@@ -349,9 +361,9 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
       const targets = Array.from({ length: p.target_sets }, (_, i) => ({ weight_kg: roundKg((prescribed[i] ?? prescribed[prescribed.length - 1]).weight_kg + p.increment_kg), reps: Math.min(p.max_reps, reps[i]) }));
       return snap(
         "increase",
-        "Ready to increase",
-        `You've outgrown ${fmt(topW)} (${ceiling}+ reps every set). Move up to ${weightPhrase(targets, fmt)} and expect about ${repsPhrase(targets)}, then build back up.`,
-        `The step (${fmt(p.increment_kg)}, ${pct(relStep)}) is big for ${article(prof.label)} ${prof.label}, so reps will start below your ${p.min_reps}–${p.max_reps} range. That's expected; add reps each session until you're back in range. A smaller increment (lighter dumbbells or microplates) would make this smoother.`,
+        tr`Ready to increase`,
+        tr`You've outgrown ${fmt(topW)} (${ceiling}+ reps every set). Move up to ${weightPhrase(targets, fmt)} and expect about ${repsPhrase(targets)}, then build back up.`,
+        tr`The step (${fmt(p.increment_kg)}, ${pct(relStep)}) is big for ${prof.label}, so reps will start below your ${p.min_reps}–${p.max_reps} range. That's expected; add reps each session until you're back in range. A smaller increment (lighter dumbbells or microplates) would make this smoother.`,
         targets,
       );
     }
@@ -364,13 +376,13 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
     const strong = prescribed.every((s) => s.reps >= Math.max(ceiling, 15));
     return snap(
       "build",
-      "Add reps",
-      `Bodyweight. Aim for ${repsPhrase(repTargets)}.`,
+      tr`Add reps`,
+      tr`Bodyweight. Aim for ${repsPhrase(repTargets)}.`,
       !enoughSets
-        ? `Only ${lastSets.length} of ${p.target_sets} sets were completed last time. Get all sets in first.`
+        ? tr`Only ${lastSets.length} of ${p.target_sets} sets were completed last time. Get all sets in first.`
         : strong
-          ? `Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Bodyweight work progresses by reps. You're strong here; the weighted version is a good next step.`
-          : `Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Bodyweight work progresses by reps: beat last time, weakest sets first.`,
+          ? tr`Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Bodyweight work progresses by reps. You're strong here; the weighted version is a good next step.`
+          : tr`Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Bodyweight work progresses by reps: beat last time, weakest sets first.`,
       repTargets,
     );
   }
@@ -379,9 +391,9 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
     const targets = base.map((s) => ({ weight_kg: roundKg(s.weight_kg + p.increment_kg), reps: p.min_reps }));
     return snap(
       "increase",
-      "Ready to increase",
-      `You're at ${ceiling}+ reps on every set. Add ${fmt(p.increment_kg)} (or use less assistance) and aim for ${p.min_reps}+ reps.`,
-      `Bodyweight lifts progress through reps first; at ${ceiling}+ reps per set it's time to add load.`,
+      tr`Ready to increase`,
+      tr`You're at ${ceiling}+ reps on every set. Add ${fmt(p.increment_kg)} (or use less assistance) and aim for ${p.min_reps}+ reps.`,
+      tr`Bodyweight lifts progress through reps first; at ${ceiling}+ reps per set it's time to add load.`,
       targets,
     );
   }
@@ -390,16 +402,16 @@ export function recommend(input: RecommendInput): RecommendationSnapshot {
   const cap = Math.max(p.max_reps, allAtTop || bigJump || bodyweightish ? ceiling : p.max_reps);
   const addTotal = enoughSets ? Math.max(1, Math.round(p.target_sets * style.repsPerSet)) : 0;
   const targets = addReps(base, addTotal, cap);
-  let title = "Build reps";
+  let title = tr`Build reps`;
   let reason: string;
-  if (!enoughSets) reason = `Only ${lastSets.length} of ${p.target_sets} prescribed sets were completed last time, so no weight increase yet.`;
+  if (!enoughSets) reason = tr`Only ${lastSets.length} of ${p.target_sets} prescribed sets were completed last time, so no weight increase yet.`;
   else if (allAtTop && heavyDrop)
-    reason = `You hit the top of the range, but reps fell from ${firstReps} to ${lastReps} across sets, a sign the load is already near your limit. Even out the sets before adding weight.`;
+    reason = tr`You hit the top of the range, but reps fell from ${firstReps} to ${lastReps} across sets, a sign the load is already near your limit. Even out the sets before adding weight.`;
   else if (allAtTop && (bigJump || bodyweightish)) {
-    title = "Push reps first";
+    title = tr`Push reps first`;
     reason = bodyweightish
-      ? `Bodyweight work: keep adding reps until every set reaches ${ceiling}, then add load.`
-      : `The next weight step (${fmt(p.increment_kg)}) is a ${pct(relStep)} jump, too big for ${article(prof.label)} ${prof.label} to stay in your rep range. Push every set to ${ceiling} reps first so the jump lands around ${p.min_reps}–${p.max_reps}.`;
-  } else reason = `Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Keep the load and add reps (weakest sets first) until every set reaches ${p.max_reps}${bigJump ? `, then ${ceiling}` : ""}.`;
-  return snap("build", title, `Stay at ${weightPhrase(prescribed, fmt)}. Aim for ${repsPhrase(targets)}.`, reason, targets);
+      ? tr`Bodyweight work: keep adding reps until every set reaches ${ceiling}, then add load.`
+      : tr`The next weight step (${fmt(p.increment_kg)}) is a ${pct(relStep)} jump, too big for ${prof.label} to stay in your rep range. Push every set to ${ceiling} reps first so the jump lands around ${p.min_reps}–${p.max_reps}.`;
+  } else reason = tr`Last time: ${prescribed.map((s) => s.reps).join(", ")} reps. Keep the load and add reps (weakest sets first) until every set reaches ${p.max_reps}${bigJump ? tr`, then ${ceiling}` : ""}.`;
+  return snap("build", title, tr`Stay at ${weightPhrase(prescribed, fmt)}. Aim for ${repsPhrase(targets)}.`, reason, targets);
 }

@@ -1,6 +1,14 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
+// Phones keep one language's texts; a new version tells them to fetch the updated ones.
+const i18nVersion = createHash("sha256").update(readFileSync("src/lib/i18n-messages.ts")).digest("hex").slice(0, 12);
+// Kept in the environment because the config is loaded by several build processes, which must agree.
+process.env.WT_BUILD_ID ??= Date.now().toString(36);
+
 const nextConfig: NextConfig = {
+  env: { I18N_VERSION: i18nVersion, BUILD_ID: process.env.WT_BUILD_ID },
   turbopack: {
     rules: {
       "*.css": {

@@ -1,9 +1,13 @@
 /* Workout Tracker service worker.
  * - Precaches the app shell (every route's HTML plus the JS/CSS it references) so the app reopens offline.
  * - Never caches cross-origin requests (Supabase API/auth), so private data is not stored by the SW.
+ * - Registered as /sw.js?v=<build>, so every release installs a new one with its own cache. The
+ *   previous release's cache is kept for screens that are still open; older ones are deleted.
  */
-const VERSION = "v3";
-const CACHE = `wt-shell-${VERSION}`;
+const PREFIX = "wt-shell-";
+const CACHE = PREFIX + (new URL(self.location.href).searchParams.get("v") || "dev");
+/** How long a page may wait for the network before the saved copy is shown. */
+const PAGE_WAIT_MS = 2500;
 const ROUTES = [
   "/",
   "/plan",
@@ -20,6 +24,16 @@ const ROUTES = [
   "/settings",
   "/workout",
   "/login",
+  "/trainer",
+  "/trainer/checkin",
+  "/trainer/intake",
+  "/nutrition",
+  "/track",
+  "/track/photos",
+  "/messages",
+  "/clients",
+  "/clients/view",
+  "/clients/live",
 ];
 const STATIC = [
   "/manifest.webmanifest",
@@ -49,7 +63,9 @@ async function precache() {
   await Promise.all(
     [...STATIC, ...assets].map(async (url) => {
       try {
-        const res = await fetch(url, { credentials: "same-origin" });
+        // Built files never change under the same name: reuse what an earlier release already downloaded.
+        const known = url.startsWith("/_next/static/") && (await caches.match(url));
+        const res = known || (await fetch(url, { credentials: "same-origin" }));
         if (res.ok) await cache.put(url, res);
       } catch (_) {}
     }),
@@ -64,31 +80,43 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keys = await caches.keys();
-      await Promise.all(keys.filter((k) => k.startsWith("wt-shell-") && k !== CACHE).map((k) => caches.delete(k)));
+      // Oldest first. Keep the previous release for screens that are still open.
+      const old = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== CACHE);
+      await Promise.all(old.slice(0, -1).map((k) => caches.delete(k)));
       await self.clients.claim();
     })(),
   );
 });
 
-async function networkFirstPage(request) {
+async function networkFirstPage(event) {
+  const { request } = event;
   const cache = await caches.open(CACHE);
   const url = new URL(request.url);
-  try {
-    const res = await fetch(request);
-    if (res.ok && res.type === "basic") cache.put(url.pathname, res.clone());
+  const saved = (await cache.match(url.pathname)) || (await caches.match(url.pathname));
+  const network = fetch(request).then((res) => {
+    if (res.ok && res.type === "basic") event.waitUntil(cache.put(url.pathname, res.clone()));
     return res;
+  });
+  if (saved) {
+    event.waitUntil(network.catch(() => undefined));
+    // Bad reception in the gym: open from this phone instead of staring at a blank screen.
+    return Promise.race([network.catch(() => saved), new Promise((done) => setTimeout(() => done(saved), PAGE_WAIT_MS))]);
+  }
+  try {
+    return await network;
   } catch (_) {
-    return (await cache.match(url.pathname)) || (await cache.match("/")) || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+    return (await cache.match("/")) || new Response("Offline", { status: 503, headers: { "Content-Type": "text/plain" } });
   }
 }
 
 async function cacheFirst(request) {
-  const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
+  const hit = await caches.match(request);
   if (hit) return hit;
   const res = await fetch(request);
-  if (res.ok) cache.put(request, res.clone());
+  if (res.ok) {
+    const cache = await caches.open(CACHE);
+    cache.put(request, res.clone());
+  }
   return res;
 }
 
@@ -113,7 +141,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirstPage(request));
+    event.respondWith(networkFirstPage(event));
     return;
   }
   if (url.pathname.startsWith("/_next/static/")) {

@@ -27,6 +27,11 @@ export const IconMore = (p: P) => (
     <circle cx="19" cy="12" r="1" fill="currentColor" />
   </Svg>
 );
+export const IconSwap = (p: P) => (
+  <Svg {...p}>
+    <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+  </Svg>
+);
 export const IconChevronRight = (p: P) => (
   <Svg {...p}>
     <path d="m9 6 6 6-6 6" />
@@ -89,12 +94,6 @@ export const IconUsers = (p: P) => (
     <circle cx="9" cy="8" r="3.2" />
     <path d="M3 19.5c.6-3.2 3-5 6-5s5.4 1.8 6 5" />
     <path d="M15.5 5.2a3.2 3.2 0 0 1 0 5.8M17.5 14.8c1.8.6 3.1 2.2 3.5 4.7" />
-  </Svg>
-);
-export const IconTrophy = (p: P) => (
-  <Svg {...p}>
-    <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
-    <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" />
   </Svg>
 );
 export const IconFlame = (p: P) => (

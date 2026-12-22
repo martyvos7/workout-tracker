@@ -1,29 +1,48 @@
 "use client";
+import { languagePending, onLanguageReady, tr } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
+import { initTrainer, refreshChatThreads, useActiveClient, useChatThreads } from "@/lib/trainer";
+import { touchLastSeen } from "@/lib/friends";
 import { DailyNote } from "./DailyNote";
 import { SyncBadge } from "./SyncBadge";
-import { cx, Spinner } from "./ui";
+import { cx, EmptyState, LinkButton, Spinner } from "./ui";
 
 const tabs = [
-  { href: "/", label: "Today", icon: IconToday },
-  { href: "/plan", label: "Plan", icon: IconPlan },
-  { href: "/progress", label: "Progress", icon: IconChart },
-  { href: "/history", label: "History", icon: IconHistory },
-  { href: "/settings", label: "Settings", icon: IconSettings },
+  { href: "/", label: tr`Today`, icon: IconToday },
+  { href: "/plan", label: tr`Plan`, icon: IconPlan },
+  { href: "/progress", label: tr`Progress`, icon: IconChart },
+  { href: "/history", label: tr`History`, icon: IconHistory },
+  { href: "/settings", label: tr`Settings`, icon: IconSettings },
 ];
+
+// Trainer mode: Clients replaces Today; Plan, Progress and History show the picked client.
+// Clients with a trainer get a Trainer tab (messages for now; later form videos, nutrition).
+const clientTabs = [...tabs.slice(0, 4), { href: "/trainer", label: tr`Trainer`, icon: IconTrainer }, tabs[4]];
+const trainerTabs = [{ href: "/clients", label: tr`Clients`, icon: IconClients }, { href: "/messages", label: tr`Messages`, icon: IconMessages }, ...tabs.slice(1)];
+/** Screens that show the picked client's data in Trainer mode. */
+export const CLIENT_SCOPED = ["/plan", "/exercises", "/progress", "/history"];
+const isScoped = (path: string) => CLIENT_SCOPED.some((p) => path === p || path.startsWith(`${p}/`));
 
 // TEMPORARY (martyn, tester lockdown): tabs listed here show greyed out and can't be tapped.
 // Set to [] to unlock everything again.
 const LOCKED_TABS: string[] = [];
 
-const PUBLIC = ["/login"];
+const PUBLIC = ["/login", "/join"];
 const BARE = ["/preview"];
 
+const noSubscribe = () => () => {};
+
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { loading, user, configured } = useAuth();
+  const { loading, user, configured, profile } = useAuth();
+  const trainerMode = !!profile?.is_trainer && !!profile?.trainer_mode;
+  const client = useActiveClient();
+  const threads = useChatThreads();
+  const hasTrainer = !trainerMode && !!threads?.some((t) => t.role === "trainer");
+  const navTabs = trainerMode ? trainerTabs : hasTrainer ? clientTabs : tabs;
   const pathname = usePathname();
   const router = useRouter();
   const isPublic = PUBLIC.includes(pathname);
@@ -34,28 +53,80 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!loading && configured && !user && !isPublic && !BARE.includes(pathname)) router.replace("/login");
   }, [loading, user, isPublic, router, configured, pathname]);
 
+  // Before children fetch (their effects run after this), so reads go to the right account.
+  useLayoutEffect(() => {
+    initTrainer(user?.id ?? null, trainerMode);
+  }, [user?.id, trainerMode]);
+
+  // Trainer mode has no Today or own workouts; Personal mode has no Clients.
+  const offMode = trainerMode ? pathname === "/" || pathname.startsWith("/workout") : pathname.startsWith("/clients");
+  useEffect(() => {
+    if (user && profile && offMode) router.replace(trainerMode ? "/clients" : "/");
+  }, [user, profile, offMode, trainerMode, router]);
+  // "Last seen" for friends: ping while the app is open and in the foreground.
+  const userId = user?.id;
+  useEffect(() => {
+    void refreshChatThreads();
+  }, [userId]);
+  useEffect(() => {
+    if (!userId) return;
+    const ping = () => {
+      if (document.visibilityState === "visible") touchLastSeen().catch(() => {});
+    };
+    ping();
+    const iv = setInterval(ping, 60_000);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [userId]);
+
+  // The server only knows English, so text waits for the browser, which knows the chosen language.
+  const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const waitingForLanguage = useSyncExternalStore(onLanguageReady, languagePending, () => false);
+  if (!inBrowser || waitingForLanguage) return <div className="min-h-dvh" />;
+
   if (!configured) {
     return (
       <main className="mx-auto max-w-lg p-6">
-        <h1 className="mb-2 text-2xl font-bold">Setup needed</h1>
+        <h1 className="mb-2 text-2xl font-bold">{tr`Setup needed`}</h1>
         <p className="text-muted">
-          Set <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (see README) and rebuild.
+          {trx`Set ${<code>NEXT_PUBLIC_SUPABASE_URL</code>} and ${<code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code>} (see README) and rebuild.`}
         </p>
       </main>
     );
   }
   if (isPublic || BARE.includes(pathname)) return <>{children}</>;
   if (loading || !user) return <Spinner />;
+  if (offMode) return <Spinner />;
+  const pickClient = trainerMode && !client && isScoped(pathname);
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
-      <main className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>{children}</main>
+      <main key={trainerMode ? `client:${client?.id ?? ""}` : "own"} className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>
+        {pickClient ? (
+          <div className="pt-safe pt-16">
+            <EmptyState
+              title={tr`Pick a client first`}
+              body={tr`In Trainer mode, Plan, Progress and History show the client you pick.`}
+              action={
+                <LinkButton href="/clients" variant="primary">
+                  {tr`Choose a client`}
+                </LinkButton>
+              }
+            />
+          </div>
+        ) : (
+          children
+        )}
+      </main>
       <DailyNote />
       {!isWorkout && !isChat && <SyncBadge />}
       {!isWorkout && !isChat && (
-        <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
-          <ul className="mx-auto grid max-w-2xl grid-cols-5">
-            {tabs.map((t) => {
+        <nav aria-label={tr`Main`} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
+          <ul className={cx("mx-auto grid max-w-2xl", navTabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
+            {navTabs.map((t) => {
               const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
               if (LOCKED_TABS.includes(t.href)) {
                 return (
@@ -72,9 +143,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={t.href}
                     aria-current={active ? "page" : undefined}
-                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
+                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 font-medium", navTabs.length === 6 && t.label.length > 10 ? "text-[9px]" : "text-[10.5px]", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
                   >
-                    <t.icon />
+                    <span className="relative">
+                      <t.icon />
+                      {(t.href === "/messages" || t.href === "/trainer") && <UnreadDot threads={threads} />}
+                    </span>
                     {t.label}
                   </Link>
                 </li>
@@ -92,6 +166,35 @@ function IconToday() {
   return (
     <svg {...svg}>
       <path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11" />
+    </svg>
+  );
+}
+/** Unread messages badge on the trainer's Messages tab. */
+function UnreadDot({ threads }: { threads: ReturnType<typeof useChatThreads> }) {
+  const n = (threads ?? []).reduce((a, t) => a + t.unread, 0);
+  if (!n) return null;
+  return <span className="num absolute -right-2.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9px] font-bold leading-none text-accent-ink">{n}</span>;
+}
+function IconTrainer() {
+  return (
+    <svg {...svg}>
+      <circle cx="12" cy="7" r="3.5" />
+      <path d="M5 20.5c.7-4 3.5-6.5 7-6.5s6.3 2.5 7 6.5M8.5 14.8 12 18l3.5-3.2" />
+    </svg>
+  );
+}
+function IconMessages() {
+  return (
+    <svg {...svg}>
+      <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z" />
+    </svg>
+  );
+}
+function IconClients() {
+  return (
+    <svg {...svg}>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2" />
     </svg>
   );
 }

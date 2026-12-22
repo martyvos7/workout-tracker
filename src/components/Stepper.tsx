@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { tr } from "@/lib/i18n";
+import { useEffect, useRef, useState } from "react";
 import { cx } from "./ui";
 
 /**
@@ -41,6 +42,7 @@ export function Stepper({
   };
   const [text, setText] = useState(fmt(value));
   const [focused, setFocused] = useState(false);
+  const atFocus = useRef("");
   useEffect(() => {
     if (!focused) setText(fmt(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,11 +73,13 @@ export function Stepper({
       value={text}
       onFocus={(e) => {
         setFocused(true);
+        atFocus.current = text;
         e.currentTarget.select();
       }}
       onBlur={(e) => {
         setFocused(false);
-        commit(e.currentTarget.value);
+        // Nothing typed: keep the value, which someone else (trainer or client) may have changed meanwhile.
+        if (e.currentTarget.value !== atFocus.current) commit(e.currentTarget.value);
       }}
       onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
       onChange={(e) => setText(e.target.value)}
@@ -95,14 +99,14 @@ export function Stepper({
           done ? "border-transparent bg-transparent" : active ? "border-accent bg-accent/[0.06] shadow-[0_0_0_3px_rgba(239,35,60,0.18)]" : "border-line bg-surface-2",
         )}
       >
-        <button type="button" aria-label={`Decrease ${label}`} disabled={disabled} onClick={() => bump(-1)} className={cx(btn, "w-7 text-lg", done && "opacity-40")}>
+        <button type="button" aria-label={tr`Decrease ${label}`} disabled={disabled} onClick={() => bump(-1)} className={cx(btn, "w-7 text-lg", done && "opacity-40")}>
           −
         </button>
         <label className="flex min-w-0 flex-1 items-center justify-center">
           <span className="sr-only">{label}</span>
           {input}
         </label>
-        <button type="button" aria-label={`Increase ${label}`} disabled={disabled} onClick={() => bump(1)} className={cx(btn, "w-7 text-lg", done && "opacity-40")}>
+        <button type="button" aria-label={tr`Increase ${label}`} disabled={disabled} onClick={() => bump(1)} className={cx(btn, "w-7 text-lg", done && "opacity-40")}>
           +
         </button>
       </div>
@@ -116,7 +120,7 @@ export function Stepper({
         done ? "border-accent/40 bg-accent/10" : active ? "border-accent" : "border-line bg-surface-2",
       )}
     >
-      <button type="button" aria-label={`Decrease ${label}`} disabled={disabled} onClick={() => bump(-1)} className={cx(btn, "w-11 text-2xl")}>
+      <button type="button" aria-label={tr`Decrease ${label}`} disabled={disabled} onClick={() => bump(-1)} className={cx(btn, "w-11 text-2xl")}>
         −
       </button>
       <label className="flex min-w-0 flex-1 flex-col items-center justify-center py-1">
@@ -124,7 +128,7 @@ export function Stepper({
         {input}
         {suffix && <span className="label text-[10px]">{suffix}</span>}
       </label>
-      <button type="button" aria-label={`Increase ${label}`} disabled={disabled} onClick={() => bump(1)} className={cx(btn, "w-11 text-2xl")}>
+      <button type="button" aria-label={tr`Increase ${label}`} disabled={disabled} onClick={() => bump(1)} className={cx(btn, "w-11 text-2xl")}>
         +
       </button>
     </div>

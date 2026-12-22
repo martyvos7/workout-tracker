@@ -2,6 +2,7 @@
  * Warm-up sets for big compound lifts, ramped up to today's working weight.
  * Pure logic (no React), so it is unit-tested.
  */
+import { tr } from "./i18n.ts";
 
 export interface WarmupExercise {
   movement_type: string;
@@ -73,21 +74,21 @@ export function warmupPlan(opts: {
   // No working weight yet (first time on this lift): a safe starter ramp.
   if (!(w > 0)) {
     return exercise.equipment === "barbell"
-      ? { sets: [{ weight_kg: 20, reps: 10 }], note: "Empty bar first. Then add weight in small jumps until it feels moderate, and set that as your working weight." }
-      : { sets: [], note: "Start light for 10–12 easy reps, then one medium set of 5. Set your working weight and warm-ups will fill in." };
+      ? { sets: [{ weight_kg: 20, reps: 10 }], note: tr`Empty bar first. Then add weight in small jumps until it feels moderate, and set that as your working weight.` }
+      : { sets: [], note: tr`Start light for 10–12 easy reps, then one medium set of 5. Set your working weight and warm-ups will fill in.` };
   }
 
   let n = countFor(w, lower);
   // Respect how this person actually warms up, within reason.
   // If they usually do more warm-ups than this, match it (never fewer than the load needs).
-  let note = "Ramped to today's working weight.";
+  let note = tr`Ramped to today's working weight.`;
   if (lastWarmupCount && lastWarmupCount > n) {
     n = Math.min(5, lastWarmupCount);
-    note = "Ramped to today's working weight, with as many sets as you did last time.";
+    note = tr`Ramped to today's working weight, with as many sets as you did last time.`;
   }
   if (alreadyWarm) {
     n = Math.max(1, n - 2);
-    note = "Muscles already warm from earlier lifts, so just a quick feeler.";
+    note = tr`Muscles already warm from earlier lifts, so just a quick feeler.`;
   }
 
   const round = (kg: number) => Math.max(min, Math.round(kg / step) * step);

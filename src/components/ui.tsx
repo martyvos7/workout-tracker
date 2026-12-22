@@ -1,7 +1,10 @@
 "use client";
+import { language, tr, trText } from "@/lib/i18n";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { useActiveClient } from "@/lib/trainer";
 import { displayLogin } from "@/lib/username";
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -44,22 +47,41 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 }
 
 export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode; back?: string }) {
+  // Other languages run longer than English: give the title the logo's space next to buttons, and long titles two lines.
+  const translated = language() !== "en";
   return (
     <header className="pt-safe sticky top-0 z-20 -mx-4 mb-5 bg-bg px-4">
+      <ClientStrip />
       <div className="flex min-h-16 items-center gap-2 pb-2 pt-3">
         {back && (
-          <Link href={back} aria-label="Back" className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2">
+          <Link href={back} aria-label={tr`Back`} className="-ml-2 grid size-11 place-items-center rounded-full text-2xl text-muted hover:bg-surface-2">
             ‹
           </Link>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[28px] font-bold leading-tight tracking-[-0.02em]">{title}</h1>
+          <h1 className={cx("font-bold leading-tight tracking-[-0.02em]", translated && title.length > 14 ? "line-clamp-2 text-[20px]" : "truncate text-[28px]")}>{title}</h1>
           {subtitle && <div className="truncate text-[13px] text-muted">{subtitle}</div>}
         </div>
         {action}
-        {!back && <Logo className="ml-1" />}
+        {!back && !(translated && action) && <Logo className="ml-1" />}
       </div>
     </header>
+  );
+}
+
+/** Trainer mode: whose data this screen shows, with a way back to the client list. */
+function ClientStrip() {
+  const { profile } = useAuth();
+  const client = useActiveClient();
+  const path = usePathname();
+  const scoped = ["/plan", "/exercises", "/progress", "/history"].some((p) => path === p || path.startsWith(`${p}/`));
+  if (!profile?.is_trainer || !profile?.trainer_mode || !client || !scoped) return null;
+  return (
+    <Link href={`/clients/view?id=${client.id}`} className="-mx-4 flex items-center gap-2 border-b border-accent/30 bg-accent/10 px-4 py-2 text-[13px]">
+      <span className="label !text-accent">{tr`Client`}</span>
+      <span className="min-w-0 flex-1 truncate font-semibold text-ink">{client.username}</span>
+      <span className="text-muted">{tr`Switch ›`}</span>
+    </Link>
   );
 }
 
@@ -97,7 +119,7 @@ export function BrandWord() {
   );
 }
 
-export function Spinner({ label = "Loading" }: { label?: string }) {
+export function Spinner({ label = tr`Loading` }: { label?: string }) {
   return (
     <div role="status" className="flex items-center justify-center gap-3 py-12 text-muted">
       <span className="size-5 animate-spin rounded-full border-2 border-line border-t-accent" aria-hidden />
@@ -120,11 +142,11 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   const msg = (error as { message?: string })?.message ?? String(error);
   return (
     <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-danger/30 bg-danger/10 px-6 py-8 text-center">
-      <p className="font-semibold text-danger">Something went wrong</p>
-      <p className="text-sm text-muted">{msg}</p>
+      <p className="font-semibold text-danger">{tr`Something went wrong`}</p>
+      <p className="text-sm text-muted">{trText(msg)}</p>
       {onRetry && (
         <Button size="sm" onClick={onRetry}>
-          Try again
+          {tr`Try again`}
         </Button>
       )}
     </div>
@@ -133,7 +155,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function StaleBanner({ show }: { show: boolean }) {
   if (!show) return null;
-  return <div className="mb-3 rounded-2xl bg-warn/15 px-4 py-2 text-sm text-warn">Offline: showing your last saved copy.</div>;
+  return <div className="mb-3 rounded-2xl bg-warn/15 px-4 py-2 text-sm text-warn">{tr`Offline: showing your last saved copy.`}</div>;
 }
 
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
@@ -210,7 +232,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   const sheetStyle: React.CSSProperties = vv ? (vv.keyboard ? { height: vv.height - 8, maxHeight: vv.height - 8 } : { maxHeight: vv.height * 0.88 }) : {};
   return (
     <div className="fixed inset-x-0 top-0 bottom-0 z-50 flex items-end justify-center" style={overlayStyle}>
-      <button aria-label="Close" className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <button aria-label={tr`Close`} className="absolute inset-0 bg-black/60" onClick={onClose} />
       <div
         ref={ref}
         tabIndex={-1}
@@ -223,7 +245,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" aria-hidden />
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-xl font-bold">{title}</h2>
-          <button onClick={onClose} className="grid size-11 place-items-center rounded-full text-xl text-muted hover:bg-surface-2" aria-label="Close">
+          <button onClick={onClose} className="grid size-11 place-items-center rounded-full text-xl text-muted hover:bg-surface-2" aria-label={tr`Close`}>
             ✕
           </button>
         </div>
@@ -234,7 +256,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 }
 
 /** Two-step inline confirm for destructive actions (no browser dialogs). */
-export function ConfirmButton({ label, confirmLabel = "Tap again to confirm", onConfirm, className, size = "md" }: { label: string; confirmLabel?: string; onConfirm: () => void; className?: string; size?: "sm" | "md" | "lg" }) {
+export function ConfirmButton({ label, confirmLabel = tr`Tap again to confirm`, onConfirm, className, size = "md" }: { label: string; confirmLabel?: string; onConfirm: () => void; className?: string; size?: "sm" | "md" | "lg" }) {
   const [armed, setArmed] = useStateTimeout();
   return (
     <Button variant="danger" size={size} className={className} onClick={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}>
@@ -257,7 +279,7 @@ function useStateTimeout(): [boolean, (v: boolean) => void] {
 export function PrBadge({ count, className }: { count?: number; className?: string }) {
   return (
     <span className={cx("inline-flex shrink-0 items-center rounded-md bg-accent/15 px-1.5 py-0.5 text-[10.5px] font-bold uppercase leading-none tracking-[0.08em] text-accent", className)}>
-      {count && count > 1 ? `${count} new PRs` : "New PR"}
+      {count && count > 1 ? tr`${count} new PRs` : tr`New PR`}
     </span>
   );
 }

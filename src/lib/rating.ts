@@ -6,6 +6,8 @@
  * Skipped exercises score 0. The session score is the average, graded harshly.
  * Cardio (time-based bouts, no weight/reps) has no targets or progress semantics and is ignored.
  */
+import { tr } from "./i18n.ts";
+import { freshEquivalent } from "./prefatigue.ts";
 
 export interface RateSet {
   weight_kg: number;
@@ -28,6 +30,8 @@ export interface RateExercise {
   cardio?: boolean;
   /** Marked "felt hard" while logging (used by deload advice). */
   felt_hard?: boolean | null;
+  /** Extra fatigue from doing it out of order; progress is judged as if fresh. */
+  fatigue_pct?: number | null;
 }
 
 export interface RateSession {
@@ -79,12 +83,12 @@ export function isCardioExercise(ex: RateExercise): boolean {
 }
 
 export function gradeFor(score: number): { grade: Grade; label: string } {
-  if (score >= 94) return { grade: "S", label: "Beast mode" };
-  if (score >= 84) return { grade: "A", label: "Strong" };
-  if (score >= 70) return { grade: "B", label: "Solid" };
-  if (score >= 56) return { grade: "C", label: "Average" };
-  if (score >= 40) return { grade: "D", label: "Under par" };
-  return { grade: "F", label: "Off day" };
+  if (score >= 94) return { grade: "S", label: tr`Beast mode` };
+  if (score >= 84) return { grade: "A", label: tr`Strong` };
+  if (score >= 70) return { grade: "B", label: tr`Solid` };
+  if (score >= 56) return { grade: "C", label: tr`Average` };
+  if (score >= 40) return { grade: "D", label: tr`Under par` };
+  return { grade: "F", label: tr`Off day` };
 }
 
 function targetScore(ex: RateExercise, done: RateSet[]): { pts: number; hit: number; total: number } {
@@ -137,6 +141,12 @@ function progressScore(done: RateSet[], prev: RateSet[] | undefined): { pts: num
   return { pts: 0, trend: "down" };
 }
 
+function freshDone(done: RateSet[], pct: number | null | undefined): RateSet[] {
+  if (!pct) return done;
+  const eq = freshEquivalent(done, pct);
+  return done.map((s, i) => ({ ...s, reps: eq[i].reps }));
+}
+
 /** Rates every completed session, comparing each exercise with its previous appearance. */
 export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
   const out = new Map<string, Rating>();
@@ -156,9 +166,11 @@ export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
         continue;
       }
       const tg = targetScore(ex, done);
-      const pr = progressScore(done, (s.workout_day_id && last.get(`${s.workout_day_id}:${ex.exercise_id}`)) || last.get(ex.exercise_id));
+      // Targets were already lowered for pre-fatigue; "vs last time" compares fresh-equivalents.
+      const fresh = freshDone(done, ex.fatigue_pct);
+      const pr = progressScore(fresh, (s.workout_day_id && last.get(`${s.workout_day_id}:${ex.exercise_id}`)) || last.get(ex.exercise_id));
       rated.push({ exercise_id: ex.exercise_id, score: Math.round(tg.pts + pr.pts), targetHit: tg.hit, targetTotal: tg.total, trend: pr.trend, skipped: false });
-      seen.push([ex.exercise_id, done]);
+      seen.push([ex.exercise_id, fresh]);
     }
     seen.forEach(([id, d]) => {
       last.set(id, d);

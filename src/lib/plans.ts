@@ -1,10 +1,12 @@
 "use client";
 /** Plan editing writes go straight to Supabase (online); errors are surfaced in the UI. */
+import { tr } from "./i18n.ts";
 import { z } from "zod";
+import { ownerId } from "./data";
 import { sb } from "./supabase";
 import type { PlannedExercise, Profile, Exercise, WorkoutDay } from "./types";
 
-export const nameSchema = z.string().trim().min(1, "Name is required").max(80, "Keep it under 80 characters");
+export const nameSchema = z.string().trim().min(1, tr`Name is required`).max(80, tr`Keep it under 80 characters`);
 
 export const prescriptionSchema = z
   .object({
@@ -15,10 +17,10 @@ export const prescriptionSchema = z
     increment_kg: z.number().positive().max(50),
     rest_seconds: z.number().int().min(0).max(1800),
   })
-  .refine((p) => p.min_reps <= p.max_reps, { message: "Min reps must be ≤ max reps", path: ["min_reps"] });
+  .refine((p) => p.min_reps <= p.max_reps, { message: tr`Min reps must be ≤ max reps`, path: ["min_reps"] });
 
 export const exerciseSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(120),
+  name: z.string().trim().min(1, tr`Name is required`).max(120),
   muscle_groups: z.array(z.string().trim().min(1).max(40)).max(10),
   equipment: z.string().trim().min(1).max(40),
   movement_type: z.enum(["compound", "isolation", "other"]),
@@ -57,7 +59,7 @@ export async function deleteDay(id: string) {
 }
 
 export async function duplicateDay(userId: string, day: WorkoutDay, planned: PlannedExercise[], sortOrder: number) {
-  const copy = await createDay(userId, day.split_id, `${day.name} (copy)`.slice(0, 80), sortOrder);
+  const copy = await createDay(userId, day.split_id, tr`${day.name} (copy)`.slice(0, 80), sortOrder);
   if (planned.length) {
     must(
       await sb()
@@ -68,6 +70,9 @@ export async function duplicateDay(userId: string, day: WorkoutDay, planned: Pla
   }
   return copy;
 }
+
+/** Sort order for a new last row. Not the number of rows: after a delete that number can be taken. */
+export const nextOrder = (rows: { sort_order: number }[]) => rows.reduce((m, r) => Math.max(m, r.sort_order + 1), 0);
 
 /** Persist a new order for rows of a table, only touching those that changed. */
 export async function reorder(table: "training_splits" | "workout_days" | "planned_exercises", rows: { id: string; sort_order: number }[]) {
@@ -95,6 +100,23 @@ export async function addPlanned(userId: string, dayId: string, ex: Exercise, pr
       .single(),
   ) as PlannedExercise;
 }
+/**
+ * Swap the exercise in a plan slot for another, in one step: same position, sets and rep range.
+ * The weight step follows the new exercise; cardio slots are a single entry.
+ */
+export async function replacePlanned(p: PlannedExercise, ex: Exercise, profile: Profile, wasCardio = false) {
+  must(
+    await sb()
+      .from("planned_exercises")
+      .update({
+        exercise_id: ex.id,
+        increment_kg: ex.default_increment_kg ?? profile.default_increment_kg,
+        target_sets: ex.cardio_metrics != null ? 1 : wasCardio ? profile.default_target_sets : p.target_sets,
+      })
+      .eq("id", p.id)
+      .select(),
+  );
+}
 export async function updatePlanned(id: string, patch: Partial<PlannedExercise>) {
   must(await sb().from("planned_exercises").update(patch).eq("id", id).select());
 }
@@ -114,8 +136,8 @@ export async function saveExercise(userId: string, id: string | null, values: z.
  */
 export async function removeExercise(id: string): Promise<"deleted" | "archived"> {
   const [{ count: a }, { count: b }] = await Promise.all([
-    sb().from("planned_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id),
-    sb().from("session_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id),
+    sb().from("planned_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id).eq("user_id", ownerId()),
+    sb().from("session_exercises").select("id", { count: "exact", head: true }).eq("exercise_id", id).eq("user_id", ownerId()),
   ]);
   if ((a ?? 0) + (b ?? 0) > 0) {
     must(await sb().from("exercises").update({ archived_at: new Date().toISOString() }).eq("id", id).select());

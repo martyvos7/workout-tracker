@@ -1,4 +1,6 @@
 "use client";
+import { tr, trExercise } from "@/lib/i18n";
+import { trx } from "@/lib/i18n-jsx";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -19,7 +21,7 @@ export default function FriendViewPage() {
 function FriendView() {
   const params = useSearchParams();
   const id = params.get("id");
-  const username = params.get("u") || "Friend";
+  const username = params.get("u") || tr`Friend`;
   const { user } = useAuth();
   const avatars = useFriendAvatars();
   const [tab, setTab] = useState<"workouts" | "plan">(params.get("tab") === "plan" ? "plan" : "workouts");
@@ -47,16 +49,16 @@ function FriendView() {
 
   return (
     <>
-      <PageHeader title={username} subtitle={tab === "plan" ? "Plan" : "Workouts"} back="/friends" action={id ? <Avatar src={avatars[id]} name={username} size={44} /> : undefined} />
+      <PageHeader title={username} subtitle={tab === "plan" ? tr`Plan` : tr`Workouts`} back="/friends" action={id ? <Avatar src={avatars[id]} name={username} size={44} /> : undefined} />
       {live && <LiveCard live={live} />}
       <div className="mb-6">
         <Segmented
-          label="Show"
+          label={tr`Show`}
           value={tab}
           onChange={setTab}
           options={[
-            { value: "workouts", label: "Workouts" },
-            { value: "plan", label: "Plan" },
+            { value: "workouts", label: tr`Workouts` },
+            { value: "plan", label: tr`Plan` },
           ]}
         />
       </div>
@@ -67,7 +69,7 @@ function FriendView() {
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data || data.length === 0 ? (
-        <EmptyState title="No workouts yet" body={`Finished workouts from ${username} show up here.`} />
+        <EmptyState title={tr`No workouts yet`} body={tr`Finished workouts from ${username} show up here.`} />
       ) : (
         <ul className="flex flex-col gap-8">
           {data.map((w) => (
@@ -86,7 +88,7 @@ function FriendView() {
                   {w.exercises.map((e, i) => (
                     <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line">
                       <span className="flex min-w-0 items-center gap-2">
-                        <span className="min-w-0 truncate text-[15px] font-medium">{e.name}</span>
+                        <span className="min-w-0 truncate text-[15px] font-medium">{trExercise(e.name)}</span>
                         {e.pr && <PrBadge />}
                       </span>
                       <span className="num shrink-0 text-[13px] text-dim">
@@ -96,7 +98,7 @@ function FriendView() {
                           </>
                         ) : (
                           <>
-                            <span className="font-semibold text-muted">{e.reps.join(" · ")}</span> reps
+                            {trx`${<span className="font-semibold text-muted">{e.reps.join(" · ")}</span>} reps`}
                           </>
                         )}
                       </span>
@@ -118,7 +120,7 @@ function PlanView({ id, username }: { id: string; username: string }) {
   if (loading && !data) return <Spinner />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const plans = (data ?? []).filter((p: FriendPlan) => p.days.length > 0);
-  if (!plans.length) return <EmptyState title="No plan yet" body={`${username} hasn't set up a plan.`} />;
+  if (!plans.length) return <EmptyState title={tr`No plan yet`} body={tr`${username} hasn't set up a plan.`} />;
   return (
     <div className="flex flex-col gap-9">
       {plans.map((p, pi) => (
@@ -130,17 +132,17 @@ function PlanView({ id, username }: { id: string; username: string }) {
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="truncate text-[20px] font-bold tracking-[-0.02em]">{d.name}</p>
                   <p className="num shrink-0 text-[13px] text-dim">
-                    {d.exercises.length} exercise{d.exercises.length === 1 ? "" : "s"}
+                    {d.exercises.length === 1 ? tr`${d.exercises.length} exercise` : tr`${d.exercises.length} exercises`}
                   </p>
                 </div>
                 {d.exercises.length > 0 ? (
                   <ul className="mt-3 border-t border-line">
                     {d.exercises.map((e, i) => (
                       <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line">
-                        <span className="min-w-0 truncate text-[15px] font-medium">{e.name}</span>
+                        <span className="min-w-0 truncate text-[15px] font-medium">{trExercise(e.name)}</span>
                         <span className="num shrink-0 text-[13px] text-dim">
                           {e.cardio ? (
-                            "Cardio"
+                            tr`Cardio`
                           ) : (
                             <>
                               <span className="font-semibold text-muted">{e.sets}</span> × {e.min_reps === e.max_reps ? e.min_reps : `${e.min_reps}–${e.max_reps}`}
@@ -151,7 +153,7 @@ function PlanView({ id, username }: { id: string; username: string }) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-[13px] text-dim">No exercises yet</p>
+                  <p className="mt-2 text-[13px] text-dim">{tr`No exercises yet`}</p>
                 )}
               </div>
             ))}
@@ -171,14 +173,13 @@ function LiveCard({ live }: { live: LiveWorkout }) {
     <section className="mb-8 rounded-2xl border border-accent/40 bg-accent/[0.06] p-4" aria-live="polite">
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-accent">
-          <span className="relative flex size-2">
+          {trx`${<span className="relative flex size-2">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
             <span className="relative inline-flex size-2 rounded-full bg-accent" />
-          </span>
-          Live now
+          </span>}Live now`}
         </p>
         <p className="num text-[13px] text-dim">
-          <span className="font-semibold text-muted">{done}</span>/{total} sets
+          {trx`${<span className="font-semibold text-muted">{done}</span>}/${total} sets`}
         </p>
       </div>
       <p className="mt-1 truncate text-[22px] font-bold tracking-[-0.02em]">{live.name}</p>
@@ -188,7 +189,7 @@ function LiveCard({ live }: { live: LiveWorkout }) {
             <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-line last:border-b-0">
               <span className={`min-w-0 truncate text-[15px] ${i === current ? "font-bold text-ink" : e.skipped ? "text-dim line-through" : "font-medium"}`}>
                 {i === current && <span className="mr-1.5 text-accent">▸</span>}
-                {e.name}
+                {trExercise(e.name)}
               </span>
               <span className="num shrink-0 text-[13px] text-dim">
                 {e.minutes != null ? (
@@ -201,7 +202,7 @@ function LiveCard({ live }: { live: LiveWorkout }) {
                   )
                 ) : e.reps.length ? (
                   <>
-                    <span className="font-semibold text-muted">{e.reps.join(" · ")}</span> reps
+                    {trx`${<span className="font-semibold text-muted">{e.reps.join(" · ")}</span>} reps`}
                   </>
                 ) : (
                   `0/${e.target_sets}`
@@ -211,7 +212,7 @@ function LiveCard({ live }: { live: LiveWorkout }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-[13px] text-dim">Just started.</p>
+        <p className="mt-2 text-[13px] text-dim">{tr`Just started.`}</p>
       )}
     </section>
   );

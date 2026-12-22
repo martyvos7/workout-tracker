@@ -3,11 +3,13 @@
  * Active workout state. The full session lives in IndexedDB and every change is
  * persisted locally first, then queued for the server via the outbox.
  */
-import { cacheGet, cacheSet, sessionDel, sessionGet, sessionSet } from "./localdb";
+import { cacheGet, cacheSet, sessionDel, sessionGet, sessionKeys, sessionSet } from "./localdb";
 import { fetchHistory, fetchSessionDetail } from "./data";
 import { deloadPrescription, deloadSets } from "./deload";
+import { assessFatigue, fatigueUnits, fatiguedTargets, type FatigueInfo } from "./prefatigue";
 import { recommend, type HistoryEntry } from "./recommend";
-import { enqueue } from "./sync";
+import { sb } from "./supabase";
+import { enqueue, enqueueAll, pendingIdsFor } from "./sync";
 import type { Exercise, PlannedExercise, Prescription, Profile, SessionExercise, SetRow, WorkoutSession } from "./types";
 import { fmtWeight } from "./units";
 import { uid } from "./uid";
@@ -23,6 +25,8 @@ export interface LocalSession {
   session: WorkoutSession;
   items: LocalItem[];
   currentIndex: number;
+  /** Last trainer edit applied here, saved with the sets so none is applied twice. */
+  liveEditId?: number;
 }
 
 const key = (userId: string, id: string) => `${userId}:session:${id}`;
@@ -196,13 +200,81 @@ export async function startSession(opts: {
   const items = opts.planned
     .filter((p) => byId.has(p.exercise_id))
     .map((p, i) => buildItem({ sessionId, userId: opts.userId, exercise: byId.get(p.exercise_id)!, planned: p, profile: opts.profile, history: history[p.exercise_id] ?? [], sortOrder: i, deload: opts.deload }));
+  setFatigueBaselines(items);
   const local: LocalSession = { session, items, currentIndex: 0 };
   await saveLocal(opts.userId, local);
   await setActiveId(opts.userId, sessionId);
-  await enqueue("workout_sessions", "upsert", sessionId, { ...session });
-  for (const it of items) await enqueue("session_exercises", "upsert", it.se.id, { ...it.se });
+  await enqueueAll([
+    { table: "workout_sessions", kind: "upsert", id: sessionId, row: { ...session } },
+    ...items.map((it) => ({ table: "session_exercises" as const, kind: "upsert" as const, id: it.se.id, row: { ...it.se } })),
+  ]);
   // Prefilled set rows are only written once the user completes them (keeps history clean).
   return sessionId;
+}
+
+/**
+ * Pre-fatigue baseline: the overlapping work that normally comes before each exercise in the plan
+ * order (all earlier planned sets done). Doing more than that first lowers today's targets.
+ */
+export function setFatigueBaselines(items: LocalItem[], only?: LocalItem) {
+  items.forEach((it, i) => {
+    if (only && it !== only) return;
+    const rec = it.se.recommendation_snapshot;
+    if (!rec || isCardio(it.exercise)) return;
+    const before = items.slice(0, i).filter((o) => !isCardio(o.exercise)).map((o) => ({ name: o.exercise.name, muscle_groups: o.exercise.muscle_groups, sets: o.se.target_sets }));
+    rec.fatigue_baseline = Math.round(fatigueUnits(it.exercise.muscle_groups, before) * 100) / 100;
+  });
+}
+
+/**
+ * Pre-fatigue for the exercise at idx, or null when it doesn't apply (cardio, deload, manual,
+ * already started). Compares the overlapping sets already logged today with the plan baseline.
+ */
+export function fatigueFor(local: LocalSession, idx: number): FatigueInfo | null {
+  const it = local.items[idx];
+  const rec = it?.se.recommendation_snapshot;
+  if (!it || !rec || local.session.is_deload || isCardio(it.exercise) || rec.state === "manual" || rec.state === "deload") return null;
+  if (it.sets.some((x) => x.is_completed && x.set_type === "working")) return null;
+  const done = local.items
+    .filter((o) => o !== it && !isCardio(o.exercise))
+    .map((o) => ({ name: o.exercise.name, muscle_groups: o.exercise.muscle_groups, sets: o.sets.filter((x) => x.is_completed && x.set_type === "working").length }))
+    .filter((o) => o.sets > 0);
+  let baseline = rec.fatigue_baseline;
+  if (baseline === undefined) {
+    // Workouts started before baselines existed: use the current list order.
+    const before = local.items.slice(0, idx).filter((o) => !isCardio(o.exercise)).map((o) => ({ name: o.exercise.name, muscle_groups: o.exercise.muscle_groups, sets: o.se.target_sets }));
+    baseline = fatigueUnits(it.exercise.muscle_groups, before);
+  }
+  return assessFatigue(it.exercise.muscle_groups, done, baseline);
+}
+
+/**
+ * Store the fatigue on the item and swap its targets (and untouched pre-filled sets) between the
+ * fresh targets and the fatigue-adjusted ones. Returns false when nothing changed.
+ */
+export function applyFatigue(it: LocalItem, info: FatigueInfo): boolean {
+  const rec = it.se.recommendation_snapshot;
+  if (!rec) return false;
+  const prev = rec.fatigue;
+  if (prev && prev.pct === info.pct && prev.units === info.units && prev.baseline === info.baseline && !!prev.off === !!info.off) return false;
+  const fresh = rec.fresh_targets ?? rec.targets;
+  const old = rec.targets;
+  const next = info.off || !info.pct ? fresh.map((t) => ({ ...t })) : fatiguedTargets(fresh, info.pct, it.se);
+  rec.fresh_targets = fresh;
+  rec.targets = next;
+  rec.fatigue = { ...info, off: info.off || undefined };
+  const rows = it.sets.filter((x) => x.set_type === "working");
+  rows.forEach((row, j) => {
+    const o = old[j] ?? old[old.length - 1];
+    const n = next[j] ?? next[next.length - 1];
+    if (!o || !n || row.is_completed || row.completed_at) return;
+    // Only pre-filled numbers move; anything you typed yourself stays.
+    if (Math.abs(row.weight_kg - o.weight_kg) < 0.001 && row.reps === o.reps) {
+      row.weight_kg = n.weight_kg;
+      row.reps = n.reps;
+    }
+  });
+  return true;
 }
 
 /** Fetch history online and cache it; offline, fall back to the last cached copy per exercise. */
@@ -238,13 +310,13 @@ export async function autoFinishIfStale(userId: string, local: LocalSession, now
 }
 
 /** Load a session for the logging screen: local copy first, else rebuild from the server (another device). */
-export async function openSession(userId: string, id: string, exercises: Exercise[]): Promise<LocalSession | null> {
+export async function openSession(userId: string, id: string, getExercises: () => Promise<Exercise[]>): Promise<LocalSession | null> {
   const local = await loadLocal(userId, id);
   if (local) {
     await autoFinishIfStale(userId, local);
     return local;
   }
-  const detail = await fetchSessionDetail(id);
+  const [detail, exercises] = await Promise.all([fetchSessionDetail(id), getExercises()]);
   if (!detail) return null;
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const history = await historyFor(userId, detail.exercises.map((e) => e.exercise_id), id);
@@ -291,17 +363,54 @@ export async function persistSession(userId: string, local: LocalSession) {
 export async function finishSession(userId: string, local: LocalSession, completedAt?: string) {
   local.session.status = "completed";
   local.session.completed_at = completedAt ?? new Date().toISOString();
+  const changed: SessionExercise[] = [];
   for (const it of local.items) {
     const done = it.sets.some((s) => s.is_completed);
     const next = it.se.status === "skipped" ? "skipped" : done ? "done" : "skipped";
     if (next !== it.se.status) {
       it.se.status = next;
-      await enqueue("session_exercises", "upsert", it.se.id, { ...it.se });
+      changed.push(it.se);
     }
   }
-  await persistSession(userId, local);
+  await saveLocal(userId, local);
+  await enqueueAll([
+    ...changed.map((se) => ({ table: "session_exercises" as const, kind: "upsert" as const, id: se.id, row: { ...se } })),
+    { table: "workout_sessions", kind: "upsert", id: local.session.id, row: { ...local.session } },
+  ]);
   await setActiveId(userId, null);
-  // Keep the local copy until the outbox drains; the summary screen reads it.
+  // Keep this local copy until the outbox drains; the summary screen reads it. Older ones can go.
+  void dropOldCopies(userId, local.session.id).catch(() => {});
+}
+
+/** Remove phone copies of earlier closed workouts: their sets are on the server or in the outbox. */
+async function dropOldCopies(userId: string, keepId: string) {
+  for (const k of await sessionKeys()) {
+    if (typeof k !== "string" || !k.startsWith(key(userId, "")) || k === key(userId, keepId)) continue;
+    const s = await sessionGet<LocalSession>(k);
+    if (s && s.session.status !== "in_progress") await sessionDel(k);
+  }
+}
+
+/** True when this phone finished or discarded the workout, even if the server doesn't know yet. */
+export async function closedHere(userId: string, id: string): Promise<boolean> {
+  const local = await loadLocal(userId, id);
+  if (local) return local.session.status !== "in_progress";
+  return (await pendingIdsFor("workout_sessions")).has(id);
+}
+
+/** Forget a workout that is gone on the server (discarded by the trainer, or deleted). */
+export async function dropDiscarded(userId: string, id: string) {
+  if ((await getActiveId(userId)) === id) await setActiveId(userId, null);
+  await sessionDel(key(userId, id));
+}
+
+/** Drops the local copy if the trainer discarded this workout. Offline or on error: keep it. */
+export async function dropIfTrainerDiscarded(userId: string, id: string): Promise<boolean> {
+  if (!navigator.onLine) return false;
+  const { data } = await sb().from("workout_sessions").select("trainer_discarded_at").eq("id", id).maybeSingle();
+  if (!data?.trainer_discarded_at) return false;
+  await dropDiscarded(userId, id);
+  return true;
 }
 
 export async function discardSession(userId: string, local: LocalSession) {

@@ -5,6 +5,7 @@
  * - Every query word must match somewhere in the name, equipment or muscles, in any order.
  * - Results are ranked: whole-name matches, then name-start matches, then word matches, then fuzzy ones.
  */
+import { trText, trExercise, language } from "./i18n.ts";
 
 export interface Searchable {
   name: string;
@@ -87,15 +88,18 @@ function tokenScore(tok: string, hayWords: string[], haySquashed: string): numbe
 export function searchScore(item: Searchable, query: string): number {
   const qSquashed = squash(query);
   if (!qSquashed) return 1;
+  const localName = trExercise(item.name);
   const nameSquashed = squash(item.name);
-  const hay = `${item.name} ${item.equipment} ${item.muscle_groups.join(" ")}`;
+  const localSquashed = squash(localName);
+  // The English name still matches, so a search works in either language.
+  const hay = [item.name, item.equipment, ...item.muscle_groups, ...(localName === item.name ? [] : [localName]), ...(language() === "en" ? [] : [item.equipment, ...item.muscle_groups].map(trText))].join(" ");
   const hayWords = words(hay);
   const haySquashed = squash(hay);
 
   let score = 0;
-  if (nameSquashed === qSquashed) score += 100;
-  else if (nameSquashed.startsWith(qSquashed)) score += 50;
-  else if (nameSquashed.includes(qSquashed)) score += 30;
+  if (nameSquashed === qSquashed || localSquashed === qSquashed) score += 100;
+  else if (nameSquashed.startsWith(qSquashed) || localSquashed.startsWith(qSquashed)) score += 50;
+  else if (nameSquashed.includes(qSquashed) || localSquashed.includes(qSquashed)) score += 30;
 
   const tokens = words(query).flatMap((t) => words(SYNONYMS[t] ?? t));
   let tokenTotal = 0;
