@@ -59,7 +59,6 @@ export function IntakeSummary({ intake, consents }: { intake: Intake; consents: 
         <h2 className="label mb-1 border-b border-line pb-2">{tr`Consent`}</h2>
         <ul>
           <ConsentLine label={tr`You may see training, nutrition, photos and health info`} on={consents.coaching} />
-          <ConsentLine label={tr`Photos may be used in marketing`} on={consents.marketing_photos} />
         </ul>
       </section>
     </div>

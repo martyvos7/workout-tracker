@@ -134,12 +134,6 @@ function IntakeForm({
               title={tr`My trainer may see my training, nutrition, photos and health info`}
               note={tr`Needed to be coached.`}
             />
-            <ConsentRow
-              checked={c.marketing_photos}
-              onChange={(v) => setC((p) => ({ ...p, marketing_photos: v }))}
-              title={tr`My photos may be used in marketing`}
-              note={tr`Optional. Off unless you tick it.`}
-            />
           </ul>
         </section>
 
