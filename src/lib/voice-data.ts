@@ -25,9 +25,9 @@ export async function sendVoiceMessage(me: string, to: string, clip: VoiceClip):
   if (r.error) throw new Error(r.error.message);
 }
 
-/** Drop a recording that was uploaded but never sent (the server refuses this for sent ones). */
-export function discardVoiceClip(clip: VoiceClip): void {
-  if (clip.path) void sb().storage.from(BUCKET).remove([clip.path]).catch(() => {});
+/** Delete a recording that isn't in a message: never sent, or just unsent (the server refuses this for others). */
+export function removeVoiceFile(path: string): void {
+  void sb().storage.from(BUCKET).remove([path]).catch(() => {});
 }
 
 const urls = new Map<string, { url: string; until: number }>();

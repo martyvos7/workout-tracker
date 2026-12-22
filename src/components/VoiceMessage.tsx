@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { IconMic, IconPause, IconPlay, IconSend, IconTrash } from "@/components/LineIcons";
 import { cx } from "@/components/ui";
 import { clock, MAX_VOICE_SECONDS, pickMessageMime } from "@/lib/voice";
-import { discardVoiceClip, loadVoiceUrls, readyVoiceUrl, sendVoiceMessage, type VoiceClip } from "@/lib/voice-data";
+import { loadVoiceUrls, readyVoiceUrl, removeVoiceFile, sendVoiceMessage, type VoiceClip } from "@/lib/voice-data";
 
 // Only one voice message plays at a time.
 let playing: HTMLAudioElement | null = null;
@@ -209,7 +209,7 @@ export function useVoiceRecorder(me: string | undefined, to: string, onSent: () 
       rec.current.stop();
       return;
     }
-    if (clip.current) discardVoiceClip(clip.current);
+    if (clip.current?.path) removeVoiceFile(clip.current.path);
     clip.current = null;
     setPhase("idle");
   }, []);

@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconChevronLeft, IconChevronRight, IconClose, IconHeart, IconPlus, IconSend } from "@/components/LineIcons";
 import { Avatar } from "@/components/Avatar";
-import { cx, ErrorState, Segmented, Sheet, Spinner } from "@/components/ui";
+import { Button, cx, ErrorState, Segmented, Sheet, Spinner } from "@/components/ui";
 import { MicButton, RecordingBar, useVoiceRecorder, VoiceBubble } from "@/components/VoiceMessage";
 import { useAuth } from "@/lib/auth";
-import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
+import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, unsendMessage, type ChatMessage, type ChatWorkout } from "@/lib/friends";
+import { clock } from "@/lib/voice";
 import { loadVoiceUrls } from "@/lib/voice-data";
 import { listClients, refreshChatThreads, setActiveClient, useChatThreads } from "@/lib/trainer";
 
@@ -18,11 +19,24 @@ function workoutDate(iso: string) {
 
 const POLL_MS = 2500;
 const TYPING_BEAT_MS = 2500;
+const HOLD_MS = 450;
 
 function timeLabel(iso: string) {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
   return today ? d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(locale(), { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+}
+
+/** Letting go after a long press isn't a tap: not on the bubble, nor on the sheet that just opened under the finger. */
+function swallowRelease() {
+  const stop = (e: Event) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  const done = () => setTimeout(() => window.removeEventListener("click", stop, true), 100);
+  window.addEventListener("click", stop, { capture: true, once: true });
+  window.addEventListener("pointerup", done, { once: true });
+  window.addEventListener("pointercancel", done, { once: true });
 }
 
 /** One-to-one chat (trainer <-> client). `embedded`: no own header, composer sits above the tab bar. */
@@ -79,6 +93,67 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
       flip(!next);
     }
   };
+  // Trainers can unsend their own messages: press and hold a bubble (or right-click it).
+  const canUnsend = (m: ChatMessage) => m.mine && thread?.role === "client";
+  const [picked, setPicked] = useState<ChatMessage | null>(null);
+  const [unsending, setUnsending] = useState(false);
+  const [unsendErr, setUnsendErr] = useState<string | null>(null);
+  const unsent = useRef(new Set<string>());
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const closePicked = useCallback(() => setPicked(null), []);
+  const pick = (m: ChatMessage) => {
+    setUnsendErr(null);
+    setPicked(m);
+  };
+  const endHold = () => {
+    if (hold.current) clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  const holdHandlers = (m: ChatMessage) =>
+    canUnsend(m)
+      ? {
+          onPointerDown: (e: React.PointerEvent) => {
+            endHold();
+            // Dragging the position bar of a voice message isn't a press.
+            if (e.button !== 0 || (e.target as HTMLElement).tagName === "INPUT") return;
+            hold.current = {
+              x: e.clientX,
+              y: e.clientY,
+              timer: setTimeout(() => {
+                swallowRelease();
+                pick(m);
+              }, HOLD_MS),
+            };
+          },
+          onPointerMove: (e: React.PointerEvent) => {
+            if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 10) endHold();
+          },
+          onPointerUp: endHold,
+          onPointerCancel: endHold,
+          onPointerLeave: endHold,
+          onContextMenu: (e: React.MouseEvent) => {
+            e.preventDefault();
+            endHold();
+            pick(m);
+          },
+        }
+      : {};
+  const unsend = async () => {
+    if (!picked || unsending) return;
+    setUnsending(true);
+    setUnsendErr(null);
+    try {
+      await unsendMessage(picked.id);
+      unsent.current.add(picked.id);
+      setMsgs((cur) => cur?.filter((x) => x.id !== picked.id) ?? cur);
+      setPicked(null);
+      void refreshChatThreads();
+    } catch (e) {
+      setUnsendErr(trText((e as Error).message));
+    } finally {
+      setUnsending(false);
+    }
+  };
   const onTap = (m: ChatMessage) => {
     const now = Date.now();
     if (lastTap.current.id === m.id && now - lastTap.current.t < 350) {
@@ -90,7 +165,9 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   const load = useCallback(async () => {
     if (!id || !navigator.onLine) return;
     try {
-      const [m, typing] = await Promise.all([getChat(id), friendTyping(id).catch(() => false)]);
+      const [all, typing] = await Promise.all([getChat(id), friendTyping(id).catch(() => false)]);
+      // An answer that was already on its way still has a message unsent meanwhile.
+      const m = all.filter((x) => !unsent.current.has(x.id));
       // Polled every few seconds: only redraw when something changed.
       setMsgs((cur) => (cur && JSON.stringify(cur) === JSON.stringify(m) ? cur : m));
       setTheyTyping(typing);
@@ -115,10 +192,9 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
 
   useEffect(() => {
     const n = (msgs?.length ?? 0) + (theyTyping ? 1 : 0);
-    if (n !== lastCount.current) {
-      bottom.current?.scrollIntoView({ block: "end" });
-      lastCount.current = n;
-    }
+    // Not when a message is unsent: the rest stays where it is.
+    if (n > lastCount.current) bottom.current?.scrollIntoView({ block: "end" });
+    lastCount.current = n;
   }, [msgs, theyTyping]);
 
   // Have the links ready so a tap plays straight away.
@@ -201,7 +277,8 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                 <div className={cx("relative max-w-[80%]", m.mine ? "self-end" : "self-start", (m.hearted_by_me || m.hearted_by_them) && "mb-3")}>
                   <p
                     onClick={() => onTap(m)}
-                    style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
+                    {...holdHandlers(m)}
+                    style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none", WebkitTouchCallout: "none" }}
                     aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : m.voice_path ? tr`Voice message` : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
                     className={cx(
                       "cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
@@ -259,6 +336,11 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                     )}
                     {m.body}
                   </p>
+                  {canUnsend(m) && (
+                    <button type="button" onClick={() => pick(m)} className="sr-only">
+                      {tr`Unsend message`}
+                    </button>
+                  )}
                   {popId === m.id && (
                     <span aria-hidden className="pointer-events-none absolute inset-0 grid animate-[heartpop_.7s_ease-out_forwards] place-items-center text-accent">
                       <IconHeart filled className="size-10 drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]" />
@@ -359,6 +441,25 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
         </div>
         )}
       </form>
+
+      <Sheet open={!!picked} onClose={closePicked} title={tr`Unsend message`}>
+        {picked && (
+          <>
+            <p className="line-clamp-3 whitespace-pre-wrap break-words rounded-2xl bg-surface-2 px-4 py-2.5 text-[15px] text-ink">
+              {picked.voice_path ? `${tr`Voice message`} · ${clock(picked.voice_seconds ?? 1)}` : (picked.body ?? picked.ref_name ?? picked.ref_day_name ?? tr`No longer available`)}
+            </p>
+            <p className="my-3 text-sm text-muted">{tr`It disappears for you and ${username}. They may have seen it already.`}</p>
+            {unsendErr && (
+              <p role="alert" className="mb-3 text-sm text-danger">
+                {unsendErr}
+              </p>
+            )}
+            <Button variant="danger" size="lg" className="w-full" disabled={unsending} onClick={() => void unsend()}>
+              {unsending ? tr`Unsending…` : tr`Unsend`}
+            </Button>
+          </>
+        )}
+      </Sheet>
 
       <Sheet open={picking} onClose={() => setPicking(false)} title={tr`Share`}>
         <div className="mb-3">
