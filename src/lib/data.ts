@@ -91,6 +91,11 @@ export async function fetchExercises(): Promise<Exercise[]> {
 }
 export const getExercises = (mode?: LoadMode) => cached("exercises", fetchExercises, mode);
 
+/** Only these exercises, whoever's data is on screen. */
+export async function fetchExercisesById(ids: string[]): Promise<Exercise[]> {
+  return must<Exercise[]>(await sb().from("exercises").select("*").in("id", ids)).map(normEx);
+}
+
 // ---------------------------------------------------------------------------
 // Plans
 // ---------------------------------------------------------------------------
@@ -114,6 +119,16 @@ export async function fetchPlanTree(): Promise<PlanTree> {
       days: d.filter((x) => x.split_id === sp.id).map((day) => ({ ...day, planned: p.filter((x) => x.workout_day_id === day.id) })),
     })),
   };
+}
+/** One workout day as it is in the plan right now, or null when it was deleted. */
+export async function fetchPlanDay(dayId: string): Promise<{ name: string; planned: PlannedExercise[] } | null> {
+  const [day, planned] = await Promise.all([
+    sb().from("workout_days").select("name").eq("id", dayId).maybeSingle(),
+    sb().from("planned_exercises").select("*").eq("workout_day_id", dayId).order("sort_order"),
+  ]);
+  const d = must<{ name: string } | null>(day);
+  const p = must<PlannedExercise[]>(planned);
+  return d && { name: d.name, planned: p.map((x) => ({ ...x, increment_kg: num(x.increment_kg) })) };
 }
 export const getPlanTree = (mode?: LoadMode) => cached("plan", fetchPlanTree, mode);
 
