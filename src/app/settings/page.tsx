@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { AvatarPicker } from "@/components/Avatar";
+import { IconChevronRight } from "@/components/LineIcons";
 import { Stepper } from "@/components/Stepper";
-import { BrandWord, Button, cx, LinkButton, ConfirmButton, PageHeader, Segmented, Spinner } from "@/components/ui";
+import { BrandWord, Button, cx, LinkButton, ConfirmButton, inputCls, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { isAppAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
@@ -118,24 +119,21 @@ export default function SettingsPage() {
         </Section>
 
         <Section title={tr`Language`}>
-          <div role="radiogroup" aria-label={tr`Language`} className="grid grid-cols-2 gap-2">
-            {LANGUAGES.map((l) => {
-              const on = l.value === (switching ?? language());
-              return (
-                <button
-                  key={l.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  lang={l.value}
-                  disabled={!!switching}
-                  onClick={() => void pickLanguage(l.value)}
-                  className={cx("min-h-12 rounded-xl border px-3 text-[15px] font-semibold", on ? "border-accent text-ink" : "border-line text-muted")}
-                >
+          <div className="relative">
+            <select
+              aria-label={tr`Language`}
+              className={cx(inputCls, "appearance-none pr-11 font-semibold disabled:opacity-60")}
+              value={switching ?? language()}
+              disabled={!!switching}
+              onChange={(e) => void pickLanguage(e.target.value as Language)}
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.value} value={l.value} lang={l.value}>
                   {l.label}
-                </button>
-              );
-            })}
+                </option>
+              ))}
+            </select>
+            <IconChevronRight className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 rotate-90 text-dim" />
           </div>
           <p className="text-xs leading-relaxed text-dim">{tr`Names you typed yourself, like your workouts and notes, stay as you wrote them.`}</p>
         </Section>
