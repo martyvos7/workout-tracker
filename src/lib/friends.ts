@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { sb } from "./supabase";
+import { removeVoiceFile } from "./voice-data";
 
 /** Messaging switch (martyn turned it off 2026-12-18): hides the Message button, unread badges and the chat page. Flip to true to bring it back. */
 export const MESSAGES_ENABLED = false;
@@ -70,6 +71,9 @@ export interface ChatMessage {
   ref_day_name?: string | null;
   ref_split_name?: string | null;
   ref_day_exercise_count?: number | null;
+  /** A voice message: its recording (see voice-data.ts) and length. Body is null. */
+  voice_path?: string | null;
+  voice_seconds?: number | null;
 }
 
 export interface ChatDay {
@@ -105,7 +109,13 @@ export async function sendChatMessage(friendId: string, body: string, ref?: { se
 }
 
 export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
-  return must(await sb().rpc("get_chat_v4", { p_friend: friendId, p_limit: limit })) ?? [];
+  return must(await sb().rpc("get_chat_v5", { p_friend: friendId, p_limit: limit })) ?? [];
+}
+
+/** Trainer: delete a message I sent, for both of us. */
+export async function unsendMessage(id: string): Promise<void> {
+  const recording: string | null = must(await sb().rpc("unsend_message", { p_id: id }));
+  if (recording) removeVoiceFile(recording);
 }
 
 export async function markChatRead(friendId: string): Promise<void> {

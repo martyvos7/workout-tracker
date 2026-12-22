@@ -19,6 +19,7 @@ import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight
 import { uid } from "@/lib/uid";
 import { applyEdits, type QueuedEdit } from "@/lib/live-edit";
 import { useLiveSync } from "@/lib/useLiveSync";
+import { usePlanSync } from "@/lib/usePlanSync";
 import { PlateSheet } from "@/components/PlateSheet";
 import { CoachLine } from "@/components/CoachMedia";
 import { fetchWorkoutCoaching, type WorkoutCoaching } from "@/lib/coach";
@@ -35,6 +36,7 @@ import {
   isCardio,
   openSession,
   persistItem,
+  persistPlanChange,
   persistSet,
   applyFatigue,
   fatigueFor,
@@ -183,6 +185,26 @@ function Workout() {
       setS(null);
       setDiscarded(true);
       void dropDiscarded(user.id, cur.session.id);
+    },
+  });
+
+  // Plan edits made during the workout (fewer sets, other reps, swapped exercises) show up here too.
+  const [planNote, setPlanNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (planNote === null) return;
+    const t = setTimeout(() => setPlanNote(null), 8000);
+    return () => clearTimeout(t);
+  }, [planNote]);
+  usePlanSync({
+    dayId,
+    sessionId: user && profile && s?.session.status === "in_progress" ? s.session.id : null,
+    profile,
+    session: sRef,
+    mutate,
+    onChange: (next, change) => {
+      if (!user) return;
+      if (change.names.length || change.save.length) setPlanNote(change.names.map((n) => trExercise(n)).join(", "));
+      void persistPlanChange(user.id, next, change);
     },
   });
 
@@ -470,6 +492,12 @@ function Workout() {
       {trainerChanged && (
         <p role="status" className="-mx-4 border-b border-accent/30 bg-accent/10 px-4 py-2.5 text-[13px] font-semibold text-ink">
           {tr`Your trainer changed ${trainerChanged}`}
+        </p>
+      )}
+
+      {planNote !== null && (
+        <p role="status" className="-mx-4 border-b border-accent/30 bg-accent/10 px-4 py-2.5 text-[13px] font-semibold text-ink">
+          {planNote ? tr`Updated from your plan: ${planNote}` : tr`Updated from your plan`}
         </p>
       )}
 

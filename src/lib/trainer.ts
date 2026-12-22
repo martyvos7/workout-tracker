@@ -93,7 +93,7 @@ export async function setClientPassword(clientId: string, password: string) {
   must(await sb().rpc("trainer_set_client_password", { p_client: clientId, p_password: password }));
 }
 
-/** Ends the link (trainer or client side). The client's account and data stay. */
+/** Ends the link. Only the trainer can do this (martyn, 2026-12-22). The client's account and data stay. */
 export async function removeLink(clientId: string, trainerIdArg: string) {
   must(await sb().from("trainer_clients").delete().eq("trainer_id", trainerIdArg).eq("client_id", clientId).select());
 }
