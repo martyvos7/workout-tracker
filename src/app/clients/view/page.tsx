@@ -82,13 +82,17 @@ function ClientView() {
             <Stat value={client.workouts_28d} label={tr`Last 4 weeks`} className="border-l border-line pl-4" />
           </div>
           {client.live_since && (
-            <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-accent">
+            <Link href={`/clients/live?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-2.5 border-b border-line">
               <span className="relative flex size-2">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" />
                 <span className="relative inline-flex size-2 rounded-full bg-accent" />
               </span>
-              {tr`Live now`}
-            </p>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-semibold text-accent">{tr`Live now`}</span>
+                <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Follow this workout, change weights and reps`}</span>
+              </span>
+              <IconChevronRight className="size-4 text-dim" />
+            </Link>
           )}
         </section>
 

@@ -1,6 +1,6 @@
 "use client";
 import { tr } from "@/lib/i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cx } from "./ui";
 
 /**
@@ -42,6 +42,7 @@ export function Stepper({
   };
   const [text, setText] = useState(fmt(value));
   const [focused, setFocused] = useState(false);
+  const atFocus = useRef("");
   useEffect(() => {
     if (!focused) setText(fmt(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,11 +73,13 @@ export function Stepper({
       value={text}
       onFocus={(e) => {
         setFocused(true);
+        atFocus.current = text;
         e.currentTarget.select();
       }}
       onBlur={(e) => {
         setFocused(false);
-        commit(e.currentTarget.value);
+        // Nothing typed: keep the value, which someone else (trainer or client) may have changed meanwhile.
+        if (e.currentTarget.value !== atFocus.current) commit(e.currentTarget.value);
       }}
       onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
       onChange={(e) => setText(e.target.value)}
