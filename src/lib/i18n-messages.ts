@@ -112,6 +112,7 @@ export const MESSAGES: Record<string, string[]> = {
   "🎙 Record voice note": ["🎙 Grabar nota de voz", "🎙 Enregistrer une note vocale", "🎙 Sprachnotiz aufnehmen", "🎙 Gravar nota de voz", "🎙 Registra nota vocale"],
   "Check-in": ["Check-in", "Check-in", "Check-in", "Check-in", "Check-in"],
   "Overdue": ["Atrasado", "En retard", "Überfällig", "Atrasado", "In ritardo"],
+  "To do": ["Pendiente", "À faire", "Offen", "Pendente", "Da fare"],
   "Due": ["Pendiente", "À faire", "Fällig", "Pendente", "Da fare"],
   "Weekly questions for your trainer": ["Preguntas semanales de tu entrenador", "Questions hebdomadaires de ton coach", "Wöchentliche Fragen deines Trainers", "Perguntas semanais do seu treinador", "Domande settimanali del tuo trainer"],
   "Watch form": ["Ver técnica", "Voir la technique", "Technik ansehen", "Ver técnica", "Guarda la tecnica"],
