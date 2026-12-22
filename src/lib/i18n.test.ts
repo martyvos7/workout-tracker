@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -6,7 +7,7 @@ import { messageKey, tr, TRANSLATED, trExercise, trText, useLanguageForTest } fr
 import { EXERCISE_NAMES, MESSAGES } from "./i18n-messages.ts";
 
 const ts = createRequire(import.meta.url)("typescript") as typeof import("typescript");
-const root = new URL("..", import.meta.url).pathname;
+const root = fileURLToPath(new URL("..", import.meta.url));
 
 /** Every tr`…` and trx`…` in the app, as the key it looks up. */
 function usedKeys(): Map<string, string> {
