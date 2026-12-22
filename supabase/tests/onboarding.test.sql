@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(51);
 
 -- T = trainer, T2 = another trainer, A = new client (joins by link), B = someone else, C = has trainer T2.
 insert into auth.users (id, email, aud, role, instance_id, raw_user_meta_data)
@@ -68,7 +68,7 @@ select throws_ok($$ select * from public.accept_invite('nope') $$, '22023', 'Thi
 select is((select trainer_username from public.accept_invite('tok-valid-1')), 'coach_t', 'A accepts a valid invite');
 select is((select count(*)::int from public.trainer_clients where client_id = '00000000-0000-0000-0000-0000000000a1' and trainer_id = '00000000-0000-0000-0000-0000000000f1'), 1, 'A is now T''s client');
 select throws_ok($$ select * from public.accept_invite('tok-valid-2') $$, '23505', 'You are already this trainer''s client.', 'A cannot accept a second link from the same trainer');
-select throws_ok($$ select * from public.accept_invite('tok-t2') $$, '23505', 'You already have a trainer. Remove them in Settings first.', 'A cannot take a second trainer');
+select throws_ok($$ select * from public.accept_invite('tok-t2') $$, '23505', 'You already have a trainer. Ask them to remove you first.', 'A cannot take a second trainer');
 
 -- Token is single-use.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000b2","role":"authenticated"}', true);
@@ -77,7 +77,7 @@ select is((select valid from public.invite_info('tok-valid-1')), false, 'used to
 
 -- C already has trainer T2.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000c3","role":"authenticated"}', true);
-select throws_ok($$ select * from public.accept_invite('tok-valid-2') $$, '23505', 'You already have a trainer. Remove them in Settings first.', 'client with a trainer cannot accept');
+select throws_ok($$ select * from public.accept_invite('tok-valid-2') $$, '23505', 'You already have a trainer. Ask them to remove you first.', 'client with a trainer cannot accept');
 
 -- ---------------------------------------------------------------- intake + consents as A
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
@@ -107,6 +107,14 @@ select throws_ok($$ insert into public.consents (user_id, kind, granted) values 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated"}', true);
 select is((select count(*)::int from public.intake_responses), 0, 'unlinked trainer reads no intake');
 select is((select count(*)::int from public.consents), 0, 'unlinked trainer reads no consents');
+
+-- ---------------------------------------------------------------- only the trainer ends a link
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
+select is_empty($$ delete from public.trainer_clients where client_id = '00000000-0000-0000-0000-0000000000a1' returning client_id $$, 'A cannot remove their trainer');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f2","role":"authenticated"}', true);
+select is_empty($$ delete from public.trainer_clients where client_id = '00000000-0000-0000-0000-0000000000a1' returning client_id $$, 'another trainer cannot remove A');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}', true);
+select isnt_empty($$ delete from public.trainer_clients where client_id = '00000000-0000-0000-0000-0000000000a1' returning client_id $$, 'T can remove A');
 
 -- ---------------------------------------------------------------- owner checks
 reset role;
