@@ -17,6 +17,8 @@ import { workingSets } from "@/lib/recommend";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
+import { applyEdits, type QueuedEdit } from "@/lib/live-edit";
+import { useLiveSync } from "@/lib/useLiveSync";
 import { PlateSheet } from "@/components/PlateSheet";
 import { CoachLine } from "@/components/CoachMedia";
 import { fetchWorkoutCoaching, type WorkoutCoaching } from "@/lib/coach";
@@ -27,6 +29,7 @@ import {
   cardioDefaults,
   deleteSetRemote,
   discardSession,
+  dropDiscarded,
   finishSession,
   historyFor,
   isCardio,
@@ -146,6 +149,47 @@ function Workout() {
     if (changed && next) void persistItem(user.id, next, next.items[curIdx].se);
   }, [s, curIdx, user, mutate]);
 
+  // Live with the trainer: they see this workout and can change sets or discard it.
+  const [discarded, setDiscarded] = useState(false);
+  const [trainerChanged, setTrainerChanged] = useState<string | null>(null);
+  useEffect(() => {
+    if (!trainerChanged) return;
+    const t = setTimeout(() => setTrainerChanged(null), 8000);
+    return () => clearTimeout(t);
+  }, [trainerChanged]);
+  const syncLive = useLiveSync({
+    sessionId: user && s?.session.status === "in_progress" ? s.session.id : null,
+    session: sRef,
+    onEdits: (edits: QueuedEdit[]) => {
+      let changed: string[] = [];
+      const next = mutate((d) => {
+        changed = applyEdits(d.items, edits);
+        d.liveEditId = edits[edits.length - 1].id;
+      });
+      if (!next || !user) return;
+      const touched = next.items.filter((it) => it.sets.some((x) => changed.includes(x.id)));
+      if (touched.length) setTrainerChanged(touched.map((it) => trExercise(it.exercise.name)).join(", "));
+      void (async () => {
+        await saveLocal(user.id, next);
+        for (const st of touched.flatMap((it) => it.sets)) if (changed.includes(st.id) && st.completed_at) await persistSet(user.id, sRef.current ?? next, st);
+      })();
+    },
+    onDiscarded: () => {
+      const cur = sRef.current;
+      if (!cur || !user) return;
+      sRef.current = null;
+      setS(null);
+      setDiscarded(true);
+      void dropDiscarded(user.id, cur.session.id);
+    },
+  });
+
+  if (discarded)
+    return (
+      <div className="pt-safe pt-16">
+        <EmptyState title={tr`Your trainer discarded this workout`} body={tr`It won't count in your history or progress.`} action={<LinkButton href="/">{tr`Back to Today`}</LinkButton>} />
+      </div>
+    );
   if (!id) return <EmptyState title={tr`No workout selected`} action={<LinkButton href="/">{tr`Back to Today`}</LinkButton>} />;
   if (loading) return <Spinner label={tr`Opening workout`} />;
   if (error) return <ErrorState error={error} onRetry={() => location.reload()} />;
@@ -339,6 +383,7 @@ function Workout() {
   };
 
   const doFinish = async () => {
+    await syncLive(); // pick up the trainer's last changes; clears sRef if they just discarded it
     const cur = sRef.current;
     if (!cur) return;
     // Records vs all prior history (online), or the cached recent history (offline).
@@ -407,6 +452,12 @@ function Workout() {
           <i className="block h-0.5 bg-accent transition-[width]" style={{ width: `${totalSets ? Math.round((doneSets / totalSets) * 100) : 0}%` }} />
         </div>
       </header>
+
+      {trainerChanged && (
+        <p role="status" className="-mx-4 border-b border-accent/30 bg-accent/10 px-4 py-2.5 text-[13px] font-semibold text-ink">
+          {tr`Your trainer changed ${trainerChanged}`}
+        </p>
+      )}
 
       {/* Live stats */}
       <div className="-mx-4 grid grid-cols-3 border-b border-line">

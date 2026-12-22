@@ -12,7 +12,7 @@ import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { deloadAdvice } from "@/lib/deload";
-import { autoFinishIfStale, getActiveId, loadLocal, startSession } from "@/lib/workout";
+import { autoFinishIfStale, dropIfTrainerDiscarded, getActiveId, loadLocal, startSession } from "@/lib/workout";
 
 type Day = PlanTree["splits"][number]["days"][number];
 
@@ -41,7 +41,7 @@ export default function TodayPage() {
     if (localId) {
       const l = await loadLocal(user!.id, localId);
       // Forgotten workout (3h since the last set): close it instead of offering Resume.
-      if (l && l.session.status === "in_progress" && !(await autoFinishIfStale(user!.id, l))) active = { id: l.session.id, name: l.session.name, started_at: l.session.started_at };
+      if (l && l.session.status === "in_progress" && !(await autoFinishIfStale(user!.id, l)) && !(await dropIfTrainerDiscarded(user!.id, localId))) active = { id: l.session.id, name: l.session.name, started_at: l.session.started_at };
     }
     if (!active) {
       const remote = await cached("in-progress", fetchInProgress).catch(() => ({ data: null, stale: true }));

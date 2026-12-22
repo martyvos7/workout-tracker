@@ -7,6 +7,7 @@
 import { tr } from "./i18n.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { setDataOwner } from "./data";
+import type { LiveSetEdit, LiveSnapshot, QueuedEdit } from "./live-edit";
 import { sb } from "./supabase";
 
 export interface ActiveClient {
@@ -99,6 +100,25 @@ export async function removeLink(clientId: string, trainerIdArg: string) {
 export async function clientsLastSeen(): Promise<Record<string, string>> {
   const rows = must<{ client_id: string; last_seen_at: string }[]>(await sb().rpc("trainer_clients_last_seen")) ?? [];
   return Object.fromEntries(rows.map((r) => [r.client_id, r.last_seen_at]));
+}
+
+/** A client's running workout as their phone last posted it, plus edits the phone hasn't picked up yet. */
+export interface ClientLiveWorkout {
+  session_id: string;
+  name: string;
+  /** When the phone last checked in; null if it hasn't (older app version). */
+  synced_at: string | null;
+  snapshot: LiveSnapshot;
+  edits: QueuedEdit[];
+}
+export async function clientLiveWorkout(clientId: string): Promise<ClientLiveWorkout | null> {
+  return must<ClientLiveWorkout | null>(await sb().rpc("trainer_live_workout", { p_client: clientId }));
+}
+export async function editLiveSets(sessionId: string, edits: LiveSetEdit[]) {
+  must(await sb().rpc("trainer_edit_live_sets", { p_session: sessionId, p_edits: edits }));
+}
+export async function discardLiveWorkout(sessionId: string) {
+  must(await sb().rpc("trainer_discard_live_workout", { p_session: sessionId }));
 }
 
 /** Messaging is trainer <-> client only. One row per person I can message, newest chat first. */

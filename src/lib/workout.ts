@@ -8,6 +8,7 @@ import { fetchHistory, fetchSessionDetail } from "./data";
 import { deloadPrescription, deloadSets } from "./deload";
 import { assessFatigue, fatigueUnits, fatiguedTargets, type FatigueInfo } from "./prefatigue";
 import { recommend, type HistoryEntry } from "./recommend";
+import { sb } from "./supabase";
 import { enqueue } from "./sync";
 import type { Exercise, PlannedExercise, Prescription, Profile, SessionExercise, SetRow, WorkoutSession } from "./types";
 import { fmtWeight } from "./units";
@@ -24,6 +25,8 @@ export interface LocalSession {
   session: WorkoutSession;
   items: LocalItem[];
   currentIndex: number;
+  /** Last trainer edit applied here, saved with the sets so none is applied twice. */
+  liveEditId?: number;
 }
 
 const key = (userId: string, id: string) => `${userId}:session:${id}`;
@@ -369,6 +372,21 @@ export async function finishSession(userId: string, local: LocalSession, complet
   await persistSession(userId, local);
   await setActiveId(userId, null);
   // Keep the local copy until the outbox drains; the summary screen reads it.
+}
+
+/** Forget a workout the trainer discarded; the server already has it as discarded. */
+export async function dropDiscarded(userId: string, id: string) {
+  await setActiveId(userId, null);
+  await sessionDel(key(userId, id));
+}
+
+/** Drops the local copy if the trainer discarded this workout. Offline or on error: keep it. */
+export async function dropIfTrainerDiscarded(userId: string, id: string): Promise<boolean> {
+  if (!navigator.onLine) return false;
+  const { data } = await sb().from("workout_sessions").select("trainer_discarded_at").eq("id", id).maybeSingle();
+  if (!data?.trainer_discarded_at) return false;
+  await dropDiscarded(userId, id);
+  return true;
 }
 
 export async function discardSession(userId: string, local: LocalSession) {
