@@ -78,7 +78,7 @@ export default function SettingsPage() {
     setSwitching(l);
     try {
       await updateProfile({ language: l });
-      switchLanguage(l);
+      await switchLanguage(l);
     } catch (e) {
       // Put the old language back, so the picker and the screen agree.
       await updateProfile({ language: language() }).catch(() => {});

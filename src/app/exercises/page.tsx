@@ -11,7 +11,7 @@ import { useLoad } from "@/lib/useLoad";
 
 export default function ExercisesPage() {
   const { user } = useAuth();
-  const { data, error, loading, stale, reload } = useLoad(() => getExercises(), [user?.id]);
+  const { data, error, loading, stale, reload } = useLoad((mode) => getExercises(mode), [user?.id], { savedFirst: true });
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "cardio" | "custom" | "archived">("all");
 

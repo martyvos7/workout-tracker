@@ -68,6 +68,8 @@ function Workout() {
   const [loading, setLoading] = useState(true);
   const [sheet, setSheet] = useState<null | "add" | "finish" | "menu" | "notes">(null);
   const [summary, setSummary] = useState<null | { prs: Record<string, PR[]> }>(null);
+  const finishing = useRef(false);
+  const [saving, setSaving] = useState(false);
   const lastTap = useRef<Record<string, number>>({});
   const units: Units = profile?.preferred_units ?? "kg";
 
@@ -99,10 +101,10 @@ function Workout() {
     let alive = true;
     (async () => {
       try {
-        const ex = await getExercises();
-        if (!alive) return;
-        setExercises(ex.data);
-        const local = await openSession(user.id, id, ex.data);
+        // The list is for "Add exercise"; a workout that is on this phone opens without waiting for it.
+        const list = getExercises().then((ex) => ex.data);
+        list.then((ex) => alive && setExercises(ex), () => {});
+        const local = await openSession(user.id, id, () => list);
         if (!alive) return;
         // A forgotten workout with nothing logged gets dropped on open: nothing to show.
         if (local?.session.status === "abandoned") return router.replace("/");
@@ -383,29 +385,41 @@ function Workout() {
   };
 
   const doFinish = async () => {
-    await syncLive(); // pick up the trainer's last changes; clears sRef if they just discarded it
-    const cur = sRef.current;
-    if (!cur) return;
-    // Records vs all prior history (online), or the cached recent history (offline).
-    const prs: Record<string, PR[]> = {};
-    for (const it of cur.items) {
-      if (isCardio(it.exercise)) continue; // no load records for cardio
-      const today = workingSets(it.sets);
-      if (!today.length) continue;
-      let prior = it.history.flatMap((h) => workingSets(h.sets));
-      try {
-        const all = await fetchExerciseSets(it.exercise.id);
-        prior = all.filter((r) => r.session_id !== cur.session.id).flatMap((r) => workingSets(r.sets));
-      } catch {}
-      const found = detectPRs(today, prior);
-      if (found.length) prs[it.se.id] = found;
+    if (finishing.current) return; // a second tap while the first is still saving
+    finishing.current = true;
+    setSaving(true);
+    try {
+      await syncLive(); // pick up the trainer's last changes; clears sRef if they just discarded it
+      const cur = sRef.current;
+      if (!cur) return;
+      // Records vs all prior history (online), or the cached recent history (offline, or slow to answer).
+      const prs: Record<string, PR[]> = {};
+      await Promise.all(
+        cur.items.map(async (it) => {
+          if (isCardio(it.exercise)) return; // no load records for cardio
+          const today = workingSets(it.sets);
+          if (!today.length) return;
+          let prior = it.history.flatMap((h) => workingSets(h.sets));
+          if (navigator.onLine) {
+            const all = await Promise.race([fetchExerciseSets(it.exercise.id).catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 5000))]);
+            if (all) prior = all.filter((r) => r.session_id !== cur.session.id).flatMap((r) => workingSets(r.sets));
+          }
+          const found = detectPRs(today, prior);
+          if (found.length) prs[it.se.id] = found;
+        }),
+      );
+      // The trainer may have changed or discarded it in the meantime.
+      if (!sRef.current) return;
+      const next = structuredClone(sRef.current);
+      await finishSession(user.id, next);
+      sRef.current = next;
+      setS(next);
+      setSheet(null);
+      setSummary({ prs });
+    } finally {
+      finishing.current = false;
+      setSaving(false);
     }
-    const next = structuredClone(cur);
-    await finishSession(user.id, next);
-    sRef.current = next;
-    setS(next);
-    setSheet(null);
-    setSummary({ prs });
   };
 
   // ---------------------------------------------------------------------------
@@ -557,10 +571,10 @@ function Workout() {
       <Sheet open={sheet === "finish"} onClose={() => setSheet(null)} title={tr`Finish workout?`}>
         <FinishPreview s={s} units={units} />
         <div className="mt-5 flex flex-col gap-2">
-          <Button variant="primary" size="lg" onClick={doFinish}>
-            {tr`Finish & save`}
+          <Button variant="primary" size="lg" onClick={doFinish} disabled={saving}>
+            {saving ? tr`Saving…` : tr`Finish & save`}
           </Button>
-          <Button onClick={() => setSheet(null)}>{tr`Keep training`}</Button>
+          <Button onClick={() => setSheet(null)} disabled={saving}>{tr`Keep training`}</Button>
           <ConfirmButton
             label={tr`Discard workout`}
             confirmLabel={tr`Tap again to discard`}

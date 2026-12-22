@@ -47,7 +47,7 @@
   --color-danger: var(--danger);
   --color-info: var(--info);
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-geist-sans), "Segoe UI", system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-mono: ui-monospace, monospace;
 }
 
 html,

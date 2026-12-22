@@ -7,14 +7,32 @@ import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Segmented, Sheet,
 import { FriendsButton } from "@/components/FriendsButton";
 import { TodayBody } from "@/components/tracking/TodayBody";
 import { useAuth } from "@/lib/auth";
-import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type PlanTree } from "@/lib/data";
+import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type LoadMode, type PlanTree } from "@/lib/data";
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { deloadAdvice } from "@/lib/deload";
-import { autoFinishIfStale, dropIfTrainerDiscarded, getActiveId, loadLocal, startSession } from "@/lib/workout";
+import { autoFinishIfStale, closedHere, dropIfTrainerDiscarded, getActiveId, loadLocal, startSession } from "@/lib/workout";
 
 type Day = PlanTree["splits"][number]["days"][number];
+
+/** The workout in progress: prefer the copy on this phone (works offline), else ask the server. */
+async function findActive(userId: string, mode: LoadMode): Promise<{ id: string; name: string; started_at: string } | null> {
+  const localId = await getActiveId(userId);
+  if (localId) {
+    const l = await loadLocal(userId, localId);
+    if (l?.session.status === "in_progress") {
+      const active = { id: l.session.id, name: l.session.name, started_at: l.session.started_at };
+      if (mode === "saved") return active;
+      // Forgotten workout (3h since the last set): close it instead of offering Resume.
+      if (!(await autoFinishIfStale(userId, l)) && !(await dropIfTrainerDiscarded(userId, localId))) return active;
+    }
+  }
+  const remote = await cached("in-progress", fetchInProgress, mode).catch(() => null);
+  // Finished or discarded here, but the server hasn't heard yet: don't offer to resume it.
+  if (!remote?.data || (await closedHere(userId, remote.data.id))) return null;
+  return remote.data;
+}
 
 export default function TodayPage() {
   const { user, profile, updateProfile } = useAuth();
@@ -33,22 +51,14 @@ export default function TodayPage() {
     setSnoozedUntil(until);
   }
 
-  const { data, error, loading, stale, reload } = useLoad(async () => {
-    const [plan, sessions, exercises] = await Promise.all([getPlanTree(), getSessions(80), getExercises()]);
-    // Active workout: prefer the local copy (works offline), else ask the server.
-    let active: { id: string; name: string; started_at: string } | null = null;
-    const localId = await getActiveId(user!.id);
-    if (localId) {
-      const l = await loadLocal(user!.id, localId);
-      // Forgotten workout (3h since the last set): close it instead of offering Resume.
-      if (l && l.session.status === "in_progress" && !(await autoFinishIfStale(user!.id, l)) && !(await dropIfTrainerDiscarded(user!.id, localId))) active = { id: l.session.id, name: l.session.name, started_at: l.session.started_at };
-    }
-    if (!active) {
-      const remote = await cached("in-progress", fetchInProgress).catch(() => ({ data: null, stale: true }));
-      if (remote.data) active = remote.data;
-    }
-    return { data: { plan: plan.data, sessions: sessions.data, exercises: exercises.data, active }, stale: plan.stale || sessions.stale };
-  }, [user?.id]);
+  const { data, error, loading, stale, reload, latest } = useLoad(
+    async (mode) => {
+      const [plan, sessions, exercises, active] = await Promise.all([getPlanTree(mode), getSessions(80, mode), getExercises(mode), findActive(user!.id, mode)]);
+      return { data: { plan: plan.data, sessions: sessions.data, exercises: exercises.data, active }, stale: plan.stale || sessions.stale };
+    },
+    [user?.id],
+    { savedFirst: true },
+  );
 
   const deloadUntil = profile?.deload_until ? Date.parse(profile.deload_until) : 0;
   const inDeloadWeek = deloadUntil > Date.now();
@@ -91,14 +101,18 @@ export default function TodayPage() {
     setStarting(day?.id ?? "free");
     setStartError(null);
     try {
+      // The screen may still show the saved copy: start from the newest plan, and never next to a running workout.
+      const now = loading ? await latest() : null;
+      const fresh = day && now?.plan.splits.flatMap((s) => s.days).find((d) => d.id === day.id);
+      if (now?.active || (day && now && !fresh)) return setStarting(null);
       const id = await startSession({
         userId: user.id,
         profile,
         name: day ? day.name : tr`Wing it`,
         splitId: day?.split_id ?? null,
         dayId: day?.id ?? null,
-        planned: day?.planned ?? [],
-        exercises,
+        planned: (fresh || day)?.planned ?? [],
+        exercises: now?.exercises ?? exercises,
         deload,
       });
       router.push(`/workout?id=${id}`);

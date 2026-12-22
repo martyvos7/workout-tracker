@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { messageKey, tr, TRANSLATED, trExercise, trText, useLanguageForTest } from "./i18n.ts";
+import { buildDictionary, messageKey, tr, TRANSLATED, trExercise, trText, useLanguageForTest } from "./i18n.ts";
 import { EXERCISE_NAMES, MESSAGES } from "./i18n-messages.ts";
 
 const ts = createRequire(import.meta.url)("typescript") as typeof import("typescript");
@@ -46,7 +46,7 @@ test("every translation covers all languages and keeps its placeholders", () => 
 
 test("texts are looked up, filled in and fall back to English", () => {
   assert.equal(tr`Back|muscle`, "Back");
-  useLanguageForTest("es");
+  useLanguageForTest("es", buildDictionary("es", { MESSAGES, EXERCISE_NAMES }));
   try {
     assert.equal(tr`Set ${2} reps`, MESSAGES["Set {0} reps"][0].replace("{0}", "2"));
     assert.notEqual(trText("Back|muscle"), trText("Back"));

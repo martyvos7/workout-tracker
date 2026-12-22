@@ -10,7 +10,7 @@ import { IconChevronRight, IconPlus, IconSwap } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getExercises, getPlanTree, ownerId, viewingClient } from "@/lib/data";
-import { addPlanned, deletePlanned, prescriptionSchema, reorder, replacePlanned, updatePlanned } from "@/lib/plans";
+import { addPlanned, deletePlanned, nextOrder, prescriptionSchema, reorder, replacePlanned, updatePlanned } from "@/lib/plans";
 import type { Exercise, PlannedExercise, ProgressionMode, Units } from "@/lib/types";
 import { displayStep, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
@@ -30,10 +30,10 @@ function DayView() {
   const id = useSearchParams().get("id");
   const { user, profile } = useAuth();
   const router = useRouter();
-  const { data, error, loading, stale, reload } = useLoad(async () => {
-    const [plan, ex] = await Promise.all([getPlanTree(), getExercises()]);
+  const { data, error, loading, stale, reload, latest } = useLoad(async (mode) => {
+    const [plan, ex] = await Promise.all([getPlanTree(mode), getExercises(mode)]);
     return { data: { plan: plan.data, exercises: ex.data }, stale: plan.stale || ex.stale };
-  }, [user?.id]);
+  }, [user?.id], { savedFirst: true });
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<PlannedExercise | null>(null);
   const [replacing, setReplacing] = useState<PlannedExercise | null>(null);
@@ -47,6 +47,7 @@ function DayView() {
 
   const split = data.plan.splits.find((s) => s.days.some((d) => d.id === id));
   const day = split?.days.find((d) => d.id === id);
+  if ((!split || !day) && loading) return <Spinner />;
   if (!split || !day) return <EmptyState title={tr`Workout day not found`} action={<LinkButton href="/plan">{tr`Back to Plan`}</LinkButton>} />;
   const exById = new Map(data.exercises.map((e) => [e.id, e]));
   const planned = day.planned;
@@ -76,14 +77,17 @@ function DayView() {
 
   const add = (ex: Exercise) => {
     setAdding(false);
-    void run(() => addPlanned(ownerId(), day.id, ex, profile, planned.length));
+    void run(() => addPlanned(ownerId(), day.id, ex, profile, nextOrder(planned)));
   };
 
   const start = async () => {
     setStarting(true);
     setOpError(null);
     try {
-      const sid = await startSession({ userId: user.id, profile, name: day.name, splitId: split.id, dayId: day.id, planned, exercises: data.exercises });
+      // The screen may still show the saved copy: start from the newest plan.
+      const now = loading ? await latest() : null;
+      const fresh = now?.plan.splits.flatMap((x) => x.days).find((d) => d.id === day.id);
+      const sid = await startSession({ userId: user.id, profile, name: day.name, splitId: split.id, dayId: day.id, planned: fresh?.planned ?? planned, exercises: now?.exercises ?? data.exercises });
       router.push(`/workout?id=${sid}`);
     } catch (e) {
       setOpError(trText((e as Error).message));

@@ -1,11 +1,10 @@
 "use client";
 import { capitalize, tr, trText, trExercise } from "@/lib/i18n";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useEffect, useMemo, useState } from "react";
 import { fetchProgressRows, type ProgressRow, type ProgressSet } from "@/components/progress/queries";
 import { IconChevronRight } from "@/components/LineIcons";
-import { MuscleMap } from "@/components/MuscleMap";
 import { EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { useActiveClient } from "@/lib/trainer";
@@ -15,6 +14,11 @@ import { e1rm } from "@/lib/records";
 import type { Exercise, Units } from "@/lib/types";
 import { fmtNumber, fmtSet, fmtWeight, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
+
+// Big drawing code, loaded after the numbers are on screen.
+const loadLiftChart = () => import("@/components/progress/LiftChart");
+const LiftChart = dynamic(() => loadLiftChart().then((m) => m.LiftChart), { ssr: false });
+const MuscleMap = dynamic(() => import("@/components/MuscleMap").then((m) => m.MuscleMap), { ssr: false, loading: () => <div className="aspect-square w-full" /> });
 
 const DAY = 86400000;
 const LIFTS_SHOWN = 8;
@@ -45,10 +49,15 @@ export default function ProgressPage() {
   const { profile } = useAuth();
   const client = useActiveClient();
   const units: Units = profile?.preferred_units ?? "kg";
-  const { data, error, loading, stale, reload } = useLoad(async () => {
-    const [ex, rows] = await Promise.all([getExercises(), cached("progress-rows1", fetchProgressRows)]);
+  const { data, error, loading, stale, reload } = useLoad(async (mode) => {
+    const [ex, rows] = await Promise.all([getExercises(mode), cached("progress-rows1", fetchProgressRows, mode)]);
     return { data: { exercises: ex.data, rows: rows.data }, stale: ex.stale || rows.stale };
-  }, []);
+  }, [], { savedFirst: true });
+  // Have the chart ready (also offline) by the time someone taps a lift.
+  const loaded = !!data;
+  useEffect(() => {
+    if (loaded) loadLiftChart().catch(() => {});
+  }, [loaded]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -266,23 +275,7 @@ function LiftDetail({ lift, units }: { lift: Lift; units: Units }) {
           <p className="border-y border-line py-8 text-center text-sm text-muted">{tr`Log it twice to see a trend.`}</p>
         ) : (
           <div className="h-48 w-full" role="img" aria-label={tr`${chartLabel} over time`}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
-                <XAxis dataKey="label" tick={{ fill: "var(--dim)", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "var(--border)" }} minTickGap={28} />
-                <YAxis tick={{ fill: "var(--dim)", fontSize: 11 }} tickLine={false} axisLine={false} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => fmtNumber(v)} />
-                <Tooltip
-                  contentStyle={{ background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 10, color: "var(--text)" }}
-                  labelStyle={{ color: "var(--muted)" }}
-                  itemStyle={{ color: "var(--text)" }}
-                  formatter={(v) => [fmtNumber(Number(v)) + unit, chartLabel]}
-                  labelFormatter={(_l, p) => {
-                    const d = p?.[0]?.payload as { date: string } | undefined;
-                    return d ? fmtDateLong(d.date) : "";
-                  }}
-                />
-                <Line type="monotone" dataKey="value" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--accent)", strokeWidth: 0 }} activeDot={{ r: 5 }} isAnimationActive={false} />
-              </LineChart>
-            </ResponsiveContainer>
+            <LiftChart points={points} unit={unit} name={chartLabel} />
           </div>
         )}
       </section>

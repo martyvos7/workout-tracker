@@ -10,7 +10,7 @@ import { Button, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleB
 import { useAuth } from "@/lib/auth";
 import { getExercises, getPlanTree, ownerId, type PlanTree } from "@/lib/data";
 import { saveSplitAsTemplate } from "@/lib/templates-api";
-import { createDay, deleteDay, duplicateDay, reorder, updateDay } from "@/lib/plans";
+import { createDay, deleteDay, duplicateDay, nextOrder, reorder, updateDay } from "@/lib/plans";
 import { useLoad } from "@/lib/useLoad";
 
 type Day = PlanTree["splits"][number]["days"][number];
@@ -26,7 +26,7 @@ export default function SplitPage() {
 function SplitView() {
   const id = useSearchParams().get("id");
   const { user, profile } = useAuth();
-  const { data, error, loading, stale, reload } = useLoad(() => getPlanTree(), [user?.id]);
+  const { data, error, loading, stale, reload } = useLoad((mode) => getPlanTree(mode), [user?.id], { savedFirst: true });
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<Day | null>(null);
   const [renaming, setRenaming] = useState<Day | null>(null);
@@ -38,6 +38,7 @@ function SplitView() {
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
   if (!data || !user) return null;
   const split = data.splits.find((s) => s.id === id);
+  if (!split && loading) return <Spinner />;
   if (!split) return <EmptyState title={tr`Split not found`} action={<LinkButton href="/plan">{tr`Back to Plan`}</LinkButton>} />;
 
   const days = split.days.filter((d) => !d.archived_at);
@@ -147,7 +148,7 @@ function SplitView() {
         cta={tr`Add day`}
         onClose={() => setCreating(false)}
         onSubmit={async (name) => {
-          await createDay(ownerId(), split.id, name, split.days.length);
+          await createDay(ownerId(), split.id, name, nextOrder(split.days));
           setCreating(false);
           reload();
         }}
@@ -191,7 +192,7 @@ function SplitView() {
                   onClick: () => {
                     const m = menu;
                     setMenu(null);
-                    void run(() => duplicateDay(ownerId(), m, m.planned, split.days.length));
+                    void run(() => duplicateDay(ownerId(), m, m.planned, nextOrder(split.days)));
                   },
                 },
                 {

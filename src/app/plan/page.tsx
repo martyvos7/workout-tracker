@@ -9,7 +9,7 @@ import { IconChevronDown, IconChevronRight, IconMore, IconPlus } from "@/compone
 import { Button, EmptyState, ErrorState, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getPlanTree, ownerId, type PlanTree } from "@/lib/data";
-import { createSplit, deleteSplit, reorder, updateSplit } from "@/lib/plans";
+import { createSplit, deleteSplit, nextOrder, reorder, updateSplit } from "@/lib/plans";
 import { useLoad } from "@/lib/useLoad";
 
 type Split = PlanTree["splits"][number];
@@ -17,7 +17,7 @@ type Split = PlanTree["splits"][number];
 export default function PlanPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const { data, error, loading, stale, reload } = useLoad(() => getPlanTree(), [user?.id]);
+  const { data, error, loading, stale, reload } = useLoad((mode) => getPlanTree(mode), [user?.id], { savedFirst: true });
   const [creating, setCreating] = useState(false);
   const [menu, setMenu] = useState<Split | null>(null);
   const [renaming, setRenaming] = useState<Split | null>(null);
@@ -135,7 +135,7 @@ export default function PlanPage() {
         cta={tr`Create split`}
         onClose={() => setCreating(false)}
         onSubmit={async (name) => {
-          await createSplit(ownerId(), name, active.length);
+          await createSplit(ownerId(), name, nextOrder(data.splits));
           setCreating(false);
           reload();
         }}

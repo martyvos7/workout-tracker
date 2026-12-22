@@ -1,6 +1,7 @@
 "use client";
 import { tr, trText } from "@/lib/i18n";
 import { trx } from "@/lib/i18n-jsx";
+import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 import { Button, cx, ErrorState, Field, inputCls, Segmented, Sheet, Spinner } from "@/components/ui";
 import { fmtDateLong } from "@/lib/dates";
@@ -25,7 +26,8 @@ import {
   type DailyMetric,
 } from "@/lib/tracking";
 import { useLoad } from "@/lib/useLoad";
-import { WeightChart } from "./WeightChart";
+
+const WeightChart = dynamic(() => import("./WeightChart").then((m) => m.WeightChart), { ssr: false, loading: () => <div className="h-52 w-full" /> });
 
 type Range = "30" | "90";
 const longDay = (day: string) => fmtDateLong(parseDay(day).toISOString());

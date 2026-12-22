@@ -20,15 +20,8 @@ export interface ProgressRow {
   sets: ProgressSet[];
 }
 
-/** Every logged exercise with its completed sets (abandoned workouts left out), oldest first. One query feeds the whole Progress tab. */
+/** Every logged exercise with its completed sets (abandoned workouts left out), oldest first. One read feeds the whole Progress tab. */
 export async function fetchProgressRows(): Promise<ProgressRow[]> {
-  const { data, error } = await sb()
-    .from("session_exercises")
-    .select("session_id, exercise_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, duration_sec, distance_km)")
-    .eq("user_id", ownerId())
-    .neq("workout_sessions.status", "abandoned")
-    .limit(10000);
-  if (error) throw error;
   type WS = { started_at: string; status: string; is_deload: boolean | null };
   type Row = {
     session_id: string;
@@ -36,7 +29,22 @@ export async function fetchProgressRows(): Promise<ProgressRow[]> {
     workout_sessions: WS | WS[];
     sets: { weight_kg: number | string; reps: number; set_type: string; is_completed: boolean; duration_sec: number | string | null; distance_km: number | string | null }[];
   };
-  return ((data ?? []) as Row[])
+  // The server returns at most 1000 rows at a time.
+  const PAGE = 1000;
+  const rows: Row[] = [];
+  for (;;) {
+    const { data, error } = await sb()
+      .from("session_exercises")
+      .select("session_id, exercise_id, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, duration_sec, distance_km)")
+      .eq("user_id", ownerId())
+      .neq("workout_sessions.status", "abandoned")
+      .order("id")
+      .range(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as Row[]));
+    if ((data?.length ?? 0) < PAGE) break;
+  }
+  return rows
     .map((r) => {
       const ws = Array.isArray(r.workout_sessions) ? r.workout_sessions[0] : r.workout_sessions;
       return {

@@ -5,9 +5,11 @@
  * (RLS allows it only for linked clients). Everything else stays on the trainer's own account.
  */
 import { tr } from "./i18n.ts";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { setDataOwner } from "./data";
+import { useEffect, useSyncExternalStore } from "react";
+import { dataUser, setDataOwner } from "./data";
+import { daysAgo } from "./dates";
 import type { LiveSetEdit, LiveSnapshot, QueuedEdit } from "./live-edit";
+import { cacheGet, cacheSet } from "./localdb";
 import { sb } from "./supabase";
 
 export interface ActiveClient {
@@ -139,23 +141,77 @@ export async function chatThreads(): Promise<ChatThread[]> {
 /** Chat link for a person (the chat screen lives at /friends/chat). */
 export const chatHref = (id: string, username: string) => `/friends/chat?id=${id}&u=${encodeURIComponent(username)}`;
 
-/** Polls my chat threads (for unread badges). */
+// One shared copy of my chat threads. The tab bar badge, the inbox, the client list and the chat all
+// read it, so there is one poll however many of them are on screen.
+let threads: ChatThread[] | null = null;
+let threadsOf: string | null = null;
+const threadListeners = new Set<() => void>();
+const pollers = new Map<symbol, number>();
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+function setThreads(next: ChatThread[] | null) {
+  if (JSON.stringify(next) === JSON.stringify(threads)) return;
+  threads = next;
+  threadListeners.forEach((l) => l());
+}
+
+/** Fetch my chat threads now (after signing in, or after reading messages). */
+export async function refreshChatThreads() {
+  const uid = dataUser();
+  if (uid !== threadsOf) {
+    threadsOf = uid;
+    setThreads(null);
+    // Last known threads first, so the tab bar doesn't change under your thumb a moment after opening.
+    if (uid)
+      void cacheGet<ChatThread[]>(`${uid}:threads`).then(
+        (saved) => {
+          if (saved && threadsOf === uid && threads === null) setThreads(saved);
+        },
+        () => {},
+      );
+  }
+  if (!uid || !navigator.onLine) return;
+  try {
+    const rows = await chatThreads();
+    if (threadsOf !== uid) return;
+    setThreads(rows);
+    void cacheSet(`${uid}:threads`, rows).catch(() => {});
+  } catch {}
+}
+
+function schedulePoll() {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
+  if (!pollers.size) return;
+  pollTimer = setTimeout(async () => {
+    if (document.visibilityState === "visible") await refreshChatThreads();
+    schedulePoll();
+  }, Math.min(...pollers.values()));
+}
+if (typeof document !== "undefined")
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && pollers.size) void refreshChatThreads();
+  });
+
+/** My chat threads, kept up to date while the app is in the foreground. Null until known. */
 export function useChatThreads(pollMs = 15000): ChatThread[] | null {
-  const [rows, setRows] = useState<ChatThread[] | null>(null);
   useEffect(() => {
-    let alive = true;
-    const load = () => {
-      if (typeof navigator !== "undefined" && !navigator.onLine) return;
-      chatThreads().then((r) => alive && setRows(r), () => {});
-    };
-    load();
-    const iv = setInterval(load, pollMs);
+    const me = Symbol();
+    pollers.set(me, pollMs);
+    schedulePoll();
     return () => {
-      alive = false;
-      clearInterval(iv);
+      pollers.delete(me);
+      schedulePoll();
     };
   }, [pollMs]);
-  return rows;
+  return useSyncExternalStore(
+    (cb) => {
+      threadListeners.add(cb);
+      return () => threadListeners.delete(cb);
+    },
+    () => threads,
+    () => null,
+  );
 }
 
 export async function myTrainer(): Promise<{ trainer_id: string; username: string; linked_at: string } | null> {
@@ -166,7 +222,7 @@ export async function myTrainer(): Promise<{ trainer_id: string; username: strin
 /** "Today", "Yesterday", "3d ago", "2w ago". */
 export function ago(iso: string | null): string {
   if (!iso) return tr`No workouts yet`;
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  const days = daysAgo(iso);
   if (days <= 0) return tr`Trained today`;
   if (days === 1) return tr`Trained yesterday`;
   if (days < 14) return tr`Trained ${days}d ago`;

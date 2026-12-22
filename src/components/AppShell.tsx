@@ -1,11 +1,11 @@
 "use client";
-import { tr } from "@/lib/i18n";
+import { languagePending, onLanguageReady, tr } from "@/lib/i18n";
 import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
-import { initTrainer, useActiveClient, useChatThreads } from "@/lib/trainer";
+import { initTrainer, refreshChatThreads, useActiveClient, useChatThreads } from "@/lib/trainer";
 import { touchLastSeen } from "@/lib/friends";
 import { DailyNote } from "./DailyNote";
 import { SyncBadge } from "./SyncBadge";
@@ -66,6 +66,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // "Last seen" for friends: ping while the app is open and in the foreground.
   const userId = user?.id;
   useEffect(() => {
+    void refreshChatThreads();
+  }, [userId]);
+  useEffect(() => {
     if (!userId) return;
     const ping = () => {
       if (document.visibilityState === "visible") touchLastSeen().catch(() => {});
@@ -81,7 +84,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // The server only knows English, so text waits for the browser, which knows the chosen language.
   const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
-  if (!inBrowser) return <div className="min-h-dvh" />;
+  const waitingForLanguage = useSyncExternalStore(onLanguageReady, languagePending, () => false);
+  if (!inBrowser || waitingForLanguage) return <div className="min-h-dvh" />;
 
   if (!configured) {
     return (

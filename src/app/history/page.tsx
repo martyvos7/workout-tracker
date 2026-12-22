@@ -15,7 +15,7 @@ const BAR: Record<Grade, string> = { S: "bg-accent", A: "bg-accent", B: "bg-mute
 
 export default function HistoryPage() {
   const { profile, user } = useAuth();
-  const { data, error, loading, stale, reload } = useLoad(() => getSessions(200), [user?.id]);
+  const { data, error, loading, stale, reload } = useLoad((mode) => getSessions(200, mode), [user?.id], { savedFirst: true });
   const { data: prs } = useLoad(() => getMyPRs().catch(() => ({ data: {} as Record<string, string[]>, stale: true })), [user?.id]);
   const units = profile?.preferred_units ?? "kg";
   const showRatings = !!profile?.show_ratings;

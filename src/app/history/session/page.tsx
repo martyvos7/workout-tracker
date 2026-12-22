@@ -10,10 +10,11 @@ import { ownerId, fetchSessionDetail, getExercises, getMyPRs, getSessions, type 
 import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
-import { enqueue } from "@/lib/sync";
+import { enqueue, flush } from "@/lib/sync";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { displayStep, fmtCardio, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { uid } from "@/lib/uid";
+import { dropDiscarded } from "@/lib/workout";
 
 export default function SessionDetailPage() {
   return (
@@ -89,7 +90,7 @@ function Detail() {
   }, [id, user, tick, profile?.show_ratings]);
 
   if (!id) return <EmptyState title={tr`No session selected`} action={<LinkButton href="/history">{tr`Back to History`}</LinkButton>} />;
-  if (loading) return <Spinner />;
+  if (loading && detail?.session.id !== id) return <Spinner />;
   if (error) return <ErrorState error={error} onRetry={() => setTick((t) => t + 1)} />;
   if (!detail || !user) return <EmptyState title={tr`Session not found`} body={tr`It may have been deleted, or it hasn't synced yet.`} action={<LinkButton href="/history">{tr`Back to History`}</LinkButton>} />;
 
@@ -180,11 +181,15 @@ function Detail() {
   };
 
   const deleteSession = async () => {
+    // Send waiting edits first: afterwards there is no workout left for them to belong to.
+    await flush();
     const { error: err } = await sb().from("workout_sessions").delete().eq("id", s.id);
     if (err) {
       setError(err);
       return;
     }
+    // Also forget it on this phone, or Today would still offer to resume it.
+    if (s.user_id === user.id) await dropDiscarded(user.id, s.id).catch(() => {});
     router.push("/history");
   };
 

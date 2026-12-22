@@ -8,7 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { cx, ErrorState, Segmented, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
-import { chatThreads, listClients, setActiveClient, type ChatThread } from "@/lib/trainer";
+import { listClients, refreshChatThreads, setActiveClient, useChatThreads } from "@/lib/trainer";
 
 function workoutDate(iso: string) {
   return new Date(iso).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
@@ -26,10 +26,7 @@ function timeLabel(iso: string) {
 /** One-to-one chat (trainer <-> client). `embedded`: no own header, composer sits above the tab bar. */
 export function ChatView({ id, username, embedded = false }: { id: string; username: string; embedded?: boolean }) {
   const { user, profile } = useAuth();
-  const [thread, setThread] = useState<ChatThread | null>(null);
-  useEffect(() => {
-    chatThreads().then((t) => setThread(t.find((x) => x.other_id === id) ?? null), () => {});
-  }, [id]);
+  const thread = useChatThreads()?.find((x) => x.other_id === id) ?? null;
   const back = profile?.is_trainer && profile?.trainer_mode ? "/messages" : "/trainer";
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
   const router = useRouter();
@@ -92,10 +89,11 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
     if (!id || !navigator.onLine) return;
     try {
       const [m, typing] = await Promise.all([getChat(id), friendTyping(id).catch(() => false)]);
-      setMsgs(m);
+      // Polled every few seconds: only redraw when something changed.
+      setMsgs((cur) => (cur && JSON.stringify(cur) === JSON.stringify(m) ? cur : m));
       setTheyTyping(typing);
       setError(null);
-      if (m.some((x) => !x.mine && !x.read_at)) void markChatRead(id).catch(() => {});
+      if (m.some((x) => !x.mine && !x.read_at)) void markChatRead(id).then(refreshChatThreads, () => {});
     } catch (e) {
       setError(e as Error);
     }

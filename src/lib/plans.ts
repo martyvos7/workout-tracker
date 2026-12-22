@@ -71,6 +71,9 @@ export async function duplicateDay(userId: string, day: WorkoutDay, planned: Pla
   return copy;
 }
 
+/** Sort order for a new last row. Not the number of rows: after a delete that number can be taken. */
+export const nextOrder = (rows: { sort_order: number }[]) => rows.reduce((m, r) => Math.max(m, r.sort_order + 1), 0);
+
 /** Persist a new order for rows of a table, only touching those that changed. */
 export async function reorder(table: "training_splits" | "workout_days" | "planned_exercises", rows: { id: string; sort_order: number }[]) {
   await Promise.all(rows.map((r, i) => (r.sort_order === i ? null : sb().from(table).update({ sort_order: i }).eq("id", r.id).select().then(must))));

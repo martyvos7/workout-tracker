@@ -3,13 +3,13 @@
  * Active workout state. The full session lives in IndexedDB and every change is
  * persisted locally first, then queued for the server via the outbox.
  */
-import { cacheGet, cacheSet, sessionDel, sessionGet, sessionSet } from "./localdb";
+import { cacheGet, cacheSet, sessionDel, sessionGet, sessionKeys, sessionSet } from "./localdb";
 import { fetchHistory, fetchSessionDetail } from "./data";
 import { deloadPrescription, deloadSets } from "./deload";
 import { assessFatigue, fatigueUnits, fatiguedTargets, type FatigueInfo } from "./prefatigue";
 import { recommend, type HistoryEntry } from "./recommend";
 import { sb } from "./supabase";
-import { enqueue } from "./sync";
+import { enqueue, enqueueAll, pendingIdsFor } from "./sync";
 import type { Exercise, PlannedExercise, Prescription, Profile, SessionExercise, SetRow, WorkoutSession } from "./types";
 import { fmtWeight } from "./units";
 import { uid } from "./uid";
@@ -204,8 +204,10 @@ export async function startSession(opts: {
   const local: LocalSession = { session, items, currentIndex: 0 };
   await saveLocal(opts.userId, local);
   await setActiveId(opts.userId, sessionId);
-  await enqueue("workout_sessions", "upsert", sessionId, { ...session });
-  for (const it of items) await enqueue("session_exercises", "upsert", it.se.id, { ...it.se });
+  await enqueueAll([
+    { table: "workout_sessions", kind: "upsert", id: sessionId, row: { ...session } },
+    ...items.map((it) => ({ table: "session_exercises" as const, kind: "upsert" as const, id: it.se.id, row: { ...it.se } })),
+  ]);
   // Prefilled set rows are only written once the user completes them (keeps history clean).
   return sessionId;
 }
@@ -308,13 +310,13 @@ export async function autoFinishIfStale(userId: string, local: LocalSession, now
 }
 
 /** Load a session for the logging screen: local copy first, else rebuild from the server (another device). */
-export async function openSession(userId: string, id: string, exercises: Exercise[]): Promise<LocalSession | null> {
+export async function openSession(userId: string, id: string, getExercises: () => Promise<Exercise[]>): Promise<LocalSession | null> {
   const local = await loadLocal(userId, id);
   if (local) {
     await autoFinishIfStale(userId, local);
     return local;
   }
-  const detail = await fetchSessionDetail(id);
+  const [detail, exercises] = await Promise.all([fetchSessionDetail(id), getExercises()]);
   if (!detail) return null;
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const history = await historyFor(userId, detail.exercises.map((e) => e.exercise_id), id);
@@ -361,22 +363,44 @@ export async function persistSession(userId: string, local: LocalSession) {
 export async function finishSession(userId: string, local: LocalSession, completedAt?: string) {
   local.session.status = "completed";
   local.session.completed_at = completedAt ?? new Date().toISOString();
+  const changed: SessionExercise[] = [];
   for (const it of local.items) {
     const done = it.sets.some((s) => s.is_completed);
     const next = it.se.status === "skipped" ? "skipped" : done ? "done" : "skipped";
     if (next !== it.se.status) {
       it.se.status = next;
-      await enqueue("session_exercises", "upsert", it.se.id, { ...it.se });
+      changed.push(it.se);
     }
   }
-  await persistSession(userId, local);
+  await saveLocal(userId, local);
+  await enqueueAll([
+    ...changed.map((se) => ({ table: "session_exercises" as const, kind: "upsert" as const, id: se.id, row: { ...se } })),
+    { table: "workout_sessions", kind: "upsert", id: local.session.id, row: { ...local.session } },
+  ]);
   await setActiveId(userId, null);
-  // Keep the local copy until the outbox drains; the summary screen reads it.
+  // Keep this local copy until the outbox drains; the summary screen reads it. Older ones can go.
+  void dropOldCopies(userId, local.session.id).catch(() => {});
 }
 
-/** Forget a workout the trainer discarded; the server already has it as discarded. */
+/** Remove phone copies of earlier closed workouts: their sets are on the server or in the outbox. */
+async function dropOldCopies(userId: string, keepId: string) {
+  for (const k of await sessionKeys()) {
+    if (typeof k !== "string" || !k.startsWith(key(userId, "")) || k === key(userId, keepId)) continue;
+    const s = await sessionGet<LocalSession>(k);
+    if (s && s.session.status !== "in_progress") await sessionDel(k);
+  }
+}
+
+/** True when this phone finished or discarded the workout, even if the server doesn't know yet. */
+export async function closedHere(userId: string, id: string): Promise<boolean> {
+  const local = await loadLocal(userId, id);
+  if (local) return local.session.status !== "in_progress";
+  return (await pendingIdsFor("workout_sessions")).has(id);
+}
+
+/** Forget a workout that is gone on the server (discarded by the trainer, or deleted). */
 export async function dropDiscarded(userId: string, id: string) {
-  await setActiveId(userId, null);
+  if ((await getActiveId(userId)) === id) await setActiveId(userId, null);
   await sessionDel(key(userId, id));
 }
 
