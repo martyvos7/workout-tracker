@@ -668,7 +668,6 @@ export const MESSAGES: Record<string, string[]> = {
   "Food log and targets": ["Registro de comidas y objetivos", "Journal alimentaire et objectifs", "Ernährungstagebuch und Ziele", "Diário alimentar e metas", "Diario alimentare e obiettivi"],
   "Your trainer": ["Tu entrenador", "Ton coach", "Dein Trainer", "Seu treinador", "Il tuo trainer"],
   "{0} is your trainer and can see and edit your plan, workouts (including weights) and progress.": ["{0} te entrena y puede ver y editar tu plan, entrenos (pesos incluidos) y progreso.", "{0} est ton coach et peut voir et modifier ton programme, tes séances (poids compris) et tes progrès.", "{0} trainiert dich und kann Plan, Trainings (auch Gewichte) und Fortschritt sehen und bearbeiten.", "{0} treina você e pode ver e editar seu plano, treinos (incluindo pesos) e progresso.", "{0} è il tuo trainer e può vedere e modificare piano, allenamenti (pesi inclusi) e progressi."],
-  "Remove trainer": ["Quitar entrenador", "Retirer le coach", "Trainer entfernen", "Remover treinador", "Rimuovi trainer"],
   "Tap again: remove {0}": ["Toca otra vez: quitar a {0}", "Touche encore : retirer {0}", "Nochmal tippen: {0} entfernen", "Toque de novo: remover {0}", "Tocca di nuovo: rimuovi {0}"],
   "Theme": ["Tema", "Thème", "Design", "Tema", "Tema"],
   "Dark": ["Oscuro", "Sombre", "Dunkel", "Escuro", "Scuro"],

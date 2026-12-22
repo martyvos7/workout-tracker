@@ -12,7 +12,7 @@ import { BrandWord, Button, ConfirmButton, PageHeader, Segmented, Spinner } from
 import { isAppAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
-import { myTrainer, removeLink } from "@/lib/trainer";
+import { myTrainer } from "@/lib/trainer";
 import type { Profile, Units } from "@/lib/types";
 import { fromDisplay, toDisplay } from "@/lib/units";
 
@@ -52,7 +52,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) isAppAdmin().then(setAdmin, () => setAdmin(false));
   }, [user]);
-  const [trainer, setTrainer] = useState<{ trainer_id: string; username: string } | null>(null);
+  const [trainer, setTrainer] = useState<{ username: string } | null>(null);
   useEffect(() => {
     if (user) myTrainer().then(setTrainer, () => setTrainer(null));
   }, [user]);
@@ -139,22 +139,6 @@ export default function SettingsPage() {
               {trx`${<span className="font-semibold text-ink">{trainer.username}</span>} is your trainer and can see and edit your plan, workouts (including weights) and progress.`}
             </p>
             <LinkRow href="/trainer" label={tr`Message ${trainer.username}`} />
-            <div className="py-3">
-              <ConfirmButton
-                size="sm"
-                label={tr`Remove trainer`}
-                confirmLabel={tr`Tap again: remove ${trainer.username}`}
-                onConfirm={async () => {
-                  setErr(null);
-                  try {
-                    await removeLink(user.id, trainer.trainer_id);
-                    setTrainer(null);
-                  } catch (e) {
-                    setErr(trText((e as Error).message));
-                  }
-                }}
-              />
-            </div>
           </Section>
         )}
 
