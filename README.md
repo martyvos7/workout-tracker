@@ -61,6 +61,13 @@ All weights are stored in kilograms (`numeric`) and converted for display, so sw
 - Log in with username `demo`, password `demo1234`.
 - Re-run it any time to reset: paste it into the Supabase SQL editor, or `psql "$DB_URL" -f supabase/seed/demo-data.sql` locally.
 
+### Simulated clients
+
+`supabase/seed/simulated-clients.sql` creates 15 made-up accounts that are clients and friends of martyn, with 7 days of history, and a `pg_cron` job (`simulated-clients`, every minute) that keeps them training at their own times. Which accounts are simulated is listed in `sim.people`, in a private schema the API doesn't expose.
+
+- Pause or resume: `update sim.people set active = false;` / `true`
+- Remove the accounts, their data and the job: `select sim.remove_all();`
+
 ### RLS tests
 
 ```bash
