@@ -367,59 +367,59 @@ declare
   part text[];
   v_today date := (now() at time zone 'Australia/Melbourne')::date;
   v_people jsonb := $people$[
-{"u":"chloe_m","g":"female","up":0.42,"lo":0.82,"days":[1,2,4,5,6],"t":"06:15","we":"09:00","miss":0.12,"rest":2.2,"wu":true,"bw":61.5,"drift":-0.2,"steps":10500,"first":2,"split":"Booty Builder","plan":[
+{"u":"chloe","g":"female","up":0.42,"lo":0.82,"days":[1,2,4,5,6],"t":"06:15","we":"09:00","miss":0.12,"rest":2.2,"wu":true,"bw":61.5,"drift":-0.2,"steps":10500,"first":2,"split":"Booty Builder","plan":[
  {"n":"GLUTES HEAVY","x":["Hip Thrust|4|6-10","Romanian Deadlift|3|8-12","Bulgarian Split Squat|3|8-12","Cable Glute Kickback|3|12-15","Hip Abduction Machine|3|15-20"]},
  {"n":"UPPER PULL","x":["Lat Pulldown|3|8-12","Seated Cable Row|3|10-12","Face Pull|3|12-15","Dumbbell Curl|3|10-12"]},
  {"n":"LEGS & GLUTES","x":["Leg Press|3|10-12","Hip Thrust|3|10-12","Walking Lunge|3|10-12","Seated Leg Curl|3|10-12","Hip Abduction Machine|3|15-20"]},
  {"n":"UPPER PUSH","x":["Seated Dumbbell Shoulder Press|3|8-12","Lateral Raise|4|12-15","Incline Dumbbell Press|3|8-12","Triceps Pushdown|3|10-12","Incline Walk|1|1-1"]},
  {"n":"GLUTE PUMP","x":["Glute Kickback Machine|4|12-15","Goblet Squat|3|12-15","Lying Leg Curl|3|12-15","Hip Abduction Machine|4|15-20","Stairmaster|1|1-1"]}]},
-{"u":"jess.t","g":"female","up":0.36,"lo":0.66,"days":[1,3,5,7],"t":"17:40","we":"10:15","miss":0.18,"rest":2.0,"wu":false,"bw":66.8,"drift":-0.35,"steps":8800,"first":0,"split":"Glutes + PPL","plan":[
+{"u":"jess","g":"female","up":0.36,"lo":0.66,"days":[1,3,5,7],"t":"17:40","we":"10:15","miss":0.18,"rest":2.0,"wu":false,"bw":66.8,"drift":-0.35,"steps":8800,"first":0,"split":"Glutes + PPL","plan":[
  {"n":"LEGS (GLUTES)","x":["Hip Thrust|4|8-12","Bulgarian Split Squat|3|10-12","Leg Press|3|10-15","Hip Abduction Machine|3|15-20","Cable Glute Kickback|3|12-15"]},
  {"n":"PULL","x":["Lat Pulldown|3|10-12","Chest-Supported Row|3|10-12","Rear Delt Fly|3|12-15","Cable Curl|3|10-12","Stairmaster|1|1-1"]},
  {"n":"LEGS (HAMS)","x":["Romanian Deadlift|4|8-12","Seated Leg Curl|3|10-12","Glute Kickback Machine|3|12-15","Hip Abduction Machine|3|15-20","Standing Calf Raise|3|12-15"]},
  {"n":"PUSH","x":["Machine Shoulder Press|3|10-12","Machine Chest Press|3|10-12","Cable Lateral Raise|3|12-15","Overhead Triceps Extension|3|10-12","Incline Walk|1|1-1"]}]},
-{"u":"danielk","g":"male","up":1.05,"lo":1.0,"days":[1,2,3,4,5,6],"t":"17:15","we":"10:30","miss":0.12,"rest":2.5,"wu":true,"bw":82.4,"drift":0.2,"steps":null,"first":0,"split":"PPL x2","plan":[
+{"u":"luke","g":"male","up":1.05,"lo":1.0,"days":[1,2,3,4,5,6],"t":"17:15","we":"10:30","miss":0.12,"rest":2.5,"wu":true,"bw":82.4,"drift":0.2,"steps":null,"first":0,"split":"PPL x2","plan":[
  {"n":"PUSH A","x":["Barbell Bench Press|4|5-8","Incline Dumbbell Press|3|8-12","Machine Shoulder Press|3|8-12","Lateral Raise|3|12-15","Triceps Pushdown|3|10-12"]},
  {"n":"PULL A","x":["Barbell Row|4|6-10","Lat Pulldown|3|8-12","Face Pull|3|12-15","Barbell Curl|3|8-12","Hammer Curl|2|10-12"]},
  {"n":"LEGS A","x":["Back Squat|4|5-8","Romanian Deadlift|3|8-12","Leg Extension|3|10-15","Seated Leg Curl|3|10-12","Standing Calf Raise|4|10-15"]},
  {"n":"PUSH B","x":["Overhead Press|4|5-8","Dumbbell Bench Press|3|8-12","Cable Fly|3|10-15","Cable Lateral Raise|3|12-15","Skull Crusher|3|8-12"]},
  {"n":"PULL B","x":["Pull-up (Bodyweight)|3|6-12","Chest-Supported Row|3|8-12","Straight-Arm Pulldown|3|10-15","Rear Delt Fly|3|12-15","Preacher Curl|3|8-12"]},
  {"n":"LEGS B","x":["Leg Press|4|8-12","Hack Squat|3|8-12","Lying Leg Curl|3|10-12","Seated Calf Raise|4|12-15"]}]},
-{"u":"tyler_r","g":"male","up":1.32,"lo":1.25,"days":[1,2,4,5],"t":"05:50","we":"08:00","miss":0.07,"rest":3.0,"wu":true,"bw":94.1,"drift":0.25,"steps":null,"first":1,"split":"Heavy PPL + Upper","plan":[
+{"u":"tyler","g":"male","up":1.32,"lo":1.25,"days":[1,2,4,5],"t":"05:50","we":"08:00","miss":0.07,"rest":3.0,"wu":true,"bw":94.1,"drift":0.25,"steps":null,"first":1,"split":"Heavy PPL + Upper","plan":[
  {"n":"PUSH","x":["Barbell Bench Press|5|4-6","Overhead Press|3|6-8","Weighted Dip|3|6-10","Lateral Raise|3|10-15"]},
  {"n":"PULL","x":["Deadlift|3|3-6","Barbell Row|4|6-8","Weighted Pull-up|3|5-8","Barbell Curl|3|8-10"]},
  {"n":"LEGS","x":["Back Squat|5|4-6","Leg Press|3|8-10","Lying Leg Curl|3|8-12","Standing Calf Raise|4|8-12"]},
  {"n":"UPPER","x":["Incline Barbell Bench Press|4|6-8","Chest-Supported Row|4|8-10","Seated Dumbbell Shoulder Press|3|8-10","Hammer Curl|3|8-12","Close-Grip Bench Press|3|6-10"]}]},
-{"u":"michaelb","g":"male","up":0.82,"lo":0.78,"days":[1,3,5],"t":"18:30","we":"11:00","miss":0.2,"rest":2.3,"wu":false,"bw":78.9,"drift":-0.3,"steps":7600,"first":0,"split":"PPL","plan":[
+{"u":"michael","g":"male","up":0.82,"lo":0.78,"days":[1,3,5],"t":"18:30","we":"11:00","miss":0.2,"rest":2.3,"wu":false,"bw":78.9,"drift":-0.3,"steps":7600,"first":0,"split":"PPL","plan":[
  {"n":"PUSH","x":["Machine Chest Press|3|8-12","Incline Dumbbell Press|3|8-12","Machine Shoulder Press|3|8-12","Lateral Raise|3|12-15","Triceps Pushdown|3|10-12"]},
  {"n":"PULL","x":["Lat Pulldown|3|8-12","Seated Cable Row|3|8-12","Face Pull|3|12-15","Dumbbell Curl|3|8-12"]},
  {"n":"LEGS","x":["Leg Press|3|8-12","Leg Extension|3|10-15","Seated Leg Curl|3|10-15","Standing Calf Raise|3|10-15","Cable Crunch|3|10-15"]}]},
-{"u":"josh_w","g":"male","up":0.95,"lo":0.85,"days":[1,2,3,5,6],"t":"16:20","we":"13:00","miss":0.15,"rest":2.2,"wu":true,"bw":76.2,"drift":0.3,"steps":null,"first":3,"split":"PPL + Arms","plan":[
+{"u":"josh","g":"male","up":0.95,"lo":0.85,"days":[1,2,3,5,6],"t":"16:20","we":"13:00","miss":0.15,"rest":2.2,"wu":true,"bw":76.2,"drift":0.3,"steps":null,"first":3,"split":"PPL + Arms","plan":[
  {"n":"PUSH","x":["Incline Barbell Bench Press|4|6-10","Dumbbell Bench Press|3|8-12","Pec Deck|3|10-15","Lateral Raise|4|12-15"]},
  {"n":"PULL","x":["Lat Pulldown|4|8-12","Dumbbell Row|3|8-12","Cable Rear Delt Fly|3|12-15","Shrug|3|10-12"]},
  {"n":"LEGS","x":["Hack Squat|3|8-12","Romanian Deadlift|3|8-12","Leg Extension|3|12-15","Standing Calf Raise|3|10-15"]},
  {"n":"ARMS","x":["Preacher Curl|4|8-12","Skull Crusher|4|8-12","Hammer Curl|3|10-12","Overhead Triceps Extension|3|10-12","Cable Lateral Raise|3|12-15"]}]},
-{"u":"liamo","g":"male","up":0.7,"lo":0.66,"days":[2,4,6],"t":"19:10","we":"14:30","miss":0.22,"rest":2.0,"wu":false,"bw":69.5,"drift":0.35,"steps":null,"first":0,"split":"Beginner PPL","plan":[
+{"u":"liam","g":"male","up":0.7,"lo":0.66,"days":[2,4,6],"t":"19:10","we":"14:30","miss":0.22,"rest":2.0,"wu":false,"bw":69.5,"drift":0.35,"steps":null,"first":0,"split":"Beginner PPL","plan":[
  {"n":"PUSH","x":["Barbell Bench Press|3|8-12","Machine Shoulder Press|3|8-12","Cable Fly|3|10-15","Triceps Pushdown|3|10-15"]},
  {"n":"PULL","x":["Lat Pulldown|3|8-12","Seated Cable Row|3|8-12","Dumbbell Curl|3|8-12","Rear Delt Fly|2|12-15"]},
  {"n":"LEGS","x":["Goblet Squat|3|8-12","Leg Press|3|10-12","Lying Leg Curl|3|10-12","Seated Calf Raise|3|12-15"]}]},
-{"u":"ethan.c","g":"male","up":1.12,"lo":0.92,"days":[1,2,3,4,6],"t":"12:10","we":"09:40","miss":0.12,"rest":2.0,"wu":true,"bw":79.6,"drift":0,"steps":9300,"first":2,"split":"PPL Upper/Lower","plan":[
+{"u":"ethan","g":"male","up":1.12,"lo":0.92,"days":[1,2,3,4,6],"t":"12:10","we":"09:40","miss":0.12,"rest":2.0,"wu":true,"bw":79.6,"drift":0,"steps":9300,"first":2,"split":"PPL Upper/Lower","plan":[
  {"n":"PUSH","x":["Dumbbell Bench Press|4|6-10","Weighted Dip|3|6-10","Seated Dumbbell Shoulder Press|3|8-12","Cable Lateral Raise|3|12-15"]},
  {"n":"PULL","x":["Weighted Pull-up|4|5-8","Chest-Supported Row|3|8-12","Face Pull|3|12-15","Cable Curl|3|10-12"]},
  {"n":"LEGS","x":["Front Squat|4|6-8","Lying Leg Curl|4|8-12","Bulgarian Split Squat|3|8-12","Standing Calf Raise|3|10-15"]},
  {"n":"UPPER","x":["Incline Dumbbell Press|3|8-10","Lat Pulldown|3|8-12","Lateral Raise|3|12-15","Hammer Curl|3|10-12","Triceps Pushdown|3|10-12"]},
  {"n":"LOWER","x":["Romanian Deadlift|4|6-10","Leg Press|3|10-12","Leg Extension|3|12-15","Hanging Leg Raise|3|8-15"]}]},
-{"u":"ryan_t","g":"male","up":0.98,"lo":1.08,"days":[2,3,5,7],"t":"06:30","we":"08:45","miss":0.12,"rest":2.6,"wu":true,"bw":86.3,"drift":-0.4,"steps":11200,"first":1,"split":"PPL + Full Body","plan":[
+{"u":"ryan","g":"male","up":0.98,"lo":1.08,"days":[2,3,5,7],"t":"06:30","we":"08:45","miss":0.12,"rest":2.6,"wu":true,"bw":86.3,"drift":-0.4,"steps":11200,"first":1,"split":"PPL + Full Body","plan":[
  {"n":"PULL","x":["Deadlift|3|4-6","Seated Cable Row|3|8-12","Lat Pulldown|3|8-12","Hammer Curl|3|8-12"]},
  {"n":"PUSH","x":["Barbell Bench Press|4|6-8","Incline Dumbbell Press|3|8-12","Lateral Raise|3|12-15","Skull Crusher|3|8-12"]},
  {"n":"LEGS","x":["Back Squat|4|6-8","Walking Lunge|3|10-12","Seated Leg Curl|3|10-12","Seated Calf Raise|3|12-15"]},
  {"n":"FULL BODY","x":["Overhead Press|3|6-10","Hack Squat|3|8-12","Dumbbell Row|3|8-12","Cable Crunch|3|10-15","Rowing Machine|1|1-1"]}]},
-{"u":"jakeh","g":"male","up":0.88,"lo":0.7,"days":[1,2,4,5],"t":"20:00","we":"16:00","miss":0.2,"rest":2.1,"wu":false,"bw":null,"drift":0,"steps":null,"first":0,"split":"Chest Heavy PPL","plan":[
+{"u":"jake","g":"male","up":0.88,"lo":0.7,"days":[1,2,4,5],"t":"20:00","we":"16:00","miss":0.2,"rest":2.1,"wu":false,"bw":null,"drift":0,"steps":null,"first":0,"split":"Chest Heavy PPL","plan":[
  {"n":"CHEST & TRIS","x":["Barbell Bench Press|4|6-10","Incline Barbell Bench Press|3|8-10","Cable Fly|3|10-15","Triceps Pushdown|4|10-12","Dip (Bodyweight)|2|8-15"]},
  {"n":"BACK & BIS","x":["Lat Pulldown|4|8-12","Barbell Row|3|8-10","Barbell Curl|3|8-12","Cable Curl|3|10-15"]},
  {"n":"SHOULDERS","x":["Seated Dumbbell Shoulder Press|4|8-10","Lateral Raise|4|12-15","Pec Deck|3|10-15","Rear Delt Fly|3|12-15"]},
  {"n":"LEGS","x":["Leg Press|4|10-12","Leg Extension|3|12-15","Seated Leg Curl|3|10-12"]}]},
-{"u":"nathanp","g":"male","up":1.18,"lo":1.12,"days":[1,2,3,5,6],"t":"18:00","we":"09:15","miss":0.1,"rest":2.7,"wu":true,"bw":89.7,"drift":0.15,"steps":null,"first":4,"split":"PPL Power","plan":[
+{"u":"nathan","g":"male","up":1.18,"lo":1.12,"days":[1,2,3,5,6],"t":"18:00","we":"09:15","miss":0.1,"rest":2.7,"wu":true,"bw":89.7,"drift":0.15,"steps":null,"first":4,"split":"PPL Power","plan":[
  {"n":"PUSH","x":["Barbell Bench Press|4|4-6","Seated Dumbbell Shoulder Press|3|6-10","Machine Chest Press|3|8-12","Triceps Pushdown|3|8-12"]},
  {"n":"PULL","x":["Barbell Row|4|5-8","Weighted Chin-up|3|5-8","Seated Cable Row|3|8-12","Shrug|3|8-12","Preacher Curl|3|8-10"]},
  {"n":"LEGS","x":["Back Squat|4|4-6","Romanian Deadlift|3|6-10","Leg Extension|3|10-12","Standing Calf Raise|4|8-12"]},
@@ -430,17 +430,17 @@ declare
  {"n":"PULL","x":["Pull-up (Bodyweight)|4|6-12","Dumbbell Row|3|8-12","Face Pull|3|12-15","Dumbbell Curl|3|10-12"]},
  {"n":"LEGS","x":["Front Squat|3|6-10","Romanian Deadlift|3|8-10","Walking Lunge|3|10-12","Hanging Leg Raise|3|8-15"]},
  {"n":"CONDITIONING","x":["Goblet Squat|3|12-15","Push-up (Bodyweight)|3|12-20","Rowing Machine|1|1-1"]}]},
-{"u":"marcusj","g":"male","up":1.45,"lo":1.38,"days":[1,2,3,5,6],"t":"10:20","we":"11:30","miss":0.08,"rest":2.8,"wu":true,"bw":101.8,"drift":0.1,"steps":null,"first":1,"split":"PPL Rest PL","plan":[
+{"u":"marcus","g":"male","up":1.45,"lo":1.38,"days":[1,2,3,5,6],"t":"10:20","we":"11:30","miss":0.08,"rest":2.8,"wu":true,"bw":101.8,"drift":0.1,"steps":null,"first":1,"split":"PPL Rest PL","plan":[
  {"n":"PUSH","x":["Incline Barbell Bench Press|4|6-8","Machine Chest Press|4|8-10","Machine Shoulder Press|3|8-10","Cable Lateral Raise|4|12-15","Triceps Pushdown|4|10-12"]},
  {"n":"PULL","x":["Chest-Supported Row|4|8-10","Lat Pulldown|4|8-12","Straight-Arm Pulldown|3|10-15","Cable Rear Delt Fly|3|12-15","Preacher Curl|4|8-12"]},
  {"n":"QUADS","x":["Hack Squat|4|6-10","Leg Press|3|10-12","Leg Extension|4|10-15","Standing Calf Raise|4|8-12"]},
  {"n":"ARMS & DELTS","x":["Seated Dumbbell Shoulder Press|3|8-10","Lateral Raise|4|12-15","Hammer Curl|4|8-12","Skull Crusher|4|8-12"]},
  {"n":"HAMS & BACK","x":["Romanian Deadlift|4|6-10","Seated Leg Curl|4|8-12","Barbell Row|3|8-10","Seated Calf Raise|3|12-15"]}]},
-{"u":"ben.s","g":"male","up":0.76,"lo":0.82,"days":[2,4,7],"t":"17:00","we":"15:15","miss":0.22,"rest":2.2,"wu":false,"bw":91.2,"drift":-0.6,"steps":8200,"first":1,"split":"PPL + Cardio","plan":[
+{"u":"ben","g":"male","up":0.76,"lo":0.82,"days":[2,4,7],"t":"17:00","we":"15:15","miss":0.22,"rest":2.2,"wu":false,"bw":91.2,"drift":-0.6,"steps":8200,"first":1,"split":"PPL + Cardio","plan":[
  {"n":"PUSH","x":["Machine Chest Press|3|10-12","Seated Dumbbell Shoulder Press|3|10-12","Cable Fly|3|12-15","Triceps Pushdown|3|12-15","Incline Walk|1|1-1"]},
  {"n":"PULL","x":["Lat Pulldown|3|10-12","Seated Cable Row|3|10-12","Cable Curl|3|12-15","Incline Walk|1|1-1"]},
  {"n":"LEGS","x":["Leg Press|3|10-12","Seated Leg Curl|3|10-12","Leg Extension|3|12-15","Cable Crunch|3|12-15","Stationary Bike|1|1-1"]}]},
-{"u":"adriang","g":"male","up":1.02,"lo":0.9,"days":[2,3,5,6,7],"t":"13:30","we":"12:15","miss":0.15,"rest":2.2,"wu":true,"bw":77.7,"drift":0.1,"steps":null,"first":0,"split":"Aesthetic PPL","plan":[
+{"u":"adrian","g":"male","up":1.02,"lo":0.9,"days":[2,3,5,6,7],"t":"13:30","we":"12:15","miss":0.15,"rest":2.2,"wu":true,"bw":77.7,"drift":0.1,"steps":null,"first":0,"split":"Aesthetic PPL","plan":[
  {"n":"PUSH","x":["Incline Dumbbell Press|4|8-10","Machine Chest Press|3|8-12","Lateral Raise|5|12-20","Cable Fly|3|12-15","Overhead Triceps Extension|3|10-12"]},
  {"n":"PULL","x":["Lat Pulldown|4|8-12","Seated Cable Row|3|8-12","Rear Delt Fly|4|12-15","Preacher Curl|3|8-12","Hammer Curl|3|10-12"]},
  {"n":"LEGS","x":["Bulgarian Split Squat|3|8-12","Leg Press|3|10-12","Lying Leg Curl|3|10-12","Seated Calf Raise|4|12-15"]},
