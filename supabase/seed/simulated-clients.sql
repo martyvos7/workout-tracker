@@ -10,7 +10,7 @@
 --   Remove all: select sim.remove_all();
 --
 -- While martyn has the app open between 6 am and midnight (Melbourne), at least two of them are
--- training (sim.ensure_live). The rest of the time they only train when they normally would.
+-- training (sim.ensure_live), as far as one workout a day each allows. The rest of the time they only train when they normally would.
 --
 -- The engine reads each account's real plan when a workout starts, so if martyn edits a simulated
 -- client's plan in the app, their next workout follows it.
@@ -314,6 +314,9 @@ end $$;
 
 -- Keep at least two people training while martyn is looking, 6 am to midnight. Whoever would most
 -- plausibly be at the gym goes first: due later today, then those with the fewest recent workouts.
+-- Nobody trains twice in a day, so fifteen people can't fill every hour. They are paced over the day,
+-- 3 from 6 am rising to all by 11:30 pm: ahead of that pace only one is kept training, or none, so
+-- that somebody is left for the evening.
 create function sim.ensure_live(p_now timestamptz default now()) returns void
 language plpgsql set search_path = '' as $$
 declare
@@ -321,6 +324,9 @@ declare
   v_midnight timestamptz := (v_local::date + 1)::timestamp at time zone 'Australia/Melbourne';
   v_running int;
   v_staying int;
+  v_used int;
+  v_total int;
+  v_pace numeric;
   v_user uuid;
   v_at timestamptz;
   v_session uuid;
@@ -336,23 +342,26 @@ begin
     select count(*), count(*) filter (where s.finish_at > least(p_now + interval '6 minutes', v_midnight - interval '5 minutes'))
     into v_running, v_staying
     from sim.sessions s join public.workout_sessions ws on ws.id = s.session_id and ws.status = 'in_progress';
-    exit when v_staying >= 2;
+    select count(*) filter (where a.started), count(*) into v_used, v_total
+    from sim.agenda a join sim.people p on p.user_id = a.user_id and p.active where a.day = v_local::date;
+    v_pace := 3 + (v_total - 3) * least(1, extract(epoch from v_local::time - time '06:00') / 63000.0);
+    exit when v_staying >= case when v_used < v_pace then 2 when v_used < v_pace + 1 then 1 else 0 end;
 
     select c.user_id into v_user from (
       select p.user_id, sim.recent_workouts(p.user_id, p_now) as recent, cardinality(p.train_days) as usual,
-        a.started as today, not a.started and a.start_at between p_now and p_now + interval '4 hours' as soon,
+        a.started as today, not a.started and a.start_at between p_now and p_now + interval '90 minutes' as soon,
         (select max(coalesce(ws.completed_at, ws.started_at)) from public.workout_sessions ws where ws.user_id = p.user_id) as last_at
       from sim.people p join sim.agenda a on a.user_id = p.user_id and a.day = v_local::date
       where p.active and not exists (select 1 from public.workout_sessions ws where ws.user_id = p.user_id and ws.status = 'in_progress')
     ) c
-    where coalesce(c.last_at < p_now - interval '5 hours', true)
-    order by case when c.today then 4 when c.soon then 0 when c.recent <= c.usual then 1 when c.recent < 6 then 2 else 3 end,
+    where not c.today and coalesce(c.last_at < p_now - interval '5 hours', true)
+    order by case when c.soon then 0 when c.recent <= c.usual then 1 when c.recent < 6 then 2 else 3 end,
       c.recent - c.usual, random()
     limit 1;
     exit when v_user is null;
 
     -- Already under way when he opens the app; if he is watching, they walk in and start.
-    v_at := p_now - case when v_running >= 2 then interval '0' else make_interval(secs => 360 + random() * 1500) end;
+    v_at := p_now - case when v_running >= 2 then interval '0' else make_interval(secs => 180 + random() * 540) end;
     update sim.agenda set started = true, missed = false, start_at = v_at where user_id = v_user and day = v_local::date;
     begin
       v_session := sim.start_workout(v_user, v_at);
