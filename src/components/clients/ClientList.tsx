@@ -166,7 +166,7 @@ export function ClientList({ pane }: { pane?: RefObject<HTMLElement | null> }) {
           reload();
         }}
       />
-      {data && <FirstWeek hasClients={list.length > 0} onInvite={() => setSheet("link")} />}
+      {data && list.length < 10 && <FirstWeek hasClients={list.length > 0} onInvite={() => setSheet("link")} />}
       {loading && !data ? (
         <Spinner />
       ) : error && !data ? (
@@ -208,7 +208,7 @@ export function ClientList({ pane }: { pane?: RefObject<HTMLElement | null> }) {
           <ul className="border-t border-line">
             {shown.slice(0, view.shown).map((c) => (
               <li key={c.client_id} className="border-b border-line">
-                <button type="button" onClick={() => (picked ? toggle(c.client_id) : open(c))} role={picked ? "checkbox" : undefined} aria-checked={picked ? picked.has(c.client_id) : undefined} aria-current={pane && active?.id === c.client_id ? "true" : undefined} className={cx("flex min-h-[72px] w-full items-center gap-3 text-left", pane && !picked && active?.id === c.client_id && path !== "/clients" && "-mx-4 w-[calc(100%+2rem)] bg-surface-2 px-4")}>
+                <button type="button" onClick={() => (picked ? toggle(c.client_id) : open(c))} role={picked ? "checkbox" : undefined} aria-checked={picked ? picked.has(c.client_id) : undefined} aria-current={pane && active?.id === c.client_id ? "true" : undefined} className={cx("flex min-h-[72px] items-center gap-3 text-left", pane && !picked && active?.id === c.client_id && path !== "/clients" ? "-mx-4 w-[calc(100%+2rem)] bg-surface-2 px-4" : "w-full")}>
                   {picked && (
                     <span aria-hidden className={cx("grid size-6 shrink-0 place-items-center rounded-full border", picked.has(c.client_id) ? "border-accent bg-accent text-accent-ink" : "border-dim")}>
                       {picked.has(c.client_id) && <IconCheck className="!size-4" />}

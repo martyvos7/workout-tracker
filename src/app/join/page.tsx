@@ -183,7 +183,7 @@ function Join() {
           )}
           {errorBox}
           <Button type="submit" variant="primary" size="lg" disabled={busy}>
-            {busy ? tr`Please wait…` : mode === "signup" ? tr`Create account and join` : info.reusable ? tr`Sign in and ask to join` : tr`Sign in and join`}
+            {busy ? tr`Please wait…` : mode === "signup" ? (info.reusable ? tr`Create account and ask to join` : tr`Create account and join`) : info.reusable ? tr`Sign in and ask to join` : tr`Sign in and join`}
           </Button>
         </form>
       )}

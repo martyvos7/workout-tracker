@@ -155,14 +155,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   });
 
   if (columns) {
-    const withList = !pathname.startsWith("/settings");
+    const withList = !["/settings", "/messages"].some((p) => pathname.startsWith(p));
     return (
       <div className={cx("grid min-h-dvh", withList ? "grid-cols-[88px_minmax(320px,380px)_minmax(0,1fr)]" : "grid-cols-[88px_minmax(0,1fr)]")}>
         <nav aria-label={tr`Main`} className="sticky top-0 h-dvh border-r border-line pt-3">
           <ul className="flex flex-col gap-1">{tabLinks}</ul>
         </nav>
-        {/* Hidden rather than removed on Settings, so the list is still where you left it. */}
-        <aside ref={listColumn} aria-label={tr`Clients`} className={cx("sticky top-0 h-dvh overflow-y-auto overscroll-contain border-r border-line px-4", !withList && "hidden")}>
+        {/* Hidden rather than removed on Settings and Messages (which has its own list), so the list is still where you left it. */}
+        <aside ref={listColumn} aria-label={tr`Clients`} className={cx("sticky top-0 z-30 h-dvh overflow-y-auto overscroll-contain border-r border-line px-4", !withList && "hidden")}>
           <ClientList pane={listColumn} />
         </aside>
         <main key={mainKey} className={cx("mx-auto w-full max-w-3xl px-6", withList && "[&_.app-logo]:hidden", isChat ? "pb-0" : "pb-10")}>

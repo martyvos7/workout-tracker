@@ -15,7 +15,7 @@ async function hasAny(table: "program_templates" | "checkin_forms", userId: stri
   return (r.data ?? []).length > 0;
 }
 
-/** New trainers: four steps that tick themselves off. Gone once all are done, or when closed. */
+/** New trainers: four steps that tick themselves off. Gone once all are done, or when closed (the list hides it from 10 clients on). */
 export function FirstWeek({ hasClients, onInvite }: { hasClients: boolean; onInvite: () => void }) {
   const { user, profile } = useAuth();
   const key = `wt-first-week:${user?.id}`;
