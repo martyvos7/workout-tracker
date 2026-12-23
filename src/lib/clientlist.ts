@@ -5,9 +5,11 @@
 import { tr } from "./i18n.ts";
 import { checkinStatus, type CheckinSchedule, type CheckinState } from "./checkins.ts";
 
-export type ClientFilter = "all" | "review" | "overdue" | "quiet";
+export type StatusFilter = "all" | "review" | "overdue" | "quiet";
+/** A status, or one of the trainer's own labels. */
+export type ClientFilter = StatusFilter | `label:${string}`;
 
-export const CLIENT_FILTERS: { value: ClientFilter; label: string }[] = [
+export const CLIENT_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: tr`All` },
   { value: "review", label: tr`To review` },
   { value: "overdue", label: tr`Overdue` },
@@ -31,10 +33,11 @@ export interface FilterableClient {
 /** "Quiet" = no workout in the last 7 days and not training right now. */
 export const isQuiet = (c: FilterableClient) => !c.live_since && c.workouts_7d === 0;
 
-export function filterClients<T extends FilterableClient>(list: T[], query: string, filter: ClientFilter, flags: Record<string, CheckinFlags>): T[] {
+export function filterClients<T extends FilterableClient>(list: T[], query: string, filter: ClientFilter, flags: Record<string, CheckinFlags>, labels: Record<string, string[]> = {}): T[] {
   const q = query.trim().toLowerCase();
   return list.filter((c) => {
-    if (q && !c.username.toLowerCase().includes(q)) return false;
+    if (q && !c.username.toLowerCase().includes(q) && !labels[c.client_id]?.some((l) => l.toLowerCase().includes(q))) return false;
+    if (filter.startsWith("label:")) return !!labels[c.client_id]?.includes(filter.slice(6));
     const f = flags[c.client_id];
     if (filter === "review") return (f?.toReview ?? 0) > 0;
     if (filter === "overdue") return f?.state === "overdue";
@@ -70,7 +73,7 @@ export function trainingFirst<T extends FilterableClient>(list: T[]): T[] {
   return [...list].sort((a, b) => start(b) - start(a));
 }
 
-export function filterCounts<T extends FilterableClient>(list: T[], flags: Record<string, CheckinFlags>): Record<ClientFilter, number> {
+export function filterCounts<T extends FilterableClient>(list: T[], flags: Record<string, CheckinFlags>): Record<StatusFilter, number> {
   return {
     all: list.length,
     review: filterClients(list, "", "review", flags).length,
@@ -101,4 +104,11 @@ export function buildFlags(
     out[id] = { toReview: mine.filter((c) => c.status === "submitted").length, state: checkinStatus(s, now, done).state };
   }
   return out;
+}
+
+/** Every label in use with how many clients have it, A to Z. */
+export function labelCounts(labels: Record<string, string[]>): { label: string; n: number }[] {
+  const n = new Map<string, number>();
+  for (const l of Object.values(labels).flat()) n.set(l, (n.get(l) ?? 0) + 1);
+  return [...n].map(([label, count]) => ({ label, n: count })).sort((a, b) => a.label.localeCompare(b.label));
 }

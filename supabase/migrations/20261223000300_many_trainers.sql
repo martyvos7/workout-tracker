@@ -322,14 +322,14 @@ declare v_label text := btrim(p_label);
 begin
   perform public._require_trainer();
   if v_label is null or char_length(v_label) not between 1 and 24 then
-    raise exception 'Keep the label to 24 characters.' using errcode = '22023';
+    raise exception 'Keep the group name to 24 characters.' using errcode = '22023';
   end if;
   if not p_on then
     delete from public.client_labels where trainer_id = auth.uid() and client_id = any(p_clients) and label = v_label;
     return;
   end if;
   if (select count(distinct label) from public.client_labels where trainer_id = auth.uid() and label <> v_label) >= 30 then
-    raise exception 'You can have 30 labels. Remove one first.' using errcode = '53400';
+    raise exception 'You can have 30 groups. Remove one first.' using errcode = '53400';
   end if;
   insert into public.client_labels (trainer_id, client_id, label)
   select auth.uid(), tc.client_id, v_label from public.trainer_clients tc

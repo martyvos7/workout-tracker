@@ -5,30 +5,12 @@
  * all the messages to find the check-in form).
  */
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { cx } from "@/components/ui";
-import { useAuth } from "@/lib/auth";
-import { checkinStatus, type CheckinStatus } from "@/lib/checkins";
-import { getSchedule, listCheckins } from "@/lib/checkins-data";
 import { tr } from "@/lib/i18n";
-import { getIntake } from "@/lib/onboarding-api";
-import { useLoad } from "@/lib/useLoad";
+import { useCoachingTodo } from "@/lib/useCoachingTodo";
 
 export function CoachingBar() {
-  const { user } = useAuth();
-  const [st, setSt] = useState<CheckinStatus | null>(null);
-  useEffect(() => {
-    if (!user) return;
-    let alive = true;
-    Promise.all([getSchedule(user.id), listCheckins(user.id, 8)])
-      .then(([s, list]) => alive && setSt(checkinStatus(s, new Date(), Object.fromEntries(list.map((c) => [c.due_on, c.status])))))
-      .catch(() => alive && setSt(null));
-    return () => {
-      alive = false;
-    };
-  }, [user]);
-  const intake = useLoad(() => (user ? getIntake(user.id) : Promise.resolve(null)), [user?.id]);
-  const intakeTodo = !intake.loading && !intake.error && !intake.data;
+  const { checkin: st, intakeTodo } = useCoachingTodo();
   const checkinFlag = st?.state === "overdue" ? tr`Overdue` : st?.state === "open" ? tr`Due` : null;
 
   const tiles: { href: string; label: string; flag: string | null }[] = [

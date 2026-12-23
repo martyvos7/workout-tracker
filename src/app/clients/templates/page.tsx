@@ -3,8 +3,9 @@ import { tr } from "@/lib/i18n";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { ReadyMade } from "@/components/clients/ReadyMade";
 import { IconChevronRight } from "@/components/LineIcons";
-import { EmptyState, ErrorState, LinkButton, PageHeader, Spinner } from "@/components/ui";
+import { ErrorState, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fmtDate } from "@/lib/dates";
 import { listTemplates } from "@/lib/templates-api";
@@ -41,11 +42,7 @@ function Templates() {
       ) : error && !data ? (
         <ErrorState error={error} onRetry={reload} />
       ) : list.length === 0 ? (
-        <EmptyState
-          title={tr`No templates yet`}
-          body={tr`Open a client's plan (or your own), pick a split and tap “Save as template”. You can then give it to any client as a fresh copy.`}
-          action={<LinkButton href="/plan">{tr`Go to Plan`}</LinkButton>}
-        />
+        <p className="pb-6 text-sm leading-relaxed text-muted">{tr`A template is a program you can give to any client as a fresh copy. Start with a ready-made one below, or open a client's plan, pick a split and tap “Save as template”.`}</p>
       ) : (
         <ul className="border-t border-line">
           {list.map((t) => (
@@ -63,6 +60,7 @@ function Templates() {
           ))}
         </ul>
       )}
+      {data && <ReadyMade userId={user.id} have={list.map((t) => t.name)} onAdded={reload} />}
       <p className="mt-6 text-xs text-dim">{tr`Giving a template to a client copies it into their plan as a new split. Changing their copy never changes the template.`}</p>
     </>
   );

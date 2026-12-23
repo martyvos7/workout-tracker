@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { BrandCard } from "@/components/Brand";
 import { Button, EmptyState, ErrorState, Field, inputCls, LinkButton, Logo, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { parseInviteCode } from "@/lib/invites";
-import { acceptInvite, inviteInfo } from "@/lib/onboarding-api";
+import { joinInfo, joinTrainer } from "@/lib/onboarding-api";
 import { sb } from "@/lib/supabase";
 import { displayLogin, normalizeUsername, USERNAME_RE, usernameToEmail } from "@/lib/username";
 import { useLoad } from "@/lib/useLoad";
@@ -35,13 +36,15 @@ export default function JoinPage() {
 function Join() {
   const code = parseInviteCode(useSearchParams().get("code"));
   const { user, loading: authLoading, profile, updateProfile, signOut } = useAuth();
-  const { data: info, error: infoError, loading, reload } = useLoad(() => (code ? inviteInfo(code) : Promise.resolve({ trainer_username: null, valid: false })), [code]);
+  const { data: info, error: infoError, loading, reload } = useLoad(() => (code ? joinInfo(code) : Promise.resolve(null)), [code]);
   const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [gender, setGender] = useState<"male" | "female" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /** The trainer who has to say yes, after using a reusable link. */
+  const [requested, setRequested] = useState<string | null>(null);
   const pendingGender = useRef<"male" | "female" | null>(null);
 
   // New account: save the body model once the profile has loaded (same as the login page).
@@ -55,11 +58,12 @@ function Join() {
   if (!code) return <BadLink />;
   if ((loading && !info) || authLoading) return <Spinner />;
   if (infoError && !info) return <ErrorState error={infoError} onRetry={reload} />;
-  if (!info?.valid) return <BadLink />;
-  const trainer = info.trainer_username ?? tr`your trainer`;
+  if (requested) return <Requested trainer={requested} />;
+  if (!info) return <BadLink />;
+  const trainer = info.brand_name || info.trainer_username;
 
   const accept = async () => {
-    await acceptInvite(code);
+    if ((await joinTrainer(code)) === "requested") return setRequested(trainer);
     // Full load so the shell picks up the new trainer (Trainer tab) straight away.
     window.location.replace("/trainer/intake");
   };
@@ -107,12 +111,15 @@ function Join() {
   return (
     <>
       <div>
-        <Logo size="lg" className="mb-6 items-start" />
+        {!info.logo && <Logo size="lg" className="mb-6 items-start" />}
         <p className="label">{tr`Invite`}</p>
         <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.02em]">{tr`Train with ${trainer}`}</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-muted">
           {tr`${trainer} will see your plan, workouts and weights, and can set up your training.`}
         </p>
+        <div className="mt-5 rounded-2xl border border-line p-4">
+          <BrandCard brand={{ name: info.brand_name, welcome: info.welcome, logo: info.logo }} username={info.trainer_username} photo={info.avatar_url} />
+        </div>
       </div>
 
       {user ? (
@@ -122,7 +129,7 @@ function Join() {
           </p>
           {errorBox}
           <Button variant="primary" size="lg" disabled={busy} onClick={() => void joinSignedIn()}>
-            {busy ? tr`Joining…` : tr`Join ${trainer}`}
+            {busy ? tr`Joining…` : info.reusable ? tr`Ask to join ${trainer}` : tr`Join ${trainer}`}
           </Button>
           <div className="flex items-center justify-between text-sm">
             <Link href="/" className="text-muted underline underline-offset-2">
@@ -176,10 +183,25 @@ function Join() {
           )}
           {errorBox}
           <Button type="submit" variant="primary" size="lg" disabled={busy}>
-            {busy ? tr`Please wait…` : mode === "signup" ? tr`Create account and join` : tr`Sign in and join`}
+            {busy ? tr`Please wait…` : mode === "signup" ? tr`Create account and join` : info.reusable ? tr`Sign in and ask to join` : tr`Sign in and join`}
           </Button>
         </form>
       )}
+    </>
+  );
+}
+
+function Requested({ trainer }: { trainer: string }) {
+  return (
+    <>
+      <Logo size="lg" className="items-start" />
+      <div role="status">
+        <EmptyState
+          title={tr`Request sent`}
+          body={tr`${trainer} has to accept you first. Until then you can already use the app, and nothing of yours is shared.`}
+          action={<LinkButton href="/" variant="primary">{tr`Go to the app`}</LinkButton>}
+        />
+      </div>
     </>
   );
 }

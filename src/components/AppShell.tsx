@@ -3,10 +3,12 @@ import { languagePending, onLanguageReady, tr } from "@/lib/i18n";
 import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { initTrainer, refreshChatThreads, useActiveClient, useChatThreads } from "@/lib/trainer";
 import { touchLastSeen } from "@/lib/friends";
+import { useWide } from "@/lib/useWide";
+import { ClientList } from "./clients/ClientList";
 import { DailyNote } from "./DailyNote";
 import { SyncBadge } from "./SyncBadge";
 import { cx, EmptyState, LinkButton, Spinner } from "./ui";
@@ -45,6 +47,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navTabs = trainerMode ? trainerTabs : hasTrainer ? clientTabs : tabs;
   const pathname = usePathname();
   const router = useRouter();
+  // Trainers on a computer: tabs on the left, then the client list, then the open screen.
+  const columns = useWide() && trainerMode;
+  const listColumn = useRef<HTMLElement>(null);
   const isPublic = PUBLIC.includes(pathname);
   const isWorkout = pathname.startsWith("/workout");
   const isChat = pathname.startsWith("/friends/chat");
@@ -102,59 +107,83 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (offMode) return <Spinner />;
   const pickClient = trainerMode && !client && isScoped(pathname);
 
+  const screen = pickClient ? (
+    <div className="pt-safe pt-16">
+      <EmptyState
+        title={tr`Pick a client first`}
+        body={tr`In Trainer mode, Plan, Progress and History show the client you pick.`}
+        action={
+          columns ? undefined : (
+            <LinkButton href="/clients" variant="primary">
+              {tr`Choose a client`}
+            </LinkButton>
+          )
+        }
+      />
+    </div>
+  ) : (
+    children
+  );
+  const mainKey = !trainerMode ? "own" : isScoped(pathname) ? `client:${client?.id ?? ""}` : "trainer";
+  const tabLinks = navTabs.map((t) => {
+    const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
+    if (LOCKED_TABS.includes(t.href)) {
+      return (
+        <li key={t.href}>
+          <span aria-disabled="true" className="flex min-h-16 cursor-not-allowed flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted opacity-30">
+            <t.icon />
+            {t.label}
+          </span>
+        </li>
+      );
+    }
+    return (
+      <li key={t.href}>
+        <Link
+          href={t.href}
+          aria-current={active ? "page" : undefined}
+          className={cx("flex min-h-16 flex-col items-center justify-center gap-1 font-medium", navTabs.length === 6 && t.label.length > 10 ? "text-[9px]" : "text-[10.5px]", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
+        >
+          <span className="relative">
+            <t.icon />
+            {(t.href === "/messages" || t.href === "/trainer") && <UnreadDot threads={threads} />}
+          </span>
+          {t.label}
+        </Link>
+      </li>
+    );
+  });
+
+  if (columns) {
+    const withList = !pathname.startsWith("/settings");
+    return (
+      <div className={cx("grid min-h-dvh", withList ? "grid-cols-[88px_minmax(320px,380px)_minmax(0,1fr)]" : "grid-cols-[88px_minmax(0,1fr)]")}>
+        <nav aria-label={tr`Main`} className="sticky top-0 h-dvh border-r border-line pt-3">
+          <ul className="flex flex-col gap-1">{tabLinks}</ul>
+        </nav>
+        {/* Hidden rather than removed on Settings, so the list is still where you left it. */}
+        <aside ref={listColumn} aria-label={tr`Clients`} className={cx("sticky top-0 h-dvh overflow-y-auto overscroll-contain border-r border-line px-4", !withList && "hidden")}>
+          <ClientList pane={listColumn} />
+        </aside>
+        <main key={mainKey} className={cx("mx-auto w-full max-w-3xl px-6", withList && "[&_.app-logo]:hidden", isChat ? "pb-0" : "pb-10")}>
+          {screen}
+        </main>
+        <DailyNote />
+        {!isChat && <SyncBadge />}
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
-      <main key={!trainerMode ? "own" : isScoped(pathname) ? `client:${client?.id ?? ""}` : "trainer"} className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>
-        {pickClient ? (
-          <div className="pt-safe pt-16">
-            <EmptyState
-              title={tr`Pick a client first`}
-              body={tr`In Trainer mode, Plan, Progress and History show the client you pick.`}
-              action={
-                <LinkButton href="/clients" variant="primary">
-                  {tr`Choose a client`}
-                </LinkButton>
-              }
-            />
-          </div>
-        ) : (
-          children
-        )}
+      <main key={mainKey} className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>
+        {screen}
       </main>
       <DailyNote />
       {!isWorkout && !isChat && <SyncBadge />}
       {!isWorkout && !isChat && (
         <nav aria-label={tr`Main`} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg [transform:translateZ(0)]">
-          <ul className={cx("mx-auto grid max-w-2xl", navTabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>
-            {navTabs.map((t) => {
-              const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href) || (t.href === "/plan" && pathname.startsWith("/exercises"));
-              if (LOCKED_TABS.includes(t.href)) {
-                return (
-                  <li key={t.href}>
-                    <span aria-disabled="true" className="flex min-h-16 cursor-not-allowed flex-col items-center justify-center gap-1 text-[11px] font-semibold text-muted opacity-30">
-                      <t.icon />
-                      {t.label}
-                    </span>
-                  </li>
-                );
-              }
-              return (
-                <li key={t.href}>
-                  <Link
-                    href={t.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cx("flex min-h-16 flex-col items-center justify-center gap-1 font-medium", navTabs.length === 6 && t.label.length > 10 ? "text-[9px]" : "text-[10.5px]", active ? "text-ink [&_svg]:text-accent" : "text-dim")}
-                  >
-                    <span className="relative">
-                      <t.icon />
-                      {(t.href === "/messages" || t.href === "/trainer") && <UnreadDot threads={threads} />}
-                    </span>
-                    {t.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <ul className={cx("mx-auto grid max-w-2xl", navTabs.length === 6 ? "grid-cols-6" : "grid-cols-5")}>{tabLinks}</ul>
         </nav>
       )}
     </div>

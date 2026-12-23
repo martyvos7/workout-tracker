@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildFlags, filterClients, filterCounts, sortClients, trainingFirst, type CheckinFlags } from "./clientlist.ts";
+import { buildFlags, filterClients, filterCounts, labelCounts, sortClients, trainingFirst, type CheckinFlags } from "./clientlist.ts";
 
 const c = (id: string, username: string, workouts_7d = 1, live_since: string | null = null) => ({ client_id: id, username, workouts_7d, live_since });
 const list = [c("a", "Scar"), c("b", "bob", 0), c("d", "dan", 0, "2026-12-21T08:00:00Z")];
@@ -48,4 +48,12 @@ test("sorting: by name, by last workout both ways (never trained is longest ago)
   assert.deepEqual(names("longest"), ["adam", "zoe", "mia"]);
   assert.deepEqual(names("newest"), ["adam", "mia", "zoe"]);
   assert.equal(all[0].username, "zoe");
+});
+
+test("labels filter the list, are searchable and are counted", () => {
+  const labels = { a: ["Gym", "Online"], b: ["Online"] };
+  assert.deepEqual(filterClients(list, "", "label:Online", flags, labels).map((x) => x.client_id), ["a", "b"]);
+  assert.deepEqual(filterClients(list, "gym", "all", flags, labels).map((x) => x.client_id), ["a"]);
+  assert.deepEqual(filterClients(list, "", "label:Gone", flags, labels), []);
+  assert.deepEqual(labelCounts(labels), [{ label: "Gym", n: 1 }, { label: "Online", n: 2 }]);
 });

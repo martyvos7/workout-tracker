@@ -5,7 +5,7 @@ import { sb } from "./supabase";
 type CheckinRow = { client_id: string; due_on: string; status: "submitted" | "reviewed" };
 
 /** Every row of a read: the server hands out at most 1000 at a time. */
-async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown; count: number | null }>): Promise<T[]> {
+export async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown; count: number | null }>): Promise<T[]> {
   const rows: T[] = [];
   for (;;) {
     const r = await page(rows.length, rows.length + 999);

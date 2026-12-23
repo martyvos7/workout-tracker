@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { dataUser } from "./data";
 
 /** Rows drawn at first, and added each time the end comes near. */
@@ -13,31 +13,34 @@ interface View {
 }
 const left = new Map<string, View>();
 
+const scrollTop = (pane: RefObject<HTMLElement | null> | undefined, y: number) => (pane?.current ?? window).scrollTo(0, y);
+
 /**
  * Search, filter and scroll position of a long list. Call `leave()` when opening a row: coming back
  * then shows the list as it was, instead of starting at the top of 300 names again.
  * `ready` is whether the rows are there. Without a `name` (a list in a sheet) nothing is remembered.
+ * `pane` is the element that scrolls when the list doesn't scroll with the page.
  */
-export function useListView<F extends string>(name: string | null, all: F, ready: boolean) {
+export function useListView<F extends string>(name: string | null, all: F, ready: boolean, pane?: RefObject<HTMLElement | null>) {
   const key = name && `${dataUser()}:${name}`;
   const [view, setView] = useState<View>(() => (key && left.get(key)) || { query: "", filter: all, shown: PAGE, y: 0 });
   const returnTo = useRef(view.y);
 
   useLayoutEffect(() => {
     if (!ready || !returnTo.current) return;
-    window.scrollTo(0, returnTo.current);
+    scrollTop(pane, returnTo.current);
     returnTo.current = 0;
-  }, [ready]);
+  }, [ready, pane]);
 
   const change = useCallback(
     (patch: Partial<View>) => {
       setView((v) => ({ ...v, ...patch, shown: PAGE }));
       if (key) {
         left.delete(key);
-        window.scrollTo(0, 0);
+        scrollTop(pane, 0);
       }
     },
-    [key],
+    [key, pane],
   );
 
   return {
@@ -50,7 +53,7 @@ export function useListView<F extends string>(name: string | null, all: F, ready
     restart: useCallback(() => change({}), [change]),
     more: useCallback(() => setView((v) => ({ ...v, shown: v.shown + PAGE })), []),
     leave: () => {
-      if (key) left.set(key, { ...view, y: window.scrollY });
+      if (key) left.set(key, { ...view, y: pane?.current?.scrollTop ?? window.scrollY });
     },
   };
 }

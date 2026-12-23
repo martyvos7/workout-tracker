@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
+import { CoachingTodo } from "@/components/CoachingTodo";
 import { TodayBody } from "@/components/tracking/TodayBody";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type LoadMode, type PlanTree } from "@/lib/data";
@@ -195,6 +196,8 @@ export default function TodayPage() {
           </div>
         ))}
       </div>
+
+      <CoachingTodo />
 
       <div className="flex flex-col">
         {active ? (
