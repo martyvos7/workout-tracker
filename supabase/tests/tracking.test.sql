@@ -15,6 +15,7 @@ values
 insert into public.trainer_clients (trainer_id, client_id) values
   ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1'),
   ('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-0000000000b2');
+update public.profiles set is_trainer = true where id in (select trainer_id from public.trainer_clients);
 
 -- Seed (as superuser): one day + one photo + its object for A and for B.
 insert into public.daily_metrics (user_id, day, weight_kg, steps, water_ml) values
