@@ -9,6 +9,9 @@
 --   Pause:      update sim.people set active = false;
 --   Remove all: select sim.remove_all();
 --
+-- While martyn has the app open between 6 am and midnight (Melbourne), at least two of them are
+-- training (sim.ensure_live). The rest of the time they only train when they normally would.
+--
 -- The engine reads each account's real plan when a workout starts, so if martyn edits a simulated
 -- client's plan in the app, their next workout follows it.
 
@@ -26,7 +29,7 @@ create table sim.people (
   weekday_time time not null,
   weekend_time time not null,
   miss numeric not null,             -- chance of skipping a training day
-  rest_min numeric not null,         -- usual minutes per set, rest included
+  rest_min numeric not null,         -- pace between sets, 2.4 = average
   warmups boolean not null,
   bodyweight numeric,                -- null = never logs body weight
   drift numeric not null default 0,  -- kg per week (bulking or cutting)
@@ -113,6 +116,13 @@ language sql immutable set search_path = '' as $$
     else greatest(2.5, round(p_kg / 2.5) * 2.5) end
 $$;
 
+-- Workouts in the six days before p_at.
+create function sim.recent_workouts(p_user uuid, p_at timestamptz) returns int
+language sql stable set search_path = '' as $$
+  select count(*)::int from public.workout_sessions
+  where user_id = p_user and status <> 'abandoned' and started_at > p_at - interval '6 days 12 hours' and started_at < p_at
+$$;
+
 -- Decide the day for everyone who has no agenda for it yet.
 create function sim.plan_day(p_day date) returns void
 language plpgsql set search_path = '' as $$
@@ -128,6 +138,8 @@ begin
     v_trains := extract(isodow from p_day)::int = any (p.train_days)
       -- Sometimes a missed workout is made up the next day.
       or (random() < 0.4 and exists (select 1 from sim.agenda a where a.user_id = p.user_id and a.day = p_day - 1 and a.missed));
+    -- Extra workouts earlier in the week are paid back with a rest day.
+    v_trains := v_trains and sim.recent_workouts(p.user_id, (p_day + time '12:00') at time zone 'Australia/Melbourne') <= cardinality(p.train_days);
     v_missed := v_trains and random() < case when to_char(p_day, 'MM-DD') = '12-25' then 0.85 else p.miss end;
     v_time := case when extract(isodow from p_day) >= 6 then p.weekend_time else p.weekday_time end;
     -- Mostly close to their usual time, up to 45 minutes either side.
@@ -144,7 +156,8 @@ begin
 end $$;
 
 -- Begin the person's next workout at p_at and write the script of sets that will follow.
-create function sim.start_workout(p_user uuid, p_at timestamptz) returns void
+-- Returns the workout, or null if there was nothing to start.
+create function sim.start_workout(p_user uuid, p_at timestamptz) returns uuid
 language plpgsql set search_path = '' as $$
 declare
   p sim.people;
@@ -165,17 +178,18 @@ declare
   v_set int;
   v_std sim.standards;
   v_mins int;
+  v_rest numeric;
   r record;
 begin
   select * into strict p from sim.people where user_id = p_user;
-  if exists (select 1 from public.workout_sessions where user_id = p_user and status = 'in_progress') then return; end if;
+  if exists (select 1 from public.workout_sessions where user_id = p_user and status = 'in_progress') then return null; end if;
 
   select s.id into v_split from public.training_splits s
   where s.user_id = p_user and s.archived_at is null order by s.sort_order, s.created_at limit 1;
   select array_agg(d.id order by d.sort_order) into v_days from public.workout_days d
   where d.split_id = v_split and d.archived_at is null
     and exists (select 1 from public.planned_exercises pe where pe.workout_day_id = d.id);
-  if v_days is null then return; end if;
+  if v_days is null then return null; end if;
   -- The day after the last one finished, so a missed workout is picked up rather than dropped.
   select ws.workout_day_id into v_last from public.workout_sessions ws
   where ws.user_id = p_user and ws.status = 'completed' and ws.workout_day_id = any (v_days)
@@ -227,12 +241,17 @@ begin
     if not r.reps_only then v_target := least(r.max_reps, greatest(r.min_reps, v_target)); end if;
 
     v_set := 0;
+    -- Walk over, wait for the station, load it up.
+    v_t := v_t + make_interval(secs => 45 + random() * 105);
+    -- Seconds of rest between sets: long on heavy compounds, short on isolation work.
+    v_rest := p.rest_min / 2.4 * case when r.movement_type <> 'compound' then 80 when r.max_reps <= 8 then 170 else 125 end;
     if p.warmups and v_n = 1 and r.movement_type = 'compound' and v_w >= 40 then
       for i in 1 .. case when v_w >= 80 then 2 else 1 end loop
         v_set := v_set + 1;
-        v_t := v_t + make_interval(secs => 80 + random() * 60);
+        v_t := v_t + make_interval(secs => 40 + random() * 20);
         insert into sim.script (session_id, session_exercise_id, user_id, due_at, set_number, set_type, weight_kg, reps)
         values (v_session, v_se, p_user, v_t, v_set, 'warmup', sim.gym_weight(v_w * (0.3 + 0.25 * i), r.equipment, r.increment_kg), 12 - 4 * (i - 1));
+        v_t := v_t + make_interval(secs => 50 + random() * 40);
       end loop;
     end if;
 
@@ -240,13 +259,16 @@ begin
     v_first := v_r;
     for i in 1 .. r.target_sets loop
       v_set := v_set + 1;
-      -- Big lifts take longer; everyone drifts a bit around their usual rest.
-      v_t := v_t + make_interval(secs => 60 * p.rest_min * (0.75 + random() * 0.5) * case when r.movement_type = 'compound' then 1.15 else 0.85 end);
-      if i > 1 and random() < 0.55 then v_r := greatest(2, v_r - 1); end if;
+      if i > 1 then
+        -- Rest, never quite the same length, and now and then a longer break (water, phone, a chat).
+        v_t := v_t + make_interval(secs => v_rest * (0.8 + random() * 0.45) + case when random() < 0.07 then 60 + random() * 120 else 0 end);
+        if random() < 0.55 then v_r := greatest(2, v_r - 1); end if;
+      end if;
+      -- The set itself, about 3 to 4 seconds a rep.
+      v_t := v_t + make_interval(secs => 5 + v_r * (3 + random()));
       insert into sim.script (session_id, session_exercise_id, user_id, due_at, set_number, weight_kg, reps)
       values (v_session, v_se, p_user, v_t, v_set, v_w, v_r);
     end loop;
-    v_t := v_t + make_interval(secs => 40 + random() * 140);
 
     -- Next time: usually a rep more, and more weight once the top of the range is reached.
     if not v_off then
@@ -261,6 +283,7 @@ begin
 
   insert into sim.sessions (session_id, user_id, finish_at)
   values (v_session, p_user, v_t + make_interval(secs => 30 + random() * 150));
+  return v_session;
 end $$;
 
 -- Log everything that has fallen due by p_now, and close workouts that are over.
@@ -289,7 +312,82 @@ begin
   where ws.id = s.session_id and ws.status = 'in_progress' and s.finish_at <= p_now;
 end $$;
 
--- Runs every minute.
+-- Keep at least two people training while martyn is looking, 6 am to midnight. Whoever would most
+-- plausibly be at the gym goes first: due later today, then those with the fewest recent workouts.
+create function sim.ensure_live(p_now timestamptz default now()) returns void
+language plpgsql set search_path = '' as $$
+declare
+  v_local timestamp := p_now at time zone 'Australia/Melbourne';
+  v_midnight timestamptz := (v_local::date + 1)::timestamp at time zone 'Australia/Melbourne';
+  v_running int;
+  v_staying int;
+  v_user uuid;
+  v_at timestamptz;
+  v_session uuid;
+  v_late interval;
+begin
+  if v_local::time < time '06:00' or p_now > v_midnight - interval '5 minutes' then return; end if;
+  perform pg_advisory_xact_lock(hashtext('sim.tick'));
+  perform sim.plan_day(v_local::date);
+  perform sim.log_due(p_now);
+
+  for i in 1 .. 4 loop
+    -- Someone about to finish no longer counts, so the next person arrives before they leave.
+    select count(*), count(*) filter (where s.finish_at > least(p_now + interval '6 minutes', v_midnight - interval '5 minutes'))
+    into v_running, v_staying
+    from sim.sessions s join public.workout_sessions ws on ws.id = s.session_id and ws.status = 'in_progress';
+    exit when v_staying >= 2;
+
+    select c.user_id into v_user from (
+      select p.user_id, sim.recent_workouts(p.user_id, p_now) as recent, cardinality(p.train_days) as usual,
+        a.started as today, not a.started and a.start_at between p_now and p_now + interval '4 hours' as soon,
+        (select max(coalesce(ws.completed_at, ws.started_at)) from public.workout_sessions ws where ws.user_id = p.user_id) as last_at
+      from sim.people p join sim.agenda a on a.user_id = p.user_id and a.day = v_local::date
+      where p.active and not exists (select 1 from public.workout_sessions ws where ws.user_id = p.user_id and ws.status = 'in_progress')
+    ) c
+    where coalesce(c.last_at < p_now - interval '5 hours', true)
+    order by case when c.today then 4 when c.soon then 0 when c.recent <= c.usual then 1 when c.recent < 6 then 2 else 3 end,
+      c.recent - c.usual, random()
+    limit 1;
+    exit when v_user is null;
+
+    -- Already under way when he opens the app; if he is watching, they walk in and start.
+    v_at := p_now - case when v_running >= 2 then interval '0' else make_interval(secs => 360 + random() * 1500) end;
+    update sim.agenda set started = true, missed = false, start_at = v_at where user_id = v_user and day = v_local::date;
+    begin
+      v_session := sim.start_workout(v_user, v_at);
+      -- Late in the evening they started early enough to be done by midnight.
+      select s.finish_at - (v_midnight - make_interval(secs => random() * 180)) into v_late from sim.sessions s where s.session_id = v_session;
+      if v_late > interval '0' then
+        update public.workout_sessions set started_at = started_at - v_late, created_at = created_at - v_late where id = v_session;
+        update public.session_exercises set created_at = created_at - v_late where session_id = v_session;
+        update sim.script set due_at = due_at - v_late where session_id = v_session;
+        update sim.sessions set finish_at = finish_at - v_late where session_id = v_session;
+        update sim.agenda set start_at = start_at - v_late where user_id = v_user and day = v_local::date;
+      end if;
+    exception when others then
+      raise warning 'sim: % could not start: %', v_user, sqlerrm;
+    end;
+    perform sim.log_due(p_now);
+  end loop;
+
+  update public.profiles pr set last_seen_at = p_now from public.workout_sessions ws, sim.sessions s
+  where s.session_id = ws.id and ws.status = 'in_progress' and pr.id = ws.user_id;
+end $$;
+
+-- martyn's app says "I'm open" when it opens and every minute after, so this runs before he
+-- reaches the friends list. A problem here must never get in the way of his app.
+create function sim.on_trainer_seen() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform sim.ensure_live(now());
+  return null;
+exception when others then
+  raise warning 'sim: %', sqlerrm;
+  return null;
+end $$;
+
+-- Runs every 15 seconds, so sets show up close to when they are done.
 create function sim.tick(p_now timestamptz default now()) returns void
 language plpgsql set search_path = '' as $$
 declare
@@ -327,12 +425,17 @@ begin
   insert into public.daily_metrics (user_id, day, steps) select user_id, day, steps from s
   on conflict (user_id, day) do update set steps = excluded.steps;
 
+  if exists (select 1 from public.profiles pr where pr.last_seen_at > p_now - interval '90 seconds'
+             and pr.id in (select tc.trainer_id from public.trainer_clients tc join sim.people p on p.user_id = tc.client_id)) then
+    perform sim.ensure_live(p_now);
+  end if;
+
   -- "Active 5m ago": while training, and a few times over the day.
   update public.profiles pr set last_seen_at = p_now
   from sim.people p
   where pr.id = p.user_id and p.active and (
     exists (select 1 from public.workout_sessions ws where ws.user_id = p.user_id and ws.status = 'in_progress')
-    or (v_local::time between time '06:30' and time '22:45' and random() < 0.004));
+    or (v_local::time between time '06:30' and time '22:45' and random() < 0.001));
 end $$;
 
 -- Deletes the simulated accounts (and only those), their data, the schedule and this schema.
@@ -365,6 +468,8 @@ declare
   v_dayno int;
   v_exno int;
   part text[];
+  r record;
+  v_joined timestamptz;
   v_today date := (now() at time zone 'Australia/Melbourne')::date;
   v_people jsonb := $people$[
 {"u":"chloe","g":"female","up":0.42,"lo":0.82,"days":[1,2,4,5,6],"t":"06:15","we":"09:00","miss":0.12,"rest":2.2,"wu":true,"bw":61.5,"drift":-0.2,"steps":10500,"first":2,"split":"Booty Builder","plan":[
@@ -495,10 +600,27 @@ begin
       coalesce((select max(coalesce(ws.completed_at, now())) from public.workout_sessions ws where ws.user_id = pr.id), '-infinity'),
       now() - make_interval(mins => 4 + (random() * 600)::int))
   from sim.people s where s.user_id = pr.id;
+
+  -- Join dates spread over the weeks before each person's first workout, at a time people are awake;
+  -- the two newest signed up shortly before they first trained.
+  for r in
+    select p.user_id, f.first_at, (array[0, 0, 1, 1, 2, 3, 4, 5, 6, 8, 9, 11, 12, 14, 16])[row_number() over (order by random())] as gap
+    from sim.people p cross join lateral (select min(ws.started_at) as first_at from public.workout_sessions ws where ws.user_id = p.user_id) f
+  loop
+    v_joined := case when r.gap = 0 then r.first_at - make_interval(secs => 900 + random() * 2400)
+      else ((r.first_at at time zone 'Australia/Melbourne')::date - r.gap + time '08:00') at time zone 'Australia/Melbourne' + make_interval(secs => random() * 50400) end;
+    update auth.users set created_at = v_joined, email_confirmed_at = v_joined where id = r.user_id;
+    update auth.identities set created_at = v_joined where user_id = r.user_id;
+    update public.profiles set created_at = v_joined where id = r.user_id;
+  end loop;
+
+  -- Only martyn's own "app is open" ping sets it off; nobody else's updates touch it.
+  execute format('create trigger sim_trainer_seen after update of last_seen_at on public.profiles
+    for each row when (new.id = %L) execute function sim.on_trainer_seen()', v_trainer);
 end $$;
 
--- Every minute, and keep only a day of the job's own log.
-select cron.schedule('simulated-clients', '* * * * *', $$select sim.tick();
-  delete from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'simulated-clients') and end_time < now() - interval '1 day'$$);
+-- Keep only an hour of the job's own log.
+select cron.schedule('simulated-clients', '15 seconds', $$select sim.tick();
+  delete from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'simulated-clients') and end_time < now() - interval '1 hour'$$);
 
 commit;
