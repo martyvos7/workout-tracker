@@ -523,6 +523,7 @@ export const MESSAGES: Record<string, string[]> = {
   "Friends see your exercises and reps. Your weights stay private.": ["Tus amigos ven tus ejercicios y reps. Tus pesos son privados.", "Tes amis voient tes exercices et reps. Tes poids restent privés.", "Freunde sehen deine Übungen und Wdh. Deine Gewichte bleiben privat.", "Amigos veem seus exercícios e reps. Seus pesos ficam privados.", "Gli amici vedono esercizi e rip. I tuoi pesi restano privati."],
   "No friends yet": ["Aún no hay amigos", "Aucun ami", "Noch keine Freunde", "Nenhum amigo ainda", "Ancora nessun amico"],
   "Add someone by their username above.": ["Añade a alguien arriba por su usuario.", "Ajoute quelqu'un ci-dessus par son nom d'utilisateur.", "Füg oben jemanden über den Benutzernamen hinzu.", "Adicione alguém acima pelo usuário.", "Aggiungi qualcuno qui sopra col nome utente."],
+  "Adding new friends is paused for now.": ["Por ahora no se pueden añadir amigos nuevos.", "L'ajout de nouveaux amis est en pause pour le moment.", "Neue Freunde hinzufügen ist vorerst pausiert.", "Adicionar novos amigos está pausado por enquanto.", "L'aggiunta di nuovi amici è in pausa per ora."],
   "Requests": ["Solicitudes", "Demandes", "Anfragen", "Pedidos", "Richieste"],
   "Accept": ["Aceptar", "Accepter", "Annehmen", "Aceitar", "Accetta"],
   "Decline": ["Rechazar", "Refuser", "Ablehnen", "Recusar", "Rifiuta"],

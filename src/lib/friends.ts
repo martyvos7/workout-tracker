@@ -4,6 +4,10 @@ import { sb } from "./supabase";
 /** Messaging switch (martyn turned it off 2026-12-18): hides the Message button, unread badges and the chat page. Flip to true to bring it back. */
 export const MESSAGES_ENABLED = false;
 
+/** Adding friends switch (martyn paused it 2026-12-23): hides the add form and Accept, and stops counting requests in the badge.
+ *  Existing friends keep working and pending requests are kept. Flip to true to bring it back. */
+export const ADD_FRIENDS_ENABLED: boolean = false;
+
 export interface Friendship {
   id: string;
   friend_id: string;
