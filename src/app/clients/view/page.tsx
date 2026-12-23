@@ -8,7 +8,7 @@ import { IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { lastSeenText } from "@/lib/lastseen";
-import { ago, chatHref, clientsLastSeen, listClients, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
+import { ago, chatHref, clientsLastSeen, getClient, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientViewPage() {
@@ -30,9 +30,8 @@ function ClientView() {
   const { user } = useAuth();
   const router = useRouter();
   const active = useActiveClient();
-  const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const { data: client, error, loading, reload } = useLoad((mode) => getClient(id, mode), [user?.id, id], { savedFirst: true });
   const { data: seen } = useLoad(() => clientsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
-  const client = data?.find((c) => c.client_id === id) ?? null;
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -41,8 +40,8 @@ function ClientView() {
     if (client && active?.id !== client.client_id) setActiveClient({ id: client.client_id, username: client.username, gender: client.gender });
   }, [client, active?.id]);
 
-  if (loading && !data) return <Spinner />;
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (loading && !client) return <Spinner />;
+  if (error && !client) return <ErrorState error={error} onRetry={reload} />;
   if (!client || !user) return <EmptyState title={tr`Client not found`} action={<LinkButton href="/clients">{tr`Back to Clients`}</LinkButton>} />;
 
   const changePassword = async (e: React.FormEvent) => {

@@ -2,13 +2,15 @@
 import { tr, trText, trExercise } from "@/lib/i18n";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { Avatar } from "@/components/Avatar";
+import { MoreRows, SearchInput } from "@/components/LongList";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import { NameSheet } from "@/components/RowActions";
 import { Button, ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { assignTemplate, deleteTemplate, getTemplate, renameTemplate } from "@/lib/templates-api";
 import { schemeText, templateSummary } from "@/lib/templates";
 import { listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
+import { useListView } from "@/lib/useListView";
 import { useLoad } from "@/lib/useLoad";
 
 export default function TemplateViewPage() {
@@ -26,7 +28,8 @@ function TemplateView() {
   const { user } = useAuth();
   const router = useRouter();
   const { data: t, error, loading, reload } = useLoad(async () => (id ? getTemplate(id) : null), [id, user?.id]);
-  const { data: clients, error: clientsErr, reload: reloadClients } = useLoad(() => listClients(), [user?.id]);
+  const { data: clients, error: clientsErr, reload: reloadClients } = useLoad((mode) => listClients(mode), [user?.id], { savedFirst: true });
+  const view = useListView(null, "all", !!clients);
   const [renaming, setRenaming] = useState(false);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,6 +41,9 @@ function TemplateView() {
 
   const preset = clientId ? clients?.find((c) => c.client_id === clientId) : undefined;
   const back = `/clients/templates${clientId ? `?client=${clientId}` : ""}`;
+
+  const q = view.query.trim().toLowerCase();
+  const matches = (clients ?? []).filter((c) => !q || c.username.toLowerCase().includes(q));
 
   const assign = async (c: ClientOverview) => {
     setPicking(false);
@@ -149,16 +155,19 @@ function TemplateView() {
         ) : (
           <>
             <p className="mb-3 text-sm text-muted">{tr`They get a new split with these days. Their current plan stays as it is.`}</p>
+            {clients.length > 3 && <SearchInput value={view.query} onChange={view.setQuery} label={tr`Search clients`} className="mb-3" />}
+            {matches.length === 0 && <p className="py-6 text-center text-sm text-muted">{tr`No clients match.`}</p>}
             <ul className="border-t border-line">
-              {clients.map((c) => (
+              {matches.slice(0, view.shown).map((c) => (
                 <li key={c.client_id} className="border-b border-line">
                   <button type="button" onClick={() => void assign(c)} className="flex min-h-14 w-full items-center gap-3 text-left">
-                    <Avatar src={c.avatar_url} name={c.username} size={36} />
+                    <PersonAvatar id={c.client_id} name={c.username} size={36} />
                     <span className="min-w-0 flex-1 truncate font-semibold">{c.username}</span>
                   </button>
                 </li>
               ))}
             </ul>
+            <MoreRows shown={view.shown} total={matches.length} more={view.more} />
           </>
         )}
       </Sheet>

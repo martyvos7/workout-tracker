@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col">
-      <main key={trainerMode ? `client:${client?.id ?? ""}` : "own"} className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>
+      <main key={!trainerMode ? "own" : isScoped(pathname) ? `client:${client?.id ?? ""}` : "trainer"} className={cx("flex-1 px-4", isChat ? "pb-0" : isWorkout ? "pb-8" : "pb-28")}>
         {pickClient ? (
           <div className="pt-safe pt-16">
             <EmptyState

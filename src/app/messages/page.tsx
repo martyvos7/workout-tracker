@@ -1,10 +1,12 @@
 "use client";
 import { tr, locale } from "@/lib/i18n";
 import Link from "next/link";
-import { Avatar } from "@/components/Avatar";
 import { IconChevronRight } from "@/components/LineIcons";
-import { cx, EmptyState, LinkButton, PageHeader, Spinner } from "@/components/ui";
+import { MoreRows, SearchInput } from "@/components/LongList";
+import { PersonAvatar } from "@/components/PersonAvatar";
+import { cx, EmptyState, LinkButton, PageHeader, Segmented, Spinner } from "@/components/ui";
 import { chatHref, useChatThreads } from "@/lib/trainer";
+import { useListView } from "@/lib/useListView";
 
 function when(iso: string): string {
   const d = new Date(iso);
@@ -18,10 +20,15 @@ function when(iso: string): string {
 export default function MessagesPage() {
   const threads = useChatThreads(8000);
   const unread = (threads ?? []).reduce((a, t) => a + t.unread, 0);
+  const view = useListView<"all" | "unread">("messages", "all", threads !== null);
+  const q = view.query.trim().toLowerCase();
+  const list = (threads ?? []).filter((t) => (view.filter === "all" || t.unread > 0) && (!q || t.username.toLowerCase().includes(q)));
 
   return (
     <>
-      <PageHeader title={tr`Messages`} subtitle={threads ? (unread ? tr`${unread} unread` : tr`Chat with your clients`) : undefined} />
+      <PageHeader title={tr`Messages`} subtitle={threads ? (unread ? tr`${unread} unread` : tr`Chat with your clients`) : undefined}>
+        {(threads?.length ?? 0) > 3 && <SearchInput value={view.query} onChange={view.setQuery} label={tr`Search clients`} className="mb-2" />}
+      </PageHeader>
       {threads === null ? (
         <Spinner />
       ) : threads.length === 0 ? (
@@ -35,11 +42,26 @@ export default function MessagesPage() {
           }
         />
       ) : (
+        <>
+        {threads.length > 3 && (
+          <div className="mb-3">
+            <Segmented
+              label={tr`Filter messages`}
+              value={view.filter}
+              onChange={view.setFilter}
+              options={[
+                { value: "all", label: tr`All` },
+                { value: "unread", label: `${tr`Unread`} ${threads.filter((t) => t.unread > 0).length}` },
+              ]}
+            />
+          </div>
+        )}
+        {list.length === 0 && <p className="py-8 text-center text-sm text-muted">{q ? tr`No clients match.` : tr`No unread messages.`}</p>}
         <ul className="border-t border-line">
-          {threads.map((t) => (
+          {list.slice(0, view.shown).map((t) => (
             <li key={t.other_id} className="border-b border-line">
-              <Link href={chatHref(t.other_id, t.username)} className="flex min-h-[72px] items-center gap-3">
-                <Avatar src={t.avatar_url} name={t.username} size={44} />
+              <Link href={chatHref(t.other_id, t.username)} onClick={view.leave} className="flex min-h-[72px] items-center gap-3">
+                <PersonAvatar id={t.other_id} role={t.role} name={t.username} size={44} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
                     <span className={cx("min-w-0 flex-1 truncate text-[16px] text-ink", t.unread ? "font-bold" : "font-semibold")}>{t.username}</span>
@@ -58,6 +80,8 @@ export default function MessagesPage() {
             </li>
           ))}
         </ul>
+        <MoreRows shown={view.shown} total={list.length} more={view.more} />
+        </>
       )}
     </>
   );

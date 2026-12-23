@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { fmtDate } from "@/lib/dates";
 import { listTemplates } from "@/lib/templates-api";
 import { templateSummary } from "@/lib/templates";
-import { listClients } from "@/lib/trainer";
+import { getClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function TemplatesPage() {
@@ -25,8 +25,7 @@ function Templates() {
   const clientId = useSearchParams().get("client");
   const { user } = useAuth();
   const { data, error, loading, reload } = useLoad(async () => (user ? listTemplates(user.id) : []), [user?.id]);
-  const { data: clients } = useLoad(async () => (clientId ? listClients() : []), [user?.id, clientId]);
-  const client = clientId ? clients?.find((c) => c.client_id === clientId) : null;
+  const { data: client } = useLoad((mode) => getClient(clientId, mode), [user?.id, clientId], { savedFirst: true });
   const list = data ?? [];
   if (!user) return <Spinner />;
 

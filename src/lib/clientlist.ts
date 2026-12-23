@@ -43,6 +43,27 @@ export function filterClients<T extends FilterableClient>(list: T[], query: stri
   });
 }
 
+export type ClientSort = "name" | "recent" | "longest" | "newest";
+
+export const CLIENT_SORTS: { value: ClientSort; label: string }[] = [
+  { value: "name", label: tr`Name A–Z` },
+  { value: "recent", label: tr`Trained recently` },
+  { value: "longest", label: tr`Longest without training` },
+  { value: "newest", label: tr`Newest clients` },
+];
+
+/** "longest" starts with clients who never trained. Ties keep the order they came in (by name). */
+export function sortClients<T extends { username: string; last_workout_at: string | null; linked_at: string }>(list: T[], sort: ClientSort): T[] {
+  const trained = (c: T) => (c.last_workout_at ? Date.parse(c.last_workout_at) : 0);
+  const by: Record<ClientSort, (a: T, b: T) => number> = {
+    name: (a, b) => a.username.localeCompare(b.username),
+    recent: (a, b) => trained(b) - trained(a),
+    longest: (a, b) => trained(a) - trained(b),
+    newest: (a, b) => Date.parse(b.linked_at) - Date.parse(a.linked_at),
+  };
+  return [...list].sort(by[sort]);
+}
+
 /** Clients who are training right now come first, latest start on top; everyone else keeps their order. */
 export function trainingFirst<T extends FilterableClient>(list: T[]): T[] {
   const start = (c: T) => (c.live_since ? Date.parse(c.live_since) : 0);
@@ -66,10 +87,17 @@ export function buildFlags(
   now: Date,
 ): Record<string, CheckinFlags> {
   const out: Record<string, CheckinFlags> = {};
+  const byClient = new Map<string, typeof checkins>();
+  for (const c of checkins) {
+    const mine = byClient.get(c.client_id);
+    if (mine) mine.push(c);
+    else byClient.set(c.client_id, [c]);
+  }
+  const scheduleOf = new Map(schedules.map((s) => [s.client_id, s]));
   for (const id of ids) {
-    const mine = checkins.filter((c) => c.client_id === id);
+    const mine = byClient.get(id) ?? [];
     const done = Object.fromEntries(mine.map((c) => [c.due_on, c.status])) as Record<string, "submitted" | "reviewed">;
-    const s = schedules.find((x) => x.client_id === id) ?? null;
+    const s = scheduleOf.get(id) ?? null;
     out[id] = { toReview: mine.filter((c) => c.status === "submitted").length, state: checkinStatus(s, now, done).state };
   }
   return out;

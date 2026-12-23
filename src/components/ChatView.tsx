@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconChevronLeft, IconChevronRight, IconClose, IconHeart, IconPlus, IconSend } from "@/components/LineIcons";
-import { Avatar } from "@/components/Avatar";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import { cx, ErrorState, Segmented, Sheet, Spinner } from "@/components/ui";
 import { MicButton, RecordingBar, useVoiceRecorder, VoiceBubble } from "@/components/VoiceMessage";
 import { useAuth } from "@/lib/auth";
 import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
 import { loadVoiceUrls } from "@/lib/voice-data";
-import { listClients, refreshChatThreads, setActiveClient, useChatThreads } from "@/lib/trainer";
+import { getClient, refreshChatThreads, setActiveClient, useChatThreads } from "@/lib/trainer";
 
 function workoutDate(iso: string) {
   return new Date(iso).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
@@ -48,7 +48,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   const openRef = async (href: string) => {
     if (thread?.role === "client") {
       if (!profile?.is_trainer || !profile?.trainer_mode) return;
-      const c = (await listClients().catch(() => [])).find((x) => x.client_id === id);
+      const c = await getClient(id).catch(() => null);
       setActiveClient({ id, username: c?.username ?? username, gender: c?.gender ?? null });
     }
     router.push(href);
@@ -173,7 +173,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
           <Link href={back} aria-label={tr`Back`} className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
             <IconChevronLeft className="size-6" />
           </Link>
-          {id && <Avatar src={thread?.avatar_url} name={username} size={34} />}
+          {id && <PersonAvatar id={id} role={thread?.role} name={username} size={34} />}
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-[-0.02em]">{username}</h1>
           {thread?.role === "client" && (
             <Link href={`/clients/view?id=${id}`} className="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-muted">
