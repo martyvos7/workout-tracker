@@ -4,22 +4,42 @@ import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { LinkRow } from "@/components/CheckinParts";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { InvitesPanel } from "@/components/Invites";
 import { IconChevronRight, IconPlus } from "@/components/LineIcons";
 import { Button, EmptyState, ErrorState, Field, inputCls, PageHeader, Segmented, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { lastSeenText } from "@/lib/lastseen";
-import { CLIENT_FILTERS, filterClients, filterCounts, type CheckinFlags, type ClientFilter } from "@/lib/clientlist";
+import { CLIENT_FILTERS, filterClients, filterCounts, trainingFirst, type CheckinFlags, type ClientFilter } from "@/lib/clientlist";
 import { loadCheckinFlags } from "@/lib/clientlist-data";
 import { ago, clientsLastSeen, useChatThreads, createClient, listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
+const POLL_MS = 15_000;
+
 export default function ClientsPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const { data, error, loading, reload, setData } = useLoad(() => listClients(), [user?.id]);
+  // Keep "Training now" current while the list is open. A failed refresh leaves the list as it is.
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      listClients().then(
+        (fresh) => alive && setData(fresh),
+        () => {},
+      );
+    };
+    const iv = setInterval(refresh, POLL_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [user?.id, setData]);
   const threads = useChatThreads();
   const unread = Object.fromEntries((threads ?? []).map((t) => [t.other_id, t.unread]));
   const { data: seen } = useLoad(() => clientsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
@@ -42,7 +62,7 @@ export default function ClientsPage() {
   const ids = list.map((c) => c.client_id).join(",");
   const { data: flags } = useLoad(() => loadCheckinFlags(ids ? ids.split(",") : []).catch(() => ({}) as Record<string, CheckinFlags>), [ids]);
   const counts = filterCounts(list, flags ?? {});
-  const shown = filterClients(list, query, filter, flags ?? {});
+  const shown = trainingFirst(filterClients(list, query, filter, flags ?? {}));
 
   return (
     <>

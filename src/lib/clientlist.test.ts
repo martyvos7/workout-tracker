@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildFlags, filterClients, filterCounts, type CheckinFlags } from "./clientlist.ts";
+import { buildFlags, filterClients, filterCounts, trainingFirst, type CheckinFlags } from "./clientlist.ts";
 
 const c = (id: string, username: string, workouts_7d = 1, live_since: string | null = null) => ({ client_id: id, username, workouts_7d, live_since });
 const list = [c("a", "Scar"), c("b", "bob", 0), c("d", "dan", 0, "2026-12-21T08:00:00Z")];
@@ -31,4 +31,10 @@ test("buildFlags counts unreviewed and reports off without a schedule", () => {
   assert.equal(f.a.toReview, 1);
   assert.equal(f.a.state, "off");
   assert.equal(f.b.toReview, 0);
+});
+
+test("training now comes first, latest start on top, the rest keep their order", () => {
+  const all = [c("a", "adrian"), c("b", "ben", 1, "2026-12-21T08:00:00Z"), c("c", "chloe", 0), c("d", "dan", 0, "2026-12-21T08:30:00+00:00")];
+  assert.deepEqual(trainingFirst(all).map((x) => x.client_id), ["d", "b", "a", "c"]);
+  assert.deepEqual(all.map((x) => x.client_id), ["a", "b", "c", "d"]);
 });

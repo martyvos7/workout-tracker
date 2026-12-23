@@ -43,6 +43,12 @@ export function filterClients<T extends FilterableClient>(list: T[], query: stri
   });
 }
 
+/** Clients who are training right now come first, latest start on top; everyone else keeps their order. */
+export function trainingFirst<T extends FilterableClient>(list: T[]): T[] {
+  const start = (c: T) => (c.live_since ? Date.parse(c.live_since) : 0);
+  return [...list].sort((a, b) => start(b) - start(a));
+}
+
 export function filterCounts<T extends FilterableClient>(list: T[], flags: Record<string, CheckinFlags>): Record<ClientFilter, number> {
   return {
     all: list.length,
