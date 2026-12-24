@@ -4,7 +4,7 @@ import { cacheGet, cacheSet } from "./localdb";
 import type { RateExercise } from "./rating";
 import type { HistoryEntry } from "./recommend";
 import { isNetworkError, lastChange, sb } from "./supabase";
-import type { Exercise, PlannedExercise, SessionExercise, SetRow, TrainingSplit, WorkoutDay, WorkoutSession } from "./types";
+import type { Exercise, Focus, PlannedExercise, SessionExercise, SetRow, TrainingSplit, WorkoutDay, WorkoutSession } from "./types";
 
 export interface Cached<T> {
   data: T;
@@ -91,6 +91,11 @@ export async function fetchExercises(): Promise<Exercise[]> {
 }
 export const getExercises = (mode?: LoadMode) => cached("exercises", fetchExercises, mode);
 
+/** Only these exercises, whoever's data is on screen. */
+export async function fetchExercisesById(ids: string[]): Promise<Exercise[]> {
+  return must<Exercise[]>(await sb().from("exercises").select("*").in("id", ids)).map(normEx);
+}
+
 // ---------------------------------------------------------------------------
 // Plans
 // ---------------------------------------------------------------------------
@@ -114,6 +119,16 @@ export async function fetchPlanTree(): Promise<PlanTree> {
       days: d.filter((x) => x.split_id === sp.id).map((day) => ({ ...day, planned: p.filter((x) => x.workout_day_id === day.id) })),
     })),
   };
+}
+/** One workout day as it is in the plan right now, or null when it was deleted. */
+export async function fetchPlanDay(dayId: string): Promise<{ name: string; planned: PlannedExercise[] } | null> {
+  const [day, planned] = await Promise.all([
+    sb().from("workout_days").select("name").eq("id", dayId).maybeSingle(),
+    sb().from("planned_exercises").select("*").eq("workout_day_id", dayId).order("sort_order"),
+  ]);
+  const d = must<{ name: string } | null>(day);
+  const p = must<PlannedExercise[]>(planned);
+  return d && { name: d.name, planned: p.map((x) => ({ ...x, increment_kg: num(x.increment_kg) })) };
 }
 export const getPlanTree = (mode?: LoadMode) => cached("plan", fetchPlanTree, mode);
 
@@ -144,6 +159,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
     (WorkoutSession & {
       session_exercises: {
         exercise_id: string;
+        focus: Focus;
         status: string;
         felt_hard: boolean | null;
         target_sets: number | null;
@@ -156,7 +172,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
   >(
     await sb()
       .from("workout_sessions")
-      .select("*, session_exercises(exercise_id, status, felt_hard, target_sets, min_reps, targets:recommendation_snapshot->targets, fatigue_pct:recommendation_snapshot->fatigue->pct, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
+      .select("*, session_exercises(exercise_id, focus, status, felt_hard, target_sets, min_reps, targets:recommendation_snapshot->targets, fatigue_pct:recommendation_snapshot->fatigue->pct, sets(weight_kg, reps, is_completed, set_type, set_number, duration_sec))")
       .eq("user_id", ownerId())
       .neq("status", "abandoned")
       .order("started_at", { ascending: false })
@@ -172,6 +188,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
       cardio_sec: sets.reduce((a, x) => a + num(x.duration_sec), 0),
       exercises: session_exercises.map((e) => ({
         exercise_id: e.exercise_id,
+        focus: e.focus,
         status: e.status,
         felt_hard: e.felt_hard,
         target_sets: e.target_sets,
@@ -183,7 +200,7 @@ export async function fetchSessions(limit = 50, offset = 0): Promise<SessionSumm
     };
   });
 }
-export const getSessions = (limit = 50, mode?: LoadMode) => cached(`sessions5:${limit}`, () => fetchSessions(limit), mode);
+export const getSessions = (limit = 50, mode?: LoadMode) => cached(`sessions6:${limit}`, () => fetchSessions(limit), mode);
 
 export async function fetchSessionDetail(id: string): Promise<SessionDetail | null> {
   const s = must<WorkoutSession | null>(await sb().from("workout_sessions").select("*").eq("id", id).eq("user_id", ownerId()).maybeSingle());
@@ -202,7 +219,8 @@ export async function fetchInProgress(): Promise<WorkoutSession | null> {
 }
 
 /**
- * Recent history for exercises, grouped per exercise, most recent first.
+ * Recent history for exercises, grouped per exercise, most recent first: up to `perExercise`
+ * sessions for each focus, so a run of one kind never pushes out the other.
  * Shared across all plans: history is keyed by exercise, not by workout day.
  */
 export async function fetchHistory(exerciseIds: string[], excludeSessionId?: string, perExercise = 8): Promise<Record<string, HistoryEntry[]>> {
@@ -211,7 +229,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   if (!exerciseIds.length) return out;
   let q = sb()
     .from("session_exercises")
-    .select("id, exercise_id, felt_hard, hold_load, session_id, fatigue_pct:recommendation_snapshot->fatigue->pct, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
+    .select("id, exercise_id, focus, felt_hard, hold_load, session_id, fatigue_pct:recommendation_snapshot->fatigue->pct, workout_sessions!inner(started_at, status, is_deload), sets(weight_kg, reps, set_type, is_completed, set_number, duration_sec, distance_km, speed_kmh, incline_pct, level)")
     .eq("user_id", ownerId())
     .in("exercise_id", exerciseIds)
     .neq("workout_sessions.status", "abandoned")
@@ -221,6 +239,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   const rows = must<
     {
       exercise_id: string;
+      focus: Focus;
       felt_hard: boolean;
       hold_load: boolean;
       fatigue_pct?: unknown;
@@ -238,6 +257,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
         date: ws.started_at,
         felt_hard: r.felt_hard,
         hold_load: r.hold_load,
+        focus: r.focus,
         fatigue_pct: typeof r.fatigue_pct === "number" || typeof r.fatigue_pct === "string" ? num(r.fatigue_pct) : null,
         sets: r.sets.sort((a, b) => a.set_number - b.set_number).map((s) => ({
             ...s,
@@ -254,7 +274,7 @@ export async function fetchHistory(exerciseIds: string[], excludeSessionId?: str
   entries.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
   for (const e of entries) {
     const list = out[e.exercise_id];
-    if (list && list.length < perExercise && e.entry.sets.some((s) => s.is_completed && s.set_type === "working")) list.push(e.entry);
+    if (list && list.filter((h) => h.focus === e.entry.focus).length < perExercise && e.entry.sets.some((s) => s.is_completed && s.set_type === "working")) list.push(e.entry);
   }
   return out;
 }

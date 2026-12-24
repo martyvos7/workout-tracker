@@ -7,6 +7,7 @@ import { Stepper } from "@/components/Stepper";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, PrBadge, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { ownerId, fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail } from "@/lib/data";
+import { focusLabel, focusOf } from "@/lib/focus";
 import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
@@ -272,6 +273,7 @@ function Detail() {
                 <h2 className="text-[19px] font-bold leading-tight tracking-[-0.025em]">{trExercise(ex?.name) ?? tr`Exercise`}</h2>
                 {e.status === "skipped" ? <span className="label shrink-0">{tr`Skipped`}</span> : prIds.has(e.exercise_id) && <PrBadge className="self-center" />}
               </div>
+              {focusOf(e) === "strength" && <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.12em] text-accent">{focusLabel("strength")}</p>}
               {er && !er.skipped && (
                 <p className="num mt-1 text-[12.5px] text-dim">
                   {trx`${<span className="font-bold text-ink">{er.score}</span>}/100 · ${<span className="text-muted">{er.targetHit}/{er.targetTotal}</span>} sets on target · `}

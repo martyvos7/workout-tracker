@@ -12,13 +12,15 @@ import { useAuth } from "@/lib/auth";
 import { fetchExerciseSets, getExercises } from "@/lib/data";
 import { fmtDate, relativeDays } from "@/lib/dates";
 import { detectPRs, type PR } from "@/lib/records";
+import { focusLabel, focusOf } from "@/lib/focus";
 import { fatigueLine } from "@/lib/prefatigue";
 import { workingSets } from "@/lib/recommend";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
-import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
+import { type CardioFields, displayStep, fmtCardio, fmtScheme, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
 import { applyEdits, type QueuedEdit } from "@/lib/live-edit";
 import { useLiveSync } from "@/lib/useLiveSync";
+import { usePlanSync } from "@/lib/usePlanSync";
 import { PlateSheet } from "@/components/PlateSheet";
 import { CoachLine } from "@/components/CoachMedia";
 import { fetchWorkoutCoaching, type WorkoutCoaching } from "@/lib/coach";
@@ -35,6 +37,7 @@ import {
   isCardio,
   openSession,
   persistItem,
+  persistPlanChange,
   persistSet,
   applyFatigue,
   fatigueFor,
@@ -183,6 +186,26 @@ function Workout() {
       setS(null);
       setDiscarded(true);
       void dropDiscarded(user.id, cur.session.id);
+    },
+  });
+
+  // Plan edits made during the workout (fewer sets, other reps, swapped exercises) show up here too.
+  const [planNote, setPlanNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (planNote === null) return;
+    const t = setTimeout(() => setPlanNote(null), 8000);
+    return () => clearTimeout(t);
+  }, [planNote]);
+  usePlanSync({
+    dayId,
+    sessionId: user && profile && s?.session.status === "in_progress" ? s.session.id : null,
+    profile,
+    session: sRef,
+    mutate,
+    onChange: (next, change) => {
+      if (!user) return;
+      if (change.names.length || change.save.length) setPlanNote(change.names.map((n) => trExercise(n)).join(", "));
+      void persistPlanChange(user.id, next, change);
     },
   });
 
@@ -399,7 +422,7 @@ function Workout() {
           if (isCardio(it.exercise)) return; // no load records for cardio
           const today = workingSets(it.sets);
           if (!today.length) return;
-          let prior = it.history.flatMap((h) => workingSets(h.sets));
+          let prior = [...it.history, ...(it.otherHistory ?? [])].flatMap((h) => workingSets(h.sets));
           if (navigator.onLine) {
             const all = await Promise.race([fetchExerciseSets(it.exercise.id).catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 5000))]);
             if (all) prior = all.filter((r) => r.session_id !== cur.session.id).flatMap((r) => workingSets(r.sets));
@@ -470,6 +493,12 @@ function Workout() {
       {trainerChanged && (
         <p role="status" className="-mx-4 border-b border-accent/30 bg-accent/10 px-4 py-2.5 text-[13px] font-semibold text-ink">
           {tr`Your trainer changed ${trainerChanged}`}
+        </p>
+      )}
+
+      {planNote !== null && (
+        <p role="status" className="-mx-4 border-b border-accent/30 bg-accent/10 px-4 py-2.5 text-[13px] font-semibold text-ink">
+          {planNote ? tr`Updated from your plan: ${planNote}` : tr`Updated from your plan`}
         </p>
       )}
 
@@ -617,16 +646,6 @@ function Stat({ label, value, of }: { label: string; value: string; of?: string 
   );
 }
 
-/** "62.5 kg × 6, 6, 5" for uniform weights, otherwise "60 × 6, 62.5 × 5". Reps only: "12, 10 reps". */
-function fmtScheme(rows: { weight_kg: number; reps: number }[], units: Units, repsOnly: boolean) {
-  if (!rows.length) return null;
-  const reps = rows.map((r) => r.reps).join(", ");
-  if (repsOnly) return { w: null, rest: tr`${reps} reps` };
-  const same = rows.every((r) => r.weight_kg === rows[0].weight_kg);
-  if (same) return { w: rows[0].weight_kg === 0 ? tr`BW` : fmtWeight(rows[0].weight_kg, units), rest: ` × ${reps}` };
-  return { w: null, rest: rows.map((r) => `${fmtNumber(toDisplay(r.weight_kg, units))} × ${r.reps}`).join(", ") };
-}
-
 function ExerciseList({
   title,
   rows,
@@ -647,7 +666,7 @@ function ExerciseList({
         {rows.map(({ it, i }) => {
           const done = it.sets.filter((x) => x.is_completed).length;
           const cardio = isCardio(it.exercise);
-          const scheme = cardio ? (it.sets[0] ? { w: null, rest: fmtCardio(it.sets[0], it.exercise.cardio_metrics) } : null) : fmtScheme(it.sets, units, it.exercise.reps_only);
+          const scheme = cardio ? (it.sets[0] ? { w: "", rest: fmtCardio(it.sets[0], it.exercise.cardio_metrics) } : null) : fmtScheme(it.sets, units, it.exercise.reps_only);
           const skipped = it.se.status === "skipped";
           return (
             <li key={it.se.id} className="border-b border-line">
@@ -750,6 +769,9 @@ function ExerciseCard({
       ? `${it.exercise.reps_only ? "" : fmtWeight(lastWorking[0].weight_kg, units) + " × "}${lastWorking.map((x) => x.reps).join(", ")}${it.exercise.reps_only ? tr` reps` : ""}`
       : lastWorking.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")
     : null;
+  // Name the focus once it matters: on strength days, and when this lift is also trained the other way.
+  const focus = focusOf(it.se);
+  const showFocus = !cardio && (focus === "strength" || !!it.otherHistory?.length);
   const step = displayStep(it.se.increment_kg, units);
   const repsOnly = it.exercise.reps_only;
   const target = rec ? fmtScheme(rec.targets, units, repsOnly) : null;
@@ -779,6 +801,7 @@ function ExerciseCard({
         <CardioHeader it={it} metrics={cardio} />
       ) : (
       <>
+      {showFocus && <p className={cx("mt-2 text-[11px] font-bold uppercase tracking-[0.12em]", focus === "strength" ? "text-accent" : "text-muted")}>{focusLabel(focus)}</p>}
       {/* Target, with everything else tucked behind the status button. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {target ? (
@@ -812,7 +835,12 @@ function ExerciseCard({
       </div>
       {lastLine && (
         <p className="num mt-1.5 text-[13px] text-dim">
-          {prev?.fatigue_pct ? trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)} · pre-fatigued` : trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`}
+          {showFocus && focus === "strength"
+            ? trx`Last strength day ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`
+            : showFocus
+              ? trx`Last hypertrophy day ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`
+              : trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`}
+          {prev?.fatigue_pct ? tr` · pre-fatigued` : null}
         </p>
       )}
       {rec?.fatigue && rec.fatigue.pct > 0 && (

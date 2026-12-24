@@ -15,6 +15,7 @@ values
 insert into public.trainer_clients (trainer_id, client_id) values
   ('00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000a1'),
   ('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-0000000000b2');
+update public.profiles set is_trainer = true where id in (select trainer_id from public.trainer_clients);
 insert into public.exercises (id, name) values ('30000000-0000-0000-0000-000000000001', 'Live test press');
 insert into public.workout_sessions (id, user_id, name) values
   ('40000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'A push'),

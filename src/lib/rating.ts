@@ -7,6 +7,7 @@
  * Cardio (time-based bouts, no weight/reps) has no targets or progress semantics and is ignored.
  */
 import { tr } from "./i18n.ts";
+import type { Focus } from "./types.ts";
 import { freshEquivalent } from "./prefatigue.ts";
 
 export interface RateSet {
@@ -21,6 +22,8 @@ export interface RateSet {
 
 export interface RateExercise {
   exercise_id: string;
+  /** Strength sessions are only compared with strength sessions (missing = hypertrophy). */
+  focus?: Focus;
   status: string;
   target_sets: number | null;
   min_reps: number | null;
@@ -147,7 +150,7 @@ function freshDone(done: RateSet[], pct: number | null | undefined): RateSet[] {
   return done.map((s, i) => ({ ...s, reps: eq[i].reps }));
 }
 
-/** Rates every completed session, comparing each exercise with its previous appearance. */
+/** Rates every completed session, comparing each exercise with its previous appearance (with the same focus). */
 export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
   const out = new Map<string, Rating>();
   const last = new Map<string, RateSet[]>();
@@ -158,6 +161,7 @@ export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
     const seen: [string, RateSet[]][] = [];
     for (const ex of s.exercises) {
       if (isCardioExercise(ex)) continue;
+      const lift = `${ex.exercise_id}:${ex.focus ?? "hypertrophy"}`;
       const done = working(ex.sets ?? []);
       if (!done.length) {
         // Planned but nothing logged counts against you; an empty extra row doesn't.
@@ -168,9 +172,9 @@ export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
       const tg = targetScore(ex, done);
       // Targets were already lowered for pre-fatigue; "vs last time" compares fresh-equivalents.
       const fresh = freshDone(done, ex.fatigue_pct);
-      const pr = progressScore(fresh, (s.workout_day_id && last.get(`${s.workout_day_id}:${ex.exercise_id}`)) || last.get(ex.exercise_id));
+      const pr = progressScore(fresh, (s.workout_day_id && last.get(`${s.workout_day_id}:${lift}`)) || last.get(lift));
       rated.push({ exercise_id: ex.exercise_id, score: Math.round(tg.pts + pr.pts), targetHit: tg.hit, targetTotal: tg.total, trend: pr.trend, skipped: false });
-      seen.push([ex.exercise_id, fresh]);
+      seen.push([lift, fresh]);
     }
     seen.forEach(([id, d]) => {
       last.set(id, d);

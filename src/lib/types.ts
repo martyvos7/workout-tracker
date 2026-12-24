@@ -1,6 +1,8 @@
 import type { Language } from "./i18n.ts";
 export type Units = "kg" | "lb";
 export type ProgressionMode = "double" | "fixed" | "manual";
+/** What an exercise is trained for on a given day; "last time" is looked up per focus (see focus.ts). */
+export type Focus = "hypertrophy" | "strength";
 export type SetType = "warmup" | "working" | "drop" | "partial" | "failure";
 export type SessionStatus = "in_progress" | "completed" | "abandoned";
 export type SessionExerciseStatus = "pending" | "skipped" | "done";
@@ -91,6 +93,8 @@ export interface PlannedExercise extends Prescription {
   user_id: string;
   exercise_id: string;
   sort_order: number;
+  /** Missing on plans saved on the phone before this existed: hypertrophy. */
+  focus?: Focus;
 }
 
 export interface WorkoutSession {
@@ -119,6 +123,8 @@ export interface SessionExercise extends Prescription {
   felt_hard: boolean;
   hold_load: boolean;
   status: SessionExerciseStatus;
+  /** Copied from the plan when the workout starts. */
+  focus?: Focus;
 }
 
 export interface SetRow {

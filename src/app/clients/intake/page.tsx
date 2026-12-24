@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, LinkButton, PageHeader, Spinner } from "@/compo
 import { useAuth } from "@/lib/auth";
 import { latestConsents } from "@/lib/intake";
 import { getConsentRows, getIntake } from "@/lib/onboarding-api";
-import { listClients } from "@/lib/trainer";
+import { getClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientIntakePage() {
@@ -24,8 +24,7 @@ function ClientIntake() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useLoad(async () => {
     if (!id) return null;
-    const [clients, intake, history] = await Promise.all([listClients(), getIntake(id), getConsentRows(id)]);
-    const client = clients.find((c) => c.client_id === id) ?? null;
+    const [client, intake, history] = await Promise.all([getClient(id), getIntake(id), getConsentRows(id)]);
     return { client, intake, consents: latestConsents(history) };
   }, [id, user?.id]);
 

@@ -6,7 +6,7 @@
  */
 import { tr } from "./i18n.ts";
 import { useEffect, useSyncExternalStore } from "react";
-import { dataUser, setDataOwner } from "./data";
+import { dataUser, setDataOwner, type LoadMode } from "./data";
 import { daysAgo } from "./dates";
 import type { LiveSetEdit, LiveSnapshot, QueuedEdit } from "./live-edit";
 import { cacheGet, cacheSet } from "./localdb";
@@ -22,7 +22,6 @@ export interface ClientOverview {
   client_id: string;
   username: string;
   gender: "male" | "female" | null;
-  avatar_url: string | null;
   linked_at: string;
   last_workout_at: string | null;
   workouts_7d: number;
@@ -81,8 +80,41 @@ function must<T>(r: { data: T | null; error: unknown }): T {
   return r.data as T;
 }
 
-export async function listClients(): Promise<ClientOverview[]> {
-  return must<ClientOverview[]>(await sb().rpc("trainer_clients_overview")) ?? [];
+// Pictures are left out on purpose: they are ~30 KB each, and these lists refresh every few seconds.
+// Rows show them with <PersonAvatar>, which loads each picture once.
+const CLIENT_COLS = "client_id, username, gender, linked_at, last_workout_at, workouts_7d, workouts_28d, live_since";
+
+let lastClients: { uid: string; rows: ClientOverview[] } | null = null;
+function keepClients(uid: string, rows: ClientOverview[]) {
+  lastClients = { uid, rows };
+  void cacheSet(`${uid}:clients`, rows).catch(() => {});
+}
+/** The client list as it was last loaded. Rejects when there is none. */
+async function savedClients(): Promise<ClientOverview[]> {
+  const uid = dataUser();
+  if (uid && lastClients?.uid === uid) return lastClients.rows;
+  const rows = uid ? await cacheGet<ClientOverview[]>(`${uid}:clients`) : undefined;
+  if (!rows) throw new Error("No saved copy");
+  return rows;
+}
+
+export async function listClients(mode: LoadMode = "fresh"): Promise<ClientOverview[]> {
+  if (mode === "saved") return savedClients();
+  const uid = dataUser();
+  const rows = must<unknown>(await sb().rpc("trainer_clients_overview").select(CLIENT_COLS)) as ClientOverview[];
+  if (uid && uid === dataUser()) keepClients(uid, rows);
+  return rows;
+}
+
+/** One client; null when they aren't this trainer's client. */
+export async function getClient(id: string | null, mode: LoadMode = "fresh"): Promise<ClientOverview | null> {
+  if (!id) return null;
+  if (mode === "saved") {
+    const hit = (await savedClients()).find((c) => c.client_id === id);
+    if (!hit) throw new Error("No saved copy");
+    return hit;
+  }
+  return must<ClientOverview | null>(await sb().rpc("trainer_clients_overview").select(CLIENT_COLS).eq("client_id", id).maybeSingle());
 }
 
 export async function createClient(username: string, password: string, gender: "male" | "female"): Promise<string> {
@@ -93,9 +125,11 @@ export async function setClientPassword(clientId: string, password: string) {
   must(await sb().rpc("trainer_set_client_password", { p_client: clientId, p_password: password }));
 }
 
-/** Ends the link (trainer or client side). The client's account and data stay. */
+/** Ends the link. Only the trainer can do this (martyn, 2026-12-22). The client's account and data stay. */
 export async function removeLink(clientId: string, trainerIdArg: string) {
   must(await sb().from("trainer_clients").delete().eq("trainer_id", trainerIdArg).eq("client_id", clientId).select());
+  const saved = await savedClients().catch(() => null);
+  if (saved) keepClients(trainerIdArg, saved.filter((c) => c.client_id !== clientId));
 }
 
 /** When each client last had the app open: client id -> ISO time. */
@@ -127,7 +161,6 @@ export async function discardLiveWorkout(sessionId: string) {
 export interface ChatThread {
   other_id: string;
   username: string;
-  avatar_url: string | null;
   role: "client" | "trainer";
   last_body: string | null;
   last_at: string | null;
@@ -135,7 +168,7 @@ export interface ChatThread {
   unread: number;
 }
 export async function chatThreads(): Promise<ChatThread[]> {
-  return must<ChatThread[]>(await sb().rpc("chat_threads")) ?? [];
+  return must<unknown>(await sb().rpc("chat_threads").select("other_id, username, role, last_body, last_at, last_mine, unread")) as ChatThread[];
 }
 
 /** Chat link for a person (the chat screen lives at /friends/chat). */

@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconChevronLeft, IconChevronRight, IconClose, IconHeart, IconPlus, IconSend } from "@/components/LineIcons";
-import { Avatar } from "@/components/Avatar";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import { cx, ErrorState, Segmented, Sheet, Spinner } from "@/components/ui";
+import { MicButton, RecordingBar, useVoiceRecorder, VoiceBubble } from "@/components/VoiceMessage";
 import { useAuth } from "@/lib/auth";
 import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
-import { listClients, refreshChatThreads, setActiveClient, useChatThreads } from "@/lib/trainer";
+import { loadVoiceUrls } from "@/lib/voice-data";
+import { getClient, refreshChatThreads, setActiveClient, useChatThreads } from "@/lib/trainer";
 
 function workoutDate(iso: string) {
   return new Date(iso).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
@@ -46,7 +48,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
   const openRef = async (href: string) => {
     if (thread?.role === "client") {
       if (!profile?.is_trainer || !profile?.trainer_mode) return;
-      const c = (await listClients().catch(() => [])).find((x) => x.client_id === id);
+      const c = await getClient(id).catch(() => null);
       setActiveClient({ id, username: c?.username ?? username, gender: c?.gender ?? null });
     }
     router.push(href);
@@ -119,6 +121,13 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
     }
   }, [msgs, theyTyping]);
 
+  // Have the links ready so a tap plays straight away.
+  useEffect(() => {
+    const paths = msgs?.flatMap((m) => m.voice_path ?? []) ?? [];
+    if (paths.length) void loadVoiceUrls(paths).catch(() => {});
+  }, [msgs]);
+  const voice = useVoiceRecorder(user?.id, id, load);
+
   const onType = (v: string) => {
     setText(v);
     const now = Date.now();
@@ -164,7 +173,7 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
           <Link href={back} aria-label={tr`Back`} className="-ml-2 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-2">
             <IconChevronLeft className="size-6" />
           </Link>
-          {id && <Avatar src={thread?.avatar_url} name={username} size={34} />}
+          {id && <PersonAvatar id={id} role={thread?.role} name={username} size={34} />}
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-[-0.02em]">{username}</h1>
           {thread?.role === "client" && (
             <Link href={`/clients/view?id=${id}`} className="shrink-0 rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm font-semibold text-muted">
@@ -193,13 +202,15 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
                   <p
                     onClick={() => onTap(m)}
                     style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
-                    aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
+                    aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : m.voice_path ? tr`Voice message` : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
                     className={cx(
                       "cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
                       m.mine ? "rounded-br-md bg-accent text-accent-ink" : "rounded-bl-md border border-line bg-surface-2 text-ink",
                     )}
                   >
-                    {m.ref_session_id ? (
+                    {m.voice_path ? (
+                      <VoiceBubble path={m.voice_path} seconds={m.voice_seconds ?? 1} mine={m.mine} />
+                    ) : m.ref_session_id ? (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -291,9 +302,9 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
         onSubmit={send}
         className={cx("sticky -mx-4 border-t border-line bg-bg px-4 pt-2", embedded ? "bottom-[calc(4rem+env(safe-area-inset-bottom))]" : "pb-safe bottom-0")}
       >
-        {sendErr && (
+        {(sendErr || voice.error) && (
           <p role="alert" className="pb-1 text-sm text-danger">
-            {sendErr}
+            {sendErr || voice.error}
           </p>
         )}
         {attach && (
@@ -310,6 +321,9 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
             </button>
           </div>
         )}
+        {voice.phase === "recording" || voice.phase === "ready" || voice.phase === "sending" ? (
+          <RecordingBar voice={voice} />
+        ) : (
         <div className="flex items-end gap-2 pb-2">
           <button type="button" onClick={openPicker} aria-label={tr`Share a workout or plan day`} className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
             <IconPlus className="size-5" />
@@ -329,10 +343,21 @@ export function ChatView({ id, username, embedded = false }: { id: string; usern
             aria-label={tr`Message ${username}`}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-line bg-surface-2 px-4 py-2.5 text-base text-ink outline-none placeholder:text-dim focus:border-accent"
           />
+          {!text.trim() && !attach && !sending ? (
+            <MicButton
+              disabled={voice.phase === "starting"}
+              onClick={() => {
+                setSendErr(null);
+                void voice.start();
+              }}
+            />
+          ) : (
           <button type="submit" disabled={(!text.trim() && !attach) || sending} aria-label={tr`Send`} className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent text-accent-ink disabled:opacity-40">
             <IconSend className="size-5" />
           </button>
+          )}
         </div>
+        )}
       </form>
 
       <Sheet open={picking} onClose={() => setPicking(false)} title={tr`Share`}>

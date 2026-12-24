@@ -3,36 +3,37 @@ import { tr, trText } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { LinkRow } from "@/components/CheckinParts";
 import { IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
+import type { NewsLine } from "@/lib/client-news";
+import { loadClientNews } from "@/lib/client-news-data";
 import { lastSeenText } from "@/lib/lastseen";
-import { ago, chatHref, clientsLastSeen, listClients, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
+import { ago, chatHref, clientsLastSeen, getClient, removeLink, setActiveClient, setClientPassword, useActiveClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientViewPage() {
   return (
     <Suspense fallback={<Spinner />}>
-      <ClientView />
+      <OneClient />
     </Suspense>
   );
 }
 
-const LINKS = [
-  { href: "/plan", title: tr`Plan`, body: tr`Edit splits, days, exercises, sets and reps` },
-  { href: "/progress", title: tr`Progress`, body: tr`Weights, lifts and muscles` },
-  { href: "/history", title: tr`History`, body: tr`Every workout with weights; tap to edit` },
-];
-
-function ClientView() {
+/** Starts over for another client, so nothing typed for one ends up at the next. */
+function OneClient() {
   const id = useSearchParams().get("id");
+  return <ClientView key={id} id={id} />;
+}
+
+function ClientView({ id }: { id: string | null }) {
   const { user } = useAuth();
   const router = useRouter();
   const active = useActiveClient();
-  const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
+  const { data: client, error, loading, reload } = useLoad((mode) => getClient(id, mode), [user?.id, id], { savedFirst: true });
   const { data: seen } = useLoad(() => clientsLastSeen().catch(() => ({}) as Record<string, string>), [user?.id]);
-  const client = data?.find((c) => c.client_id === id) ?? null;
+  // Rows show what they are for until this is in, and if it can't be loaded.
+  const { data: news } = useLoad(() => (id ? loadClientNews(id).catch(() => null) : Promise.resolve(null)), [user?.id, id]);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -41,8 +42,8 @@ function ClientView() {
     if (client && active?.id !== client.client_id) setActiveClient({ id: client.client_id, username: client.username, gender: client.gender });
   }, [client, active?.id]);
 
-  if (loading && !data) return <Spinner />;
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (loading && !client) return <Spinner />;
+  if (error && !client) return <ErrorState error={error} onRetry={reload} />;
   if (!client || !user) return <EmptyState title={tr`Client not found`} action={<LinkButton href="/clients">{tr`Back to Clients`}</LinkButton>} />;
 
   const changePassword = async (e: React.FormEvent) => {
@@ -101,63 +102,22 @@ function ClientView() {
         </LinkButton>
 
         <section>
-          <ul className="border-t border-line">
-            {LINKS.map((l) => (
-              <li key={l.href} className="border-b border-line">
-                <Link href={l.href} className="flex min-h-[68px] items-center gap-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[16px] font-semibold text-ink">{l.title}</span>
-                    <span className="mt-0.5 block truncate text-[12.5px] text-muted">{l.body}</span>
-                  </span>
-                  <IconChevronRight className="size-4 text-dim" />
-                </Link>
-              </li>
-            ))}
+          <h2 className="label border-b border-line pb-2">{tr`Coaching`}</h2>
+          <ul>
+            <NewsRow href={`/clients/checkins?id=${client.client_id}`} title={tr`Check-ins`} body={tr`Form, schedule and answers to review`} news={news?.checkins} />
+            <NewsRow href={`/clients/nutrition?id=${client.client_id}`} title={tr`Nutrition`} body={tr`Targets, meal plan and food log`} news={news?.nutrition} />
+            <NewsRow href={`/clients/track?id=${client.client_id}`} title={tr`Body & photos`} body={tr`Weight trend, steps, water and progress photos`} news={news?.body} />
+            <NewsRow href={`/clients/intake?id=${client.client_id}`} title={tr`Intake`} body={tr`Goals, experience, injuries, food, consent`} news={news?.intake} />
           </ul>
         </section>
 
         <section>
-          <h2 className="label border-b border-line pb-2">{tr`Coaching`}</h2>
+          <h2 className="label border-b border-line pb-2">{tr`Training`}</h2>
           <ul>
-            <li className="border-b border-line">
-              <Link href={`/clients/intake?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">{tr`Intake`}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Goals, experience, injuries, food, consent`}</span>
-                </span>
-                <IconChevronRight className="size-4 text-dim" />
-              </Link>
-            </li>
-            <li className="border-b border-line">
-              <Link href={`/clients/nutrition?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">{tr`Nutrition`}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Targets, meal plan and food log`}</span>
-                </span>
-                <IconChevronRight className="size-4 text-dim" />
-              </Link>
-            </li>
-            <li className="border-b border-line">
-              <Link href={`/clients/templates?client=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">{tr`Give a template`}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Add one of your saved programs to their plan`}</span>
-                </span>
-                <IconChevronRight className="size-4 text-dim" />
-              </Link>
-            </li>
-            <li className="border-b border-line">
-              <Link href={`/clients/track?id=${client.client_id}`} className="flex min-h-[68px] items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-semibold text-ink">{tr`Body & photos`}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{tr`Weight trend, steps, water and progress photos`}</span>
-                </span>
-                <IconChevronRight className="size-4 text-dim" />
-              </Link>
-            </li>
-            <li className="border-b border-line">
-              <LinkRow href={`/clients/checkins?id=${client.client_id}`} title={tr`Check-ins`} body={tr`Form, schedule and answers to review`} />
-            </li>
+            <NewsRow href="/plan" title={tr`Plan`} body={tr`Edit splits, days, exercises, sets and reps`} news={news?.plan} />
+            <NewsRow href="/progress" title={tr`Progress`} body={tr`Weights, lifts and muscles`} />
+            <NewsRow href="/history" title={tr`History`} body={tr`Every workout with weights; tap to edit`} />
+            <NewsRow href={`/clients/templates?client=${client.client_id}`} title={tr`Give a template`} body={tr`Add one of your saved programs to their plan`} />
           </ul>
         </section>
 
@@ -192,5 +152,20 @@ function Stat({ value, label, className }: { value: number; label: string; class
       <div className="num text-4xl font-bold leading-none tracking-tight">{value}</div>
       <div className="label mt-2">{label}</div>
     </div>
+  );
+}
+
+/** A part of the client's page: what's new there, or what it is for. */
+function NewsRow({ href, title, body, news }: { href: string; title: string; body: string; news?: NewsLine }) {
+  return (
+    <li className="border-b border-line">
+      <Link href={href} className="flex min-h-[68px] items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold text-ink">{title}</span>
+          <span className={`mt-0.5 block truncate text-[12.5px] ${news?.hot ? "font-semibold text-accent" : "text-muted"}`}>{news?.text ?? body}</span>
+        </span>
+        <IconChevronRight className="size-4 text-dim" />
+      </Link>
+    </li>
   );
 }

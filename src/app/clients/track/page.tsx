@@ -8,7 +8,7 @@ import { PhotoTimeline } from "@/components/tracking/PhotoTimeline";
 import { EmptyState, ErrorState, LinkButton, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fetchPhotos } from "@/lib/tracking";
-import { listClients } from "@/lib/trainer";
+import { getClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 /** Trainer: a client's body numbers and progress photos, read-only. */
@@ -23,11 +23,10 @@ export default function ClientTrackPage() {
 function ClientTrack() {
   const id = useSearchParams().get("id");
   const { user } = useAuth();
-  const { data, error, loading, reload } = useLoad(() => listClients(), [user?.id]);
-  const client = data?.find((c) => c.client_id === id) ?? null;
+  const { data: client, error, loading, reload } = useLoad((mode) => getClient(id, mode), [user?.id, id], { savedFirst: true });
 
-  if (loading && !data) return <Spinner />;
-  if (error && !data) return <ErrorState error={error} onRetry={reload} />;
+  if (loading && !client) return <Spinner />;
+  if (error && !client) return <ErrorState error={error} onRetry={reload} />;
   if (!client) return <EmptyState title={tr`Client not found`} action={<LinkButton href="/clients">{tr`Back to Clients`}</LinkButton>} />;
 
   return (

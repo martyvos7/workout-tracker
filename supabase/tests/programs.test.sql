@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(35);
 
 insert into auth.users (id, email, aud, role, instance_id) values
   ('00000000-0000-0000-0000-0000000000a1', 't@example.test', 'authenticated', 'authenticated', '00000000-0000-0000-0000-000000000000'),
@@ -59,7 +59,7 @@ select is((select coach_cue from public.planned_exercises where workout_day_id =
 insert into public.program_templates (id, trainer_id, name, data) values ('70000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1', 'Strength 3x', jsonb_build_object(
   'version', 1, 'split_name', 'Strength 3x', 'days', jsonb_build_array(
     jsonb_build_object('name', 'Day A', 'exercises', jsonb_build_array(
-      jsonb_build_object('exercise_id', 'e0000000-0000-0000-0000-000000000001', 'exercise_name', 'Squat', 'target_sets', 5, 'min_reps', 5, 'max_reps', 5, 'progression_mode', 'fixed', 'increment_kg', 2.5, 'rest_seconds', 180, 'coach_cue', 'Sit between the hips'),
+      jsonb_build_object('exercise_id', 'e0000000-0000-0000-0000-000000000001', 'exercise_name', 'Squat', 'target_sets', 5, 'min_reps', 5, 'max_reps', 5, 'progression_mode', 'fixed', 'increment_kg', 2.5, 'rest_seconds', 180, 'coach_cue', 'Sit between the hips', 'focus', 'strength'),
       jsonb_build_object('exercise_id', 'e0000000-0000-0000-0000-0000000000a1', 'exercise_name', 'Coach Sled Push', 'target_sets', 99, 'min_reps', 12, 'max_reps', 8, 'progression_mode', 'bogus', 'increment_kg', 0, 'rest_seconds', 60),
       jsonb_build_object('exercise_id', 'e0000000-0000-0000-0000-0000000000c1', 'exercise_name', 'Secret Lift', 'target_sets', 3, 'min_reps', 8, 'max_reps', 12),
       jsonb_build_object('exercise_id', 'not-a-uuid'))),
@@ -75,6 +75,10 @@ select is((select coach_cue from public.planned_exercises where exercise_id = 'e
 select is((select count(*)::int from public.planned_exercises p join public.workout_days d on d.id = p.workout_day_id join public.training_splits s on s.id = d.split_id where s.name = 'Strength 3x'), 2, 'Stranger''s and malformed exercises skipped');
 select is((select count(*)::int from public.exercises where user_id = '00000000-0000-0000-0000-0000000000a2' and name = 'Coach Sled Push' and is_custom), 1, 'Trainer custom exercise copied into the client library');
 select is((select row(target_sets, min_reps, max_reps, progression_mode, increment_kg::float8)::text from public.planned_exercises p join public.exercises e on e.id = p.exercise_id where e.user_id = '00000000-0000-0000-0000-0000000000a2' and e.name = 'Coach Sled Push'), '(20,12,12,double,2.5)', 'Bad targets clamped to valid values');
+
+select is((select string_agg(p.focus, ',' order by p.sort_order) from public.planned_exercises p join public.workout_days d on d.id = p.workout_day_id join public.training_splits s on s.id = d.split_id where s.name = 'Strength 3x'), 'strength,hypertrophy', 'Focus copied, missing means hypertrophy');
+select throws_ok($$ update public.planned_exercises set focus = 'cardio' where user_id = '00000000-0000-0000-0000-0000000000a2' $$,
+  '23514', null, 'Focus is strength or hypertrophy');
 
 -- A second assign reuses the copied custom exercise instead of duplicating it.
 select lives_ok($$ select public.assign_template('70000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2') $$, 'Assigning twice works');

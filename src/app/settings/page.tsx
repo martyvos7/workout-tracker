@@ -12,7 +12,8 @@ import { BrandWord, Button, ConfirmButton, PageHeader, Segmented, Spinner } from
 import { isAppAdmin } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { useSyncStatus } from "@/lib/sync";
-import { myTrainer, removeLink } from "@/lib/trainer";
+import { myTrainer } from "@/lib/trainer";
+import { cancelJoinRequest, myJoinRequest, myTrainerRequest, requestTrainer, type TrainerRequest } from "@/lib/onboarding-api";
 import type { Profile, Units } from "@/lib/types";
 import { fromDisplay, toDisplay } from "@/lib/units";
 
@@ -52,9 +53,15 @@ export default function SettingsPage() {
   useEffect(() => {
     if (user) isAppAdmin().then(setAdmin, () => setAdmin(false));
   }, [user]);
-  const [trainer, setTrainer] = useState<{ trainer_id: string; username: string } | null>(null);
+  /** The trainer I asked to join, and where my own request for trainer access stands (null = unknown). */
+  const [asked, setAsked] = useState<{ trainer_username: string } | null>(null);
+  const [access, setAccess] = useState<TrainerRequest | null>(null);
+  const [trainer, setTrainer] = useState<{ username: string } | null>(null);
   useEffect(() => {
-    if (user) myTrainer().then(setTrainer, () => setTrainer(null));
+    if (!user) return;
+    myTrainer().then(setTrainer, () => setTrainer(null));
+    myJoinRequest().then(setAsked, () => {});
+    myTrainerRequest().then(setAccess, () => {});
   }, [user]);
 
   if (!profile || !user) return <Spinner />;
@@ -70,6 +77,25 @@ export default function SettingsPage() {
       await updateProfile(parsed.data as Partial<Profile>);
       setSaved(true);
       setTimeout(() => setSaved(false), 1500);
+    } catch (e) {
+      setErr(trText((e as Error).message));
+    }
+  };
+
+  const askForAccess = async (on: boolean) => {
+    setErr(null);
+    try {
+      await requestTrainer(on);
+      setAccess(on ? "waiting" : "none");
+    } catch (e) {
+      setErr(trText((e as Error).message));
+    }
+  };
+  const takeBackRequest = async () => {
+    setErr(null);
+    try {
+      await cancelJoinRequest(user.id);
+      setAsked(null);
     } catch (e) {
       setErr(trText((e as Error).message));
     }
@@ -130,6 +156,7 @@ export default function SettingsPage() {
                   : tr`Your own workouts, plan and progress.`}
               </p>
             </div>
+            {profile.trainer_mode && <LinkRow href="/clients/brand" label={tr`Your brand`} hint={tr`Photo, name, logo and welcome text`} />}
           </Section>
         )}
 
@@ -139,22 +166,14 @@ export default function SettingsPage() {
               {trx`${<span className="font-semibold text-ink">{trainer.username}</span>} is your trainer and can see and edit your plan, workouts (including weights) and progress.`}
             </p>
             <LinkRow href="/trainer" label={tr`Message ${trainer.username}`} />
-            <div className="py-3">
-              <ConfirmButton
-                size="sm"
-                label={tr`Remove trainer`}
-                confirmLabel={tr`Tap again: remove ${trainer.username}`}
-                onConfirm={async () => {
-                  setErr(null);
-                  try {
-                    await removeLink(user.id, trainer.trainer_id);
-                    setTrainer(null);
-                  } catch (e) {
-                    setErr(trText((e as Error).message));
-                  }
-                }}
-              />
-            </div>
+          </Section>
+        )}
+
+        {!trainer && asked && (
+          <Section title={tr`Your trainer`}>
+            <Row label={tr`Waiting for ${asked.trainer_username}`} hint={tr`They have to accept you first.`}>
+              <Button size="sm" onClick={() => void takeBackRequest()}>{tr`Cancel`}</Button>
+            </Row>
           </Section>
         )}
 
@@ -269,6 +288,17 @@ export default function SettingsPage() {
               </span>
             </span>
           </Row>
+          {!trainer && access === "none" && (
+            <Row label={tr`Are you a trainer?`} hint={tr`Ask for trainer access to coach clients in the app.`}>
+              <Button size="sm" onClick={() => void askForAccess(true)}>{tr`Ask`}</Button>
+            </Row>
+          )}
+          {access === "waiting" && (
+            <Row label={tr`Trainer access`} hint={tr`You asked for it. You'll see Trainer mode here once it's approved.`}>
+              <Button size="sm" onClick={() => void askForAccess(false)}>{tr`Cancel`}</Button>
+            </Row>
+          )}
+          {access === "paused" && <Row label={tr`Trainer access`} hint={tr`Your trainer account is paused. Your clients and templates are kept.`}>{null}</Row>}
           {admin && <LinkRow href="/settings/admin" label={tr`Open admin page`} hint={tr`App-wide usage numbers. Only you see this.`} />}
           {signOutBlocked ? (
             <div className="flex flex-col gap-2 py-3">
