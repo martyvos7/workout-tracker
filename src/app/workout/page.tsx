@@ -15,7 +15,7 @@ import { detectPRs, type PR } from "@/lib/records";
 import { fatigueLine } from "@/lib/prefatigue";
 import { workingSets } from "@/lib/recommend";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
-import { type CardioFields, displayStep, fmtCardio, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
+import { type CardioFields, displayStep, fmtCardio, fmtScheme, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
 import { applyEdits, type QueuedEdit } from "@/lib/live-edit";
 import { useLiveSync } from "@/lib/useLiveSync";
@@ -645,16 +645,6 @@ function Stat({ label, value, of }: { label: string; value: string; of?: string 
   );
 }
 
-/** "62.5 kg × 6, 6, 5" for uniform weights, otherwise "60 × 6, 62.5 × 5". Reps only: "12, 10 reps". */
-function fmtScheme(rows: { weight_kg: number; reps: number }[], units: Units, repsOnly: boolean) {
-  if (!rows.length) return null;
-  const reps = rows.map((r) => r.reps).join(", ");
-  if (repsOnly) return { w: null, rest: tr`${reps} reps` };
-  const same = rows.every((r) => r.weight_kg === rows[0].weight_kg);
-  if (same) return { w: rows[0].weight_kg === 0 ? tr`BW` : fmtWeight(rows[0].weight_kg, units), rest: ` × ${reps}` };
-  return { w: null, rest: rows.map((r) => `${fmtNumber(toDisplay(r.weight_kg, units))} × ${r.reps}`).join(", ") };
-}
-
 function ExerciseList({
   title,
   rows,
@@ -675,7 +665,7 @@ function ExerciseList({
         {rows.map(({ it, i }) => {
           const done = it.sets.filter((x) => x.is_completed).length;
           const cardio = isCardio(it.exercise);
-          const scheme = cardio ? (it.sets[0] ? { w: null, rest: fmtCardio(it.sets[0], it.exercise.cardio_metrics) } : null) : fmtScheme(it.sets, units, it.exercise.reps_only);
+          const scheme = cardio ? (it.sets[0] ? { w: "", rest: fmtCardio(it.sets[0], it.exercise.cardio_metrics) } : null) : fmtScheme(it.sets, units, it.exercise.reps_only);
           const skipped = it.se.status === "skipped";
           return (
             <li key={it.se.id} className="border-b border-line">
