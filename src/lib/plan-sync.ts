@@ -3,13 +3,15 @@
  * Only what changed in the plan since the workout last matched it is applied, so changes made in
  * the workout itself stay. Logged sets are never touched.
  */
+import { focusOf } from "./focus.ts";
 import type { HistoryEntry } from "./recommend.ts";
 import type { Exercise, PlannedExercise, Profile, SessionExercise } from "./types.ts";
 import { uid } from "./uid.ts";
 import { applyFatigue, buildItem, isCardio, prefill, setFatigueBaselines, type LocalItem, type LocalSession } from "./workout-build.ts";
 
 const FIELDS = ["target_sets", "min_reps", "max_reps", "progression_mode", "increment_kg", "rest_seconds"] as const;
-const sameTargets = (a: Pick<PlannedExercise, (typeof FIELDS)[number]>, b: Pick<PlannedExercise, (typeof FIELDS)[number]>) => FIELDS.every((f) => a[f] === b[f]);
+type Targets = Pick<PlannedExercise, (typeof FIELDS)[number] | "focus">;
+const sameTargets = (a: Targets, b: Targets) => focusOf(a) === focusOf(b) && FIELDS.every((f) => a[f] === b[f]);
 
 export interface PlanDay {
   name: string;
@@ -31,7 +33,7 @@ function baseline(s: LocalSession, plan: PlannedExercise[]): PlannedExercise[] {
   return plan.map((p) => {
     const se = s.items.find((it) => it.exercise.id === p.exercise_id)?.se;
     if (!se || s.session.is_deload) return p;
-    return { ...p, target_sets: se.target_sets, min_reps: se.min_reps, max_reps: se.max_reps, progression_mode: se.progression_mode, increment_kg: se.increment_kg, rest_seconds: se.rest_seconds };
+    return { ...p, target_sets: se.target_sets, min_reps: se.min_reps, max_reps: se.max_reps, progression_mode: se.progression_mode, increment_kg: se.increment_kg, rest_seconds: se.rest_seconds, focus: focusOf(se) };
   });
 }
 
@@ -56,10 +58,18 @@ const logged = (it: LocalItem) => it.sets.some((x) => x.is_completed || x.comple
 
 /** Give one exercise the plan's targets. Returns false when it already had them. */
 function retarget(it: LocalItem, planned: PlannedExercise, profile: Profile, deload: boolean, deleteSets: string[]): boolean {
-  const { se, history } = it;
-  const next = buildItem({ sessionId: se.session_id, userId: se.user_id, exercise: it.exercise, planned, profile, history, sortOrder: se.sort_order, deload });
+  const { se } = it;
+  // Already finished today: it stays logged as what it was. A new focus is for next time.
+  const allDone = it.sets.length > 0 && it.sets.every((x) => x.is_completed);
+  if (allDone && focusOf(planned) !== focusOf(se)) return false;
+  const everything = [...it.history, ...(it.otherHistory ?? [])].sort((a, b) => b.date.localeCompare(a.date));
+  const next = buildItem({ sessionId: se.session_id, userId: se.user_id, exercise: it.exercise, planned, profile, history: everything, sortOrder: se.sort_order, deload });
   if (sameTargets(se, next.se)) return false;
-  const old = { rec: se.recommendation_snapshot, minReps: se.min_reps, sets: se.target_sets };
+  const old = { rec: se.recommendation_snapshot, minReps: se.min_reps, sets: se.target_sets, history: it.history };
+  const history = next.history;
+  it.history = history;
+  it.otherHistory = next.otherHistory;
+  se.focus = next.se.focus;
   for (const f of FIELDS) Object.assign(se, { [f]: next.se[f] });
   if (isCardio(it.exercise)) return true;
 
@@ -71,7 +81,7 @@ function retarget(it: LocalItem, planned: PlannedExercise, profile: Profile, del
   const working = it.sets.filter((x) => x.set_type === "working");
   working.forEach((row, i) => {
     if (row.is_completed || row.completed_at) return;
-    const was = prefill(old.rec, history, old.minReps, i);
+    const was = prefill(old.rec, old.history, old.minReps, i);
     const now = prefill(rec, history, se.min_reps, i);
     if (Math.abs(row.weight_kg - was.weight_kg) < 0.001) row.weight_kg = now.weight_kg;
     if (row.reps === was.reps) row.reps = now.reps;

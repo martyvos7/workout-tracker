@@ -1,5 +1,6 @@
 /** The parts of a workout that need no storage or network: its shape on this phone, targets and pre-filled sets. */
 import { deloadPrescription, deloadSets } from "./deload.ts";
+import { firstFocusSession, focusOf, splitHistory } from "./focus.ts";
 import { assessFatigue, fatigueUnits, fatiguedTargets, type FatigueInfo } from "./prefatigue.ts";
 import { recommend, type HistoryEntry } from "./recommend.ts";
 import type { Exercise, PlannedExercise, Prescription, Profile, RecommendationSnapshot, SessionExercise, SetRow, SetTarget, WorkoutSession } from "./types.ts";
@@ -10,7 +11,10 @@ export interface LocalItem {
   se: SessionExercise;
   exercise: Exercise;
   sets: SetRow[];
+  /** Past sessions with the same focus, most recent first: this is "last time". */
   history: HistoryEntry[];
+  /** Past sessions with the other focus. */
+  otherHistory?: HistoryEntry[];
 }
 
 export interface LocalSession {
@@ -79,12 +83,15 @@ export function buildItem(params: {
   exercise: Exercise;
   planned: PlannedExercise | null;
   profile: Profile;
+  /** All past sessions, whatever their focus. */
   history: HistoryEntry[];
   sortOrder: number;
   /** Deload day: about half the sets, lighter weight, same reps. */
   deload?: boolean;
 }): LocalItem {
-  const { exercise, planned, profile, history } = params;
+  const { exercise, planned, profile } = params;
+  const focus = focusOf(planned);
+  const { same: history, other: otherHistory } = splitHistory(params.history, focus);
   const normal = prescriptionFor(exercise, planned, profile);
   const cardio = isCardio(exercise);
   const deload = !!params.deload && !cardio;
@@ -94,8 +101,9 @@ export function buildItem(params: {
   const rec = cardio
     ? null
     : deload
-      ? deloadPrescription({ prescription: normal, history, exercise, fmt })
-      : recommend({
+      ? deloadPrescription({ prescription: normal, history: history.length ? history : otherHistory, exercise, fmt })
+      : (!history.length && !exercise.reps_only && firstFocusSession({ focus, prescription: p, other: otherHistory, fmt })) ||
+        recommend({
           prescription: p,
           history,
           regressionsBeforeReduce: profile.regressions_before_reduce,
@@ -115,6 +123,7 @@ export function buildItem(params: {
     felt_hard: false,
     hold_load: false,
     status: "pending",
+    focus,
   };
   if (cardio) {
     const bout: SetRow = {
@@ -130,7 +139,7 @@ export function buildItem(params: {
       notes: null,
       ...cardioDefaults(exercise, history),
     };
-    return { se, exercise, sets: [bout], history };
+    return { se, exercise, sets: [bout], history, otherHistory };
   }
   const count = Math.max(p.target_sets, rec?.targets.length ?? 0);
   const sets: SetRow[] = Array.from({ length: count }, (_, i) => {
@@ -148,7 +157,7 @@ export function buildItem(params: {
       notes: null,
     };
   });
-  return { se, exercise, sets, history };
+  return { se, exercise, sets, history, otherHistory };
 }
 
 /**

@@ -16,6 +16,7 @@ export const prescriptionSchema = z
     progression_mode: z.enum(["double", "fixed", "manual"]),
     increment_kg: z.number().positive().max(50),
     rest_seconds: z.number().int().min(0).max(1800),
+    focus: z.enum(["hypertrophy", "strength"]),
   })
   .refine((p) => p.min_reps <= p.max_reps, { message: tr`Min reps must be ≤ max reps`, path: ["min_reps"] });
 
@@ -111,6 +112,8 @@ export async function replacePlanned(p: PlannedExercise, ex: Exercise, profile: 
       .update({
         exercise_id: ex.id,
         increment_kg: ex.default_increment_kg ?? profile.default_increment_kg,
+        // These have no focus to choose, so don't leave a hidden one behind.
+        ...(ex.cardio_metrics != null || ex.reps_only ? { focus: "hypertrophy" } : {}),
         target_sets: ex.cardio_metrics != null ? 1 : wasCardio ? profile.default_target_sets : p.target_sets,
       })
       .eq("id", p.id)

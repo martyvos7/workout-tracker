@@ -12,6 +12,7 @@ import { useAuth } from "@/lib/auth";
 import { fetchExerciseSets, getExercises } from "@/lib/data";
 import { fmtDate, relativeDays } from "@/lib/dates";
 import { detectPRs, type PR } from "@/lib/records";
+import { focusLabel, focusOf } from "@/lib/focus";
 import { fatigueLine } from "@/lib/prefatigue";
 import { workingSets } from "@/lib/recommend";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
@@ -421,7 +422,7 @@ function Workout() {
           if (isCardio(it.exercise)) return; // no load records for cardio
           const today = workingSets(it.sets);
           if (!today.length) return;
-          let prior = it.history.flatMap((h) => workingSets(h.sets));
+          let prior = [...it.history, ...(it.otherHistory ?? [])].flatMap((h) => workingSets(h.sets));
           if (navigator.onLine) {
             const all = await Promise.race([fetchExerciseSets(it.exercise.id).catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), 5000))]);
             if (all) prior = all.filter((r) => r.session_id !== cur.session.id).flatMap((r) => workingSets(r.sets));
@@ -768,6 +769,9 @@ function ExerciseCard({
       ? `${it.exercise.reps_only ? "" : fmtWeight(lastWorking[0].weight_kg, units) + " × "}${lastWorking.map((x) => x.reps).join(", ")}${it.exercise.reps_only ? tr` reps` : ""}`
       : lastWorking.map((x) => fmtSet(x.weight_kg, x.reps, units)).join(", ")
     : null;
+  // Name the focus once it matters: on strength days, and when this lift is also trained the other way.
+  const focus = focusOf(it.se);
+  const showFocus = !cardio && (focus === "strength" || !!it.otherHistory?.length);
   const step = displayStep(it.se.increment_kg, units);
   const repsOnly = it.exercise.reps_only;
   const target = rec ? fmtScheme(rec.targets, units, repsOnly) : null;
@@ -797,6 +801,7 @@ function ExerciseCard({
         <CardioHeader it={it} metrics={cardio} />
       ) : (
       <>
+      {showFocus && <p className={cx("mt-2 text-[11px] font-bold uppercase tracking-[0.12em]", focus === "strength" ? "text-accent" : "text-muted")}>{focusLabel(focus)}</p>}
       {/* Target, with everything else tucked behind the status button. */}
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {target ? (
@@ -830,7 +835,12 @@ function ExerciseCard({
       </div>
       {lastLine && (
         <p className="num mt-1.5 text-[13px] text-dim">
-          {prev?.fatigue_pct ? trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)} · pre-fatigued` : trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`}
+          {showFocus && focus === "strength"
+            ? trx`Last strength day ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`
+            : showFocus
+              ? trx`Last hypertrophy day ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`
+              : trx`Last ${<span className="font-semibold text-muted">{lastLine}</span>} · ${relativeDays(prev!.date)}`}
+          {prev?.fatigue_pct ? tr` · pre-fatigued` : null}
         </p>
       )}
       {rec?.fatigue && rec.fatigue.pct > 0 && (

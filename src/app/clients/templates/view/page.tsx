@@ -8,6 +8,7 @@ import { NameSheet } from "@/components/RowActions";
 import { Button, ConfirmButton, EmptyState, ErrorState, LinkButton, PageHeader, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { assignTemplate, deleteTemplate, getTemplate, renameTemplate } from "@/lib/templates-api";
+import { focusLabel, focusOf } from "@/lib/focus";
 import { schemeText, templateSummary } from "@/lib/templates";
 import { listClients, setActiveClient, type ClientOverview } from "@/lib/trainer";
 import { useListView } from "@/lib/useListView";
@@ -114,7 +115,10 @@ function TemplateView() {
                     <li key={j} className="flex min-h-12 flex-col justify-center border-b border-line py-2">
                       <span className="flex items-baseline gap-3">
                         <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{trExercise(x.exercise_name)}</span>
-                        <span className="num shrink-0 text-[14px] font-semibold text-ink">{schemeText(x)}</span>
+                        <span className="num shrink-0 text-[14px] font-semibold text-ink">
+                          {focusOf(x) === "strength" && <span className="text-accent">{focusLabel("strength")} · </span>}
+                          {schemeText(x)}
+                        </span>
                       </span>
                       {x.coach_cue && <span className="mt-0.5 text-[13px] text-dim">“{x.coach_cue}”</span>}
                     </li>

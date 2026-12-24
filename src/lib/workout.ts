@@ -5,6 +5,7 @@
  */
 import { cacheGet, cacheSet, sessionDel, sessionGet, sessionKeys, sessionSet } from "./localdb";
 import { fetchHistory, fetchSessionDetail } from "./data";
+import { focusOf, splitHistory } from "./focus";
 import type { PlanChange } from "./plan-sync";
 import type { HistoryEntry } from "./recommend";
 import { sb } from "./supabase";
@@ -121,7 +122,10 @@ export async function openSession(userId: string, id: string, getExercises: () =
   const history = await historyFor(userId, detail.exercises.map((e) => e.exercise_id), id);
   const items: LocalItem[] = detail.exercises
     .filter((e) => byId.has(e.exercise_id))
-    .map(({ sets, ...se }) => ({ se, exercise: byId.get(se.exercise_id)!, sets, history: history[se.exercise_id] ?? [] }));
+    .map(({ sets, ...se }) => {
+      const { same, other } = splitHistory(history[se.exercise_id] ?? [], focusOf(se));
+      return { se, exercise: byId.get(se.exercise_id)!, sets, history: same, otherHistory: other };
+    });
   const firstOpen = items.findIndex((i) => i.se.status === "pending");
   const s: LocalSession = { session: detail.session, items, currentIndex: Math.max(0, firstOpen) };
   if (detail.session.status === "in_progress") {
