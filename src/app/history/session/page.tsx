@@ -3,18 +3,21 @@ import { tr, trText, trExercise } from "@/lib/i18n";
 import { trx } from "@/lib/i18n-jsx";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { ExercisePicker } from "@/components/ExercisePicker";
+import { IconPlus } from "@/components/LineIcons";
 import { Stepper } from "@/components/Stepper";
-import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, PrBadge, Spinner } from "@/components/ui";
+import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, PrBadge, Sheet, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { ownerId, fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail } from "@/lib/data";
+import { ownerId, fetchHistory, fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail, viewingClient } from "@/lib/data";
 import { focusLabel, focusOf } from "@/lib/focus";
 import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
-import { enqueue, flush } from "@/lib/sync";
+import { enqueue, enqueueAll, flush } from "@/lib/sync";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { displayStep, fmtCardio, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { uid } from "@/lib/uid";
+import { buildPastItem } from "@/lib/workout-build";
 import { dropDiscarded } from "@/lib/workout";
 
 export default function SessionDetailPage() {
@@ -43,6 +46,14 @@ function isCardio(ex: Exercise | undefined, sets: SetRow[]): boolean {
   return sets.some((x) => (x.duration_sec ?? 0) > 0 && x.weight_kg === 0 && x.reps === 0);
 }
 
+/** The exercise's own row, as the database stores it. */
+function exerciseRow(e: SessionDetail["exercises"][number]): Record<string, unknown> {
+  const row: Record<string, unknown> = { ...e };
+  delete row.sets;
+  delete row.updated_at;
+  return row;
+}
+
 function Detail() {
   const id = useSearchParams().get("id");
   const router = useRouter();
@@ -53,6 +64,7 @@ function Detail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [notes, setNotes] = useState("");
   const [tick, setTick] = useState(0);
   const [rating, setRating] = useState<Rating | null>(null);
@@ -96,6 +108,9 @@ function Detail() {
   if (!detail || !user) return <EmptyState title={tr`Session not found`} body={tr`It may have been deleted, or it hasn't synced yet.`} action={<LinkButton href="/history">{tr`Back to History`}</LinkButton>} />;
 
   const s = detail.session;
+  const over = s.status !== "in_progress";
+  // While a client trains, their phone holds the workout: changes go through the live screen.
+  const liveElsewhere = !over && viewingClient();
 
   /** Bump the session row so updated_at records the edit (audit-friendly). */
   const touchSession = (patch: Partial<typeof s> = {}) => {
@@ -104,15 +119,25 @@ function Detail() {
     void enqueue("workout_sessions", "upsert", s.id, row);
   };
 
+  /** Keeps "Skipped" true to the sets once the workout is over. */
+  const syncStatus = (e: SessionDetail["exercises"][number]) => {
+    const status = e.sets.some((x) => x.is_completed) ? "done" : "skipped";
+    if (!over || e.status === status) return;
+    e.status = status;
+    void enqueue("session_exercises", "upsert", e.id, exerciseRow(e));
+  };
+
   const updateSet = (exId: string, setId: string, patch: Partial<SetRow>) => {
     setDetail((d) => {
       if (!d) return d;
       const next = structuredClone(d);
-      const st = next.exercises.find((e) => e.id === exId)?.sets.find((x) => x.id === setId);
-      if (!st) return d;
+      const e = next.exercises.find((x) => x.id === exId);
+      const st = e?.sets.find((x) => x.id === setId);
+      if (!e || !st) return d;
       Object.assign(st, patch);
       if (patch.is_completed && !st.completed_at) st.completed_at = new Date().toISOString();
       void enqueue("sets", "upsert", st.id, { ...st });
+      syncStatus(e);
       touchSession();
       return next;
     });
@@ -126,6 +151,7 @@ function Detail() {
       if (!e) return d;
       e.sets = e.sets.filter((x) => x.id !== setId);
       void enqueue("sets", "delete", setId);
+      syncStatus(e);
       touchSession();
       return next;
     });
@@ -148,7 +174,7 @@ function Detail() {
         reps: 0,
         set_type: "working",
         is_completed: true,
-        completed_at: new Date().toISOString(),
+        completed_at: s.completed_at ?? new Date().toISOString(),
         notes: null,
         duration_sec: last?.duration_sec ?? 20 * 60,
         distance_km: last?.distance_km ?? null,
@@ -164,14 +190,41 @@ function Detail() {
         reps: last?.reps ?? e.min_reps,
         set_type: "working",
         is_completed: true,
-        completed_at: new Date().toISOString(),
+        completed_at: s.completed_at ?? new Date().toISOString(),
         notes: null,
       };
       e.sets.push(ns);
       void enqueue("sets", "upsert", ns.id, { ...ns });
+      syncStatus(e);
       touchSession();
       return next;
     });
+  };
+
+  const addExercise = async (ex: Exercise) => {
+    setAdding(false);
+    if (!profile || detail.exercises.some((e) => e.exercise_id === ex.id)) return;
+    // Only used for the starting numbers, so it can do without.
+    const hist = await fetchHistory([ex.id], s.id).catch(() => ({}) as Awaited<ReturnType<typeof fetchHistory>>);
+    const sortOrder = Math.max(-1, ...detail.exercises.map((e) => e.sort_order)) + 1;
+    const e = buildPastItem({ session: s, exercise: ex, profile, history: hist[ex.id] ?? [], sortOrder });
+    setExMap((m) => new Map(m).set(ex.id, ex));
+    setDetail((d) => (d ? { ...d, exercises: [...d.exercises, e] } : d));
+    void enqueueAll([
+      { table: "session_exercises", kind: "upsert", id: e.id, row: exerciseRow(e) },
+      ...e.sets.map((x) => ({ table: "sets" as const, kind: "upsert" as const, id: x.id, row: { ...x } })),
+    ]);
+    touchSession();
+  };
+
+  const removeExercise = (e: SessionDetail["exercises"][number]) => {
+    setDetail((d) => (d ? { ...d, exercises: d.exercises.filter((x) => x.id !== e.id) } : d));
+    // The sets too, so none still waiting to be sent is left without its exercise.
+    void enqueueAll([
+      ...e.sets.map((x) => ({ table: "sets" as const, kind: "delete" as const, id: x.id })),
+      { table: "session_exercises", kind: "delete", id: e.id },
+    ]);
+    touchSession();
   };
 
   const saveNotes = () => {
@@ -210,17 +263,19 @@ function Detail() {
         subtitle={s.is_deload ? tr`Deload day · ${fmtDateLong(s.started_at)}` : fmtDateLong(s.started_at)}
         back="/history"
         action={
-          <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((v) => !v)}>
-            {editing ? tr`Done` : tr`Edit`}
-          </Button>
+          liveElsewhere ? undefined : (
+            <Button size="sm" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((v) => !v)}>
+              {editing ? tr`Done` : tr`Edit`}
+            </Button>
+          )
         }
       />
       {s.status === "in_progress" && (
         <section className="mb-5">
           <p className="label text-accent!">{tr`In progress`}</p>
           <p className="mt-1 text-[15px] text-muted">{tr`This workout is still in progress.`}</p>
-          <LinkButton href={`/workout?id=${s.id}`} variant="primary" className="mt-3 w-full">
-            {tr`Resume workout`}
+          <LinkButton href={liveElsewhere ? `/clients/live?id=${s.user_id}` : `/workout?id=${s.id}`} variant="primary" className="mt-3 w-full">
+            {liveElsewhere ? tr`Live now` : tr`Resume workout`}
           </LinkButton>
         </section>
       )}
@@ -392,11 +447,20 @@ function Detail() {
                   {cardio ? tr`Add time` : tr`Add set`}
                 </Button>
               )}
+              {editing && over && (
+                <ConfirmButton size="sm" className="mt-2 w-full" label={tr`Remove from this workout`} confirmLabel={tr`Tap again to confirm`} onConfirm={() => removeExercise(e)} />
+              )}
               {e.notes && <p className="mt-3 border-l-2 border-line pl-3 text-[13px] text-muted">{e.notes}</p>}
             </li>
           );
         })}
       </ul>
+      {editing && over && (
+        <Button className="mb-5 w-full" onClick={() => setAdding(true)}>
+          <IconPlus className="size-4" />
+          {tr`Add exercise`}
+        </Button>
+      )}
 
       <section className="mt-2 flex flex-col gap-2 border-t border-line pt-5">
         <label className="flex flex-col gap-2">
@@ -405,6 +469,10 @@ function Detail() {
         </label>
         {editing && <ConfirmButton label={tr`Delete this session`} confirmLabel={tr`Tap again to delete permanently`} onConfirm={deleteSession} className="mt-4" />}
       </section>
+
+      <Sheet open={adding} onClose={() => setAdding(false)} title={tr`Add exercise`}>
+        <ExercisePicker exercises={[...exMap.values()]} onPick={(ex) => void addExercise(ex)} excludeIds={detail.exercises.map((e) => e.exercise_id)} />
+      </Sheet>
     </>
   );
 }

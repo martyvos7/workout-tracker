@@ -43,6 +43,8 @@ function ClientLive() {
   // undefined = not loaded yet, null = not training.
   const [live, setLive] = useState<ClientLiveWorkout | null | undefined>(undefined);
   const [quiet, setQuiet] = useState(false);
+  /** The workout that was on screen, to open it once it is finished. */
+  const [seen, setSeen] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [discarded, setDiscarded] = useState(false);
@@ -64,6 +66,7 @@ function ClientLive() {
       if (v !== version.current || unsent.current.size || sending.current) return;
       if (w) applyEdits(w.snapshot.items, w.edits, id);
       setLive(w);
+      if (w) setSeen(w.session_id);
       setQuiet(!!w?.synced_at && Date.now() - Date.parse(w.synced_at) > QUIET_MS);
       setLoadError(null);
     } catch (e) {
@@ -191,7 +194,16 @@ function ClientLive() {
         <EmptyState
           title={discarded ? tr`Workout discarded` : tr`Not training right now`}
           body={discarded ? tr`It won't count in their history or progress.` : tr`A finished workout is in their History.`}
-          action={<LinkButton href={back}>{tr`Back to ${username}`}</LinkButton>}
+          action={
+            <div className="flex flex-col gap-2">
+              {seen && !discarded && (
+                <LinkButton href={`/history/session?id=${seen}`} variant="primary">
+                  {tr`View in history`}
+                </LinkButton>
+              )}
+              <LinkButton href={back}>{tr`Back to ${username}`}</LinkButton>
+            </div>
+          }
         />
       </>
     );

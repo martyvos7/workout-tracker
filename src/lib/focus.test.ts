@@ -5,8 +5,8 @@ import { applyPlan, planChanged } from "./plan-sync.ts";
 import { rateSessions, type RateSession } from "./rating.ts";
 import type { HistoryEntry } from "./recommend.ts";
 import { snapshotSplit, parseTemplateData } from "./templates.ts";
-import type { Exercise, Focus, PlannedExercise, Profile } from "./types.ts";
-import { buildItem, type LocalSession } from "./workout-build.ts";
+import type { Exercise, Focus, PlannedExercise, Profile, WorkoutSession } from "./types.ts";
+import { buildItem, buildPastItem, type LocalSession } from "./workout-build.ts";
 
 const profile = { preferred_units: "kg", default_target_sets: 3, default_min_reps: 8, default_max_reps: 12, default_increment_kg: 2.5, default_rest_seconds: 90, regressions_before_reduce: 2, progression_style: "push" } as Profile;
 const bench = { id: "bench", name: "Incline Barbell Bench Press", muscle_groups: ["chest"], equipment: "barbell", movement_type: "compound", is_bodyweight: false, reps_only: false } as Exercise;
@@ -97,4 +97,13 @@ test("templates keep strength and leave the default out", () => {
   const p = (id: string, focus?: Focus) => ({ ...plan(), exercise_id: id, focus });
   const data = snapshotSplit({ name: "UL", days: [{ name: "Upper", sort_order: 0, archived_at: null, planned: [p("a", "strength"), p("b", "hypertrophy")] }] }, (id) => id);
   assert.deepEqual(parseTemplateData(JSON.parse(JSON.stringify(data))).days[0].exercises.map((x) => x.focus), ["strength", undefined]);
+});
+
+test("an exercise added to a finished workout starts from the time before it, done and without a target", () => {
+  const session = { id: "s", user_id: "client", started_at: "2026-12-10T00:00:00Z", completed_at: "2026-12-10T01:00:00Z" } as WorkoutSession;
+  const e = buildPastItem({ session, exercise: bench, profile, history: [past(20, 90, 5), past(5, 60, 9)], sortOrder: 4 });
+  assert.deepEqual([e.user_id, e.sort_order, e.status, e.recommendation_snapshot], ["client", 4, "done", null]);
+  assert.deepEqual(e.sets.map((x) => [x.user_id, x.weight_kg, x.reps, x.is_completed, x.completed_at]), [["client", 60, 9, true, "2026-12-10T01:00:00Z"]]);
+  const run = { ...bench, id: "run", name: "Treadmill Run", cardio_metrics: ["speed"] } as Exercise;
+  assert.deepEqual(buildPastItem({ session, exercise: run, profile, history: [], sortOrder: 0 }).sets.map((x) => [x.duration_sec, x.is_completed]), [[1200, true]]);
 });

@@ -4,7 +4,7 @@ import { trx } from "@/lib/i18n-jsx";
 import Link from "next/link";
 import { cx, EmptyState, ErrorState, LinkButton, PageHeader, PrBadge, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { getMyPRs, getSessions, type SessionSummary } from "@/lib/data";
+import { getMyPRs, getSessions, type SessionSummary, viewingClient } from "@/lib/data";
 import { fmtDate, weekStart } from "@/lib/dates";
 import { toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
@@ -80,7 +80,7 @@ export default function HistoryPage() {
                   return (
                     <li key={s.id} className="border-b border-line">
                       <Link
-                        href={inProgress ? `/workout?id=${s.id}` : `/history/session?id=${s.id}`}
+                        href={inProgress ? (viewingClient() ? `/clients/live?id=${s.user_id}` : `/workout?id=${s.id}`) : `/history/session?id=${s.id}`}
                         className={cx("flex min-h-[68px] items-center gap-3.5 px-4 py-3 transition active:bg-surface", inProgress && "bg-accent/[0.06]")}
                       >
                         <div className="w-10 shrink-0 text-center">
