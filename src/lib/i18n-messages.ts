@@ -1447,6 +1447,9 @@ export const MESSAGES: Record<string, string[]> = {
   "Keep the group name to 24 characters.": ["Usa como máximo 24 caracteres.", "24 caractères maximum.", "Höchstens 24 Zeichen.", "Use no máximo 24 caracteres.", "Massimo 24 caratteri."],
   "You can have 30 groups. Remove one first.": ["Puedes tener 30 grupos. Quita uno primero.", "Tu peux avoir 30 groupes. Supprimes-en un d'abord.", "Du kannst 30 Gruppen haben. Entfern zuerst eine.", "Você pode ter 30 grupos. Remova um primeiro.", "Puoi avere 30 gruppi. Rimuovine prima uno."],
   "Keep the message to 1000 characters.": ["Usa como máximo 1000 caracteres.", "1000 caractères maximum.", "Höchstens 1000 Zeichen.", "Use no máximo 1000 caracteres.", "Massimo 1000 caratteri."],
+  "Your trainer added {0}": ["Tu entrenador añadió {0}", "Ton coach a ajouté {0}", "Dein Trainer hat {0} hinzugefügt", "Seu treinador adicionou {0}", "Il tuo trainer ha aggiunto {0}"],
+  "Added. Sets and target show up once their phone has it.": ["Añadido. Las series y el objetivo aparecen cuando le llegue al teléfono.", "Ajouté. Les séries et l'objectif s'affichent dès que son téléphone l'a reçu.", "Hinzugefügt. Sätze und Ziel erscheinen, sobald es auf dem Handy ist.", "Adicionado. As séries e a meta aparecem quando chegar ao celular.", "Aggiunto. Serie e obiettivo appaiono quando arriva sul suo telefono."],
+  "This client can't use that exercise.": ["Este cliente no puede usar ese ejercicio.", "Ce client ne peut pas utiliser cet exercice.", "Dieser Kunde kann diese Übung nicht nutzen.", "Este cliente não pode usar esse exercício.", "Questo cliente non può usare questo esercizio."],
 };
 
 /** Built-in exercise names. */
