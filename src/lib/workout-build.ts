@@ -161,6 +161,30 @@ export function buildItem(params: {
 }
 
 /**
+ * An exercise added to a workout that is already over: one done set, starting from what was lifted the
+ * time before that workout. No recommendation, because nobody was aiming for a target.
+ */
+export function buildPastItem(params: { session: WorkoutSession; exercise: Exercise; profile: Profile; history: HistoryEntry[]; sortOrder: number }): SessionExercise & { sets: SetRow[] } {
+  const { session, exercise } = params;
+  const it = buildItem({
+    sessionId: session.id,
+    userId: session.user_id,
+    exercise,
+    planned: null,
+    profile: params.profile,
+    history: params.history.filter((h) => h.date < session.started_at),
+    sortOrder: params.sortOrder,
+  });
+  const set: SetRow = {
+    ...it.sets[0],
+    ...(isCardio(exercise) ? {} : prefill(null, it.history, it.se.min_reps, 0)),
+    is_completed: true,
+    completed_at: session.completed_at ?? session.started_at,
+  };
+  return { ...it.se, recommendation_snapshot: null, status: "done", sets: [set] };
+}
+
+/**
  * Pre-fatigue baseline: the overlapping work that normally comes before each exercise in the plan
  * order (all earlier planned sets done). Doing more than that first lowers today's targets.
  */
