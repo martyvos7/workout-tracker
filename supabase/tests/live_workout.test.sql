@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(38);
 
 insert into auth.users (id, email, aud, role, instance_id)
 values
@@ -46,11 +46,25 @@ select throws_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-000
 -- An edit in A's workout that names B's set must not touch B.
 select lives_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000a1', '[{"set_id":"60000000-0000-0000-0000-0000000000b2","weight_kg":1}]') $$, 'edit naming another set is harmless');
 
+-- Adding sets and exercises.
+insert into public.exercises (user_id, name, is_custom) values ('00000000-0000-0000-0000-0000000000c3', 'T own lift', true);
+select is(public.trainer_live_workout('00000000-0000-0000-0000-0000000000a1') #>> '{snapshot,items,0,target,max_reps}', '12', 'T sees the target');
+select lives_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000a1',
+  '[{"set_id":"62000000-0000-0000-0000-0000000000a1","item_id":"50000000-0000-0000-0000-0000000000a1","weight_kg":55,"reps":8},{"exercise_id":"30000000-0000-0000-0000-000000000001"}]') $$, 'T adds a set and an exercise');
+select is(public.trainer_live_workout('00000000-0000-0000-0000-0000000000a1') #>> '{edits,4,exercise_name}', 'Live test press', 'the waiting exercise has its name');
+select throws_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000a1',
+  jsonb_build_array(jsonb_build_object('exercise_id', (select id from public.exercises where name = 'T own lift')))) $$, '42501', null, 'not an exercise the client cannot see');
+select throws_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000a1', '[{"item_id":"50000000-0000-0000-0000-0000000000a1","weight_kg":55,"reps":8}]') $$, '23514', null, 'a new set needs an id');
+select throws_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000a1', '[{"set_id":"62000000-0000-0000-0000-0000000000a1","exercise_id":"30000000-0000-0000-0000-000000000001"}]') $$, '23514', null, 'one kind per edit');
+select throws_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000a1', '[{"set_id":"62000000-0000-0000-0000-0000000000a1"}]') $$, '23514', null, 'an empty change is rejected');
+select throws_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000b2', '[{"exercise_id":"30000000-0000-0000-0000-000000000001"}]') $$, '42501', null, 'T cannot add to B');
+select throws_ok($$ select public._pending_live_edits('40000000-0000-0000-0000-0000000000a1') $$, '42501', null, 'helper stays private');
+
 -- ---------------------------------------------------------------- client A
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
 select throws_ok($$ select public.trainer_edit_live_sets('40000000-0000-0000-0000-0000000000a1', '[]') $$, '42501', null, 'A client cannot use the trainer functions');
-select is(jsonb_array_length(public.sync_live_workout('40000000-0000-0000-0000-0000000000a1', 0, '{"current":0,"items":[]}') -> 'edits'), 3, 'A gets all waiting edits');
-select is(jsonb_array_length(public.sync_live_workout('40000000-0000-0000-0000-0000000000a1', 0) -> 'edits'), 3, 'they stay until acknowledged');
+select is(jsonb_array_length(public.sync_live_workout('40000000-0000-0000-0000-0000000000a1', 0, '{"current":0,"items":[]}') -> 'edits'), 5, 'A gets all waiting edits');
+select is(jsonb_array_length(public.sync_live_workout('40000000-0000-0000-0000-0000000000a1', 0) -> 'edits'), 5, 'they stay until acknowledged');
 select is(jsonb_array_length(public.sync_live_workout('40000000-0000-0000-0000-0000000000a1', 9223372036854775807) -> 'edits'), 0, 'acknowledged edits are gone');
 select is(public.sync_live_workout('40000000-0000-0000-0000-0000000000b2', 0, '{"current":9,"items":[]}') ->> 'stored', 'false', 'A cannot post into B workout');
 

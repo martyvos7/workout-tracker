@@ -15,10 +15,10 @@ import { detectPRs, type PR } from "@/lib/records";
 import { focusLabel, focusOf } from "@/lib/focus";
 import { fatigueLine } from "@/lib/prefatigue";
 import { workingSets } from "@/lib/recommend";
-import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
+import type { CardioMetric, Exercise, Profile, SetRow, SetType, Units } from "@/lib/types";
 import { type CardioFields, displayStep, fmtCardio, fmtScheme, fmtNumber, fmtSet, fmtWeight, fromDisplay, toDisplay, fmtVolume } from "@/lib/units";
 import { uid } from "@/lib/uid";
-import { applyEdits, type QueuedEdit } from "@/lib/live-edit";
+import { applyEdits, newSet, type QueuedEdit } from "@/lib/live-edit";
 import { useLiveSync } from "@/lib/useLiveSync";
 import { usePlanSync } from "@/lib/usePlanSync";
 import { PlateSheet } from "@/components/PlateSheet";
@@ -154,28 +154,53 @@ function Workout() {
     if (changed && next) void persistItem(user.id, next, next.items[curIdx].se);
   }, [s, curIdx, user, mutate]);
 
-  // Live with the trainer: they see this workout and can change sets or discard it.
+  /** A new exercise for this workout with its targets, not in the list yet. */
+  const makeItem = async (ex: Exercise, cur: LocalSession, userId: string, p: Profile): Promise<LocalItem> => {
+    const hist = await historyFor(userId, [ex.id], cur.session.id);
+    return buildItem({ sessionId: cur.session.id, userId, exercise: ex, planned: null, profile: p, history: hist[ex.id] ?? [], sortOrder: cur.items.length, deload: !!cur.session.is_deload });
+  };
+  /** Goes at the end: everything already in the workout counts as its normal lead-in. */
+  const appendItem = (d: LocalSession, it: LocalItem) => {
+    it.se.sort_order = d.items.length;
+    d.items.push(it);
+    setFatigueBaselines(d.items, it);
+  };
+
+  // Live with the trainer: they see this workout and can change it or discard it.
   const [discarded, setDiscarded] = useState(false);
-  const [trainerChanged, setTrainerChanged] = useState<string | null>(null);
+  const [trainerNote, setTrainerNote] = useState<string | null>(null);
   useEffect(() => {
-    if (!trainerChanged) return;
-    const t = setTimeout(() => setTrainerChanged(null), 8000);
+    if (!trainerNote) return;
+    const t = setTimeout(() => setTrainerNote(null), 8000);
     return () => clearTimeout(t);
-  }, [trainerChanged]);
+  }, [trainerNote]);
   const syncLive = useLiveSync({
     sessionId: user && s?.session.status === "in_progress" ? s.session.id : null,
     session: sRef,
-    onEdits: (edits: QueuedEdit[]) => {
+    onEdits: async (edits: QueuedEdit[]) => {
+      const cur = sRef.current;
+      if (!cur || !user || !profile) return;
+      const ids = [...new Set(edits.flatMap((e) => e.exercise_id ?? []))];
+      const known = ids.every((x) => exercises.some((e) => e.id === x)) ? exercises : (await getExercises()).data;
+      const news = await Promise.all(known.filter((e) => ids.includes(e.id)).map((e) => makeItem(e, cur, user.id, profile)));
+      // It may have been finished or discarded while the new exercises' history loaded.
+      if (sRef.current?.session.id !== cur.session.id || sRef.current.session.status !== "in_progress") return;
       let changed: string[] = [];
+      let added: LocalItem[] = [];
       const next = mutate((d) => {
-        changed = applyEdits(d.items, edits);
+        changed = applyEdits(d.items.map((it) => ({ id: it.se.id, sets: it.sets })), edits, user.id);
+        added = news.filter((n) => !d.items.some((it) => it.exercise.id === n.exercise.id));
+        added.forEach((it) => appendItem(d, it));
         d.liveEditId = edits[edits.length - 1].id;
       });
-      if (!next || !user) return;
+      if (!next) return;
       const touched = next.items.filter((it) => it.sets.some((x) => changed.includes(x.id)));
-      if (touched.length) setTrainerChanged(touched.map((it) => trExercise(it.exercise.name)).join(", "));
+      const names = (list: LocalItem[]) => list.map((it) => trExercise(it.exercise.name)).join(", ");
+      const note = [added.length && tr`Your trainer added ${names(added)}`, touched.length && tr`Your trainer changed ${names(touched)}`].filter(Boolean).join(" · ");
+      if (note) setTrainerNote(note);
       void (async () => {
         await saveLocal(user.id, next);
+        for (const it of added) await persistItem(user.id, sRef.current ?? next, it.se);
         for (const st of touched.flatMap((it) => it.sets)) if (changed.includes(st.id) && st.completed_at) await persistSet(user.id, sRef.current ?? next, st);
       })();
     },
@@ -277,18 +302,7 @@ function Workout() {
 
   const addSet = (it: LocalItem) => {
     const lastSet = it.sets[it.sets.length - 1];
-    const ns: SetRow = {
-      id: uid(),
-      session_exercise_id: it.se.id,
-      user_id: user.id,
-      set_number: (lastSet?.set_number ?? 0) + 1,
-      weight_kg: lastSet?.weight_kg ?? 0,
-      reps: lastSet?.reps ?? it.se.min_reps,
-      set_type: "working",
-      is_completed: false,
-      completed_at: null,
-      notes: null,
-    };
+    const ns = newSet({ id: uid(), itemId: it.se.id, userId: user.id, sets: it.sets, weight_kg: lastSet?.weight_kg ?? 0, reps: lastSet?.reps ?? it.se.min_reps });
     if (isCardio(it.exercise)) {
       // A new bout starts from the previous bout's numbers (or last session's).
       const base = lastSet ?? cardioDefaults(it.exercise, it.history);
@@ -379,12 +393,9 @@ function Workout() {
 
   const addExercise = async (ex: Exercise) => {
     setSheet(null);
-    const hist = await historyFor(user.id, [ex.id], s.session.id);
-    const it = buildItem({ sessionId: s.session.id, userId: user.id, exercise: ex, planned: null, profile, history: hist[ex.id] ?? [], sortOrder: s.items.length, deload: !!s.session.is_deload });
-    // Added at the end: everything already in the workout counts as its normal lead-in.
-    setFatigueBaselines([...s.items, it], it);
+    const it = await makeItem(ex, s, user.id, profile);
     const next = mutate((d) => {
-      d.items.push(it);
+      appendItem(d, it);
       d.currentIndex = d.items.length - 1;
     });
     if (next) await persistItem(user.id, next, it.se);
@@ -490,9 +501,9 @@ function Workout() {
         </div>
       </header>
 
-      {trainerChanged && (
+      {trainerNote && (
         <p role="status" className="-mx-4 border-b border-accent/30 bg-accent/10 px-4 py-2.5 text-[13px] font-semibold text-ink">
-          {tr`Your trainer changed ${trainerChanged}`}
+          {trainerNote}
         </p>
       )}
 
