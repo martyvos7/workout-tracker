@@ -9,7 +9,7 @@ import { Stepper } from "@/components/Stepper";
 import { SyncBadge } from "@/components/SyncBadge";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, LinkButton, Sheet, Spinner, inputCls } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { fetchExerciseSets, getExercises } from "@/lib/data";
+import { fetchExerciseSets, fetchExercisesById, getExercises } from "@/lib/data";
 import { fmtDate, relativeDays } from "@/lib/dates";
 import { detectPRs, type PR } from "@/lib/records";
 import { focusLabel, focusOf } from "@/lib/focus";
@@ -166,6 +166,15 @@ function Workout() {
     setFatigueBaselines(d.items, it);
   };
 
+  // False once this screen is gone, so nothing that was still loading writes over a newer copy.
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
   // Live with the trainer: they see this workout and can change it or discard it.
   const [discarded, setDiscarded] = useState(false);
   const [trainerNote, setTrainerNote] = useState<string | null>(null);
@@ -181,10 +190,12 @@ function Workout() {
       const cur = sRef.current;
       if (!cur || !user || !profile) return;
       const ids = [...new Set(edits.flatMap((e) => e.exercise_id ?? []))];
-      const known = ids.every((x) => exercises.some((e) => e.id === x)) ? exercises : (await getExercises()).data;
+      const missing = ids.filter((x) => !exercises.some((e) => e.id === x));
+      // Offline this throws, so the edits stay queued and come again.
+      const known = missing.length ? [...exercises, ...(await fetchExercisesById(missing))] : exercises;
       const news = await Promise.all(known.filter((e) => ids.includes(e.id)).map((e) => makeItem(e, cur, user.id, profile)));
-      // It may have been finished or discarded while the new exercises' history loaded.
-      if (sRef.current?.session.id !== cur.session.id || sRef.current.session.status !== "in_progress") return;
+      // It may have been finished, discarded or closed while the new exercises' history loaded.
+      if (!open.current || sRef.current?.session.id !== cur.session.id || sRef.current.session.status !== "in_progress") return;
       let changed: string[] = [];
       let added: LocalItem[] = [];
       const next = mutate((d) => {
@@ -198,11 +209,9 @@ function Workout() {
       const names = (list: LocalItem[]) => list.map((it) => trExercise(it.exercise.name)).join(", ");
       const note = [added.length && tr`Your trainer added ${names(added)}`, touched.length && tr`Your trainer changed ${names(touched)}`].filter(Boolean).join(" · ");
       if (note) setTrainerNote(note);
-      void (async () => {
-        await saveLocal(user.id, next);
-        for (const it of added) await persistItem(user.id, sRef.current ?? next, it.se);
-        for (const st of touched.flatMap((it) => it.sets)) if (changed.includes(st.id) && st.completed_at) await persistSet(user.id, sRef.current ?? next, st);
-      })();
+      await saveLocal(user.id, next);
+      for (const it of added) await persistItem(user.id, sRef.current ?? next, it.se);
+      for (const st of touched.flatMap((it) => it.sets)) if (changed.includes(st.id) && st.completed_at) await persistSet(user.id, sRef.current ?? next, st);
     },
     onDiscarded: () => {
       const cur = sRef.current;
@@ -394,11 +403,16 @@ function Workout() {
   const addExercise = async (ex: Exercise) => {
     setSheet(null);
     const it = await makeItem(ex, s, user.id, profile);
+    let isNew = false;
     const next = mutate((d) => {
-      appendItem(d, it);
-      d.currentIndex = d.items.length - 1;
+      // The trainer may have just added the same one.
+      const at = d.items.findIndex((x) => x.exercise.id === ex.id);
+      isNew = at < 0;
+      if (isNew) appendItem(d, it);
+      d.currentIndex = isNew ? d.items.length - 1 : at;
     });
-    if (next) await persistItem(user.id, next, it.se);
+    if (next && !isNew) await saveLocal(user.id, next);
+    if (next && isNew) await persistItem(user.id, next, it.se);
   };
 
   const removeExercise = () => {
@@ -445,8 +459,15 @@ function Workout() {
       // The trainer may have changed or discarded it in the meantime.
       if (!sRef.current) return;
       const next = structuredClone(sRef.current);
-      await finishSession(user.id, next);
-      sRef.current = next;
+      const running = sRef.current;
+      const saved = finishSession(user.id, next); // marks it finished before its first wait
+      sRef.current = next; // so a trainer's edit that lands now can't reopen it
+      try {
+        await saved;
+      } catch (e) {
+        sRef.current = running;
+        throw e;
+      }
       setS(next);
       setSheet(null);
       setSummary({ prs });
@@ -619,6 +640,7 @@ function Workout() {
             label={tr`Discard workout`}
             confirmLabel={tr`Tap again to discard`}
             onConfirm={async () => {
+              sRef.current = null; // a trainer's edit still loading must not bring it back
               await discardSession(user.id, structuredClone(s));
               router.push("/");
             }}
