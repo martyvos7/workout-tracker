@@ -88,7 +88,10 @@ export default function PlanPage() {
                 <li key={s.id} className="flex items-center gap-1 border-b border-line py-1">
                   <ReorderButtons index={i} count={active.length} label={s.name} onMove={(d) => move(s, d)} />
                   <Link href={`/plan/split?id=${s.id}`} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center pl-1">
-                    <span className="truncate text-[17px] font-semibold tracking-[-0.01em]">{s.name}</span>
+                    <span className="flex items-baseline gap-2">
+                      <span className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.01em]">{s.name}</span>
+                      {s.is_main && <span className="label shrink-0 whitespace-nowrap !text-accent">{tr`Main split`}</span>}
+                    </span>
                     <span className="truncate text-[13px] text-muted">
                       {trx`${<span className="num font-medium text-ink">{s.days.filter((d) => !d.archived_at).length}</span>} days`}
                       {s.days.length > 0 && <span className="text-dim">{` · ${s.days.filter((d) => !d.archived_at).map((d) => d.name).join(", ")}`}</span>}
@@ -161,6 +164,18 @@ export default function PlanPage() {
             ? [
                 { label: tr`Open`, onClick: () => router.push(`/plan/split?id=${menu.id}`) },
                 { label: tr`Rename`, onClick: () => (setRenaming(menu), setMenu(null)) },
+                ...(menu.archived_at
+                  ? []
+                  : [
+                      {
+                        label: menu.is_main ? tr`Remove as main split` : tr`Set as main split`,
+                        onClick: () => {
+                          const m = menu;
+                          setMenu(null);
+                          void run(() => updateSplit(m.id, { is_main: !m.is_main }));
+                        },
+                      },
+                    ]),
                 {
                   label: menu.archived_at ? tr`Unarchive` : tr`Archive`,
                   onClick: () => {

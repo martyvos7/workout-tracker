@@ -11,7 +11,7 @@ export async function loadClientNews(clientId: string): Promise<News> {
     if (r.error) throw r.error;
     return (r.data as T[] | null)?.[0] ?? null;
   };
-  const splits = sb().from("training_splits").select("name, days:workout_days(id, archived_at)").eq("user_id", clientId).is("archived_at", null).order("sort_order").order("created_at");
+  const splits = sb().from("training_splits").select("name, days:workout_days(id, archived_at)").eq("user_id", clientId).is("archived_at", null).order("is_main", { ascending: false }).order("sort_order").order("created_at");
   const [schedule, checkins, metrics, food, targets, intake, plan] = await Promise.all([
     getSchedule(clientId),
     listCheckins(clientId, 12),
