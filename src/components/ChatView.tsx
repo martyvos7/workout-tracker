@@ -25,11 +25,11 @@ function timeLabel(iso: string) {
   return today ? d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(locale(), { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 }
 
-/** One-to-one chat (trainer <-> client). `embedded`: no own header, composer sits above the tab bar. */
-export function ChatView({ id, username, embedded = false }: { id: string; username: string; embedded?: boolean }) {
+/** One-to-one chat (trainer <-> client). `embedded`: no own header, composer sits above the tab bar. `workoutId`: opened from that running workout, so Back returns to it. */
+export function ChatView({ id, username, embedded = false, workoutId }: { id: string; username: string; embedded?: boolean; workoutId?: string | null }) {
   const { user, profile } = useAuth();
   const thread = useChatThreads()?.find((x) => x.other_id === id) ?? null;
-  const back = profile?.is_trainer && profile?.trainer_mode ? "/messages" : "/trainer";
+  const back = workoutId ? `/workout?id=${encodeURIComponent(workoutId)}` : profile?.is_trainer && profile?.trainer_mode ? "/messages" : "/trainer";
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
   const router = useRouter();
   const [attach, setAttach] = useState<{ kind: "workout"; w: ChatWorkout } | { kind: "day"; d: ChatDay } | null>(null);

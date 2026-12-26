@@ -7,6 +7,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
 import { Stepper } from "@/components/Stepper";
 import { SyncBadge } from "@/components/SyncBadge";
+import { WorkoutMessage } from "@/components/WorkoutMessage";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, LinkButton, Sheet, Spinner, inputCls } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fetchExerciseSets, fetchExercisesById, getExercises } from "@/lib/data";
@@ -520,6 +521,7 @@ function Workout() {
         <div className="h-0.5 bg-line" aria-hidden>
           <i className="block h-0.5 bg-accent transition-[width]" style={{ width: `${totalSets ? Math.round((doneSets / totalSets) * 100) : 0}%` }} />
         </div>
+        <WorkoutMessage sessionId={s.session.id} />
       </header>
 
       {trainerNote && (
