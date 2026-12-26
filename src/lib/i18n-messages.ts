@@ -103,6 +103,8 @@ export const MESSAGES: Record<string, string[]> = {
   "No workouts logged yet.": ["Aún no hay entrenos registrados.", "Aucune séance enregistrée.", "Noch keine Trainings erfasst.", "Nenhum treino registrado ainda.", "Ancora nessun allenamento registrato."],
   "No answers.": ["Sin respuestas.", "Aucune réponse.", "Keine Antworten.", "Sem respostas.", "Nessuna risposta."],
   "Loading…": ["Cargando…", "Chargement…", "Lädt…", "Carregando…", "Caricamento…"],
+  "Shared a workout": ["Compartió un entreno", "A partagé une séance", "Hat ein Training geteilt", "Compartilhou um treino", "Ha condiviso un allenamento"],
+  "Shared a plan day": ["Compartió un día del plan", "A partagé un jour du programme", "Hat einen Plantag geteilt", "Compartilhou um dia do plano", "Ha condiviso un giorno del piano"],
   "Voice message": ["Mensaje de voz", "Message vocal", "Sprachnachricht", "Mensagem de voz", "Messaggio vocale"],
   "Record voice message": ["Grabar mensaje de voz", "Enregistrer un message vocal", "Sprachnachricht aufnehmen", "Gravar mensagem de voz", "Registra messaggio vocale"],
   "Send voice message": ["Enviar mensaje de voz", "Envoyer le message vocal", "Sprachnachricht senden", "Enviar mensagem de voz", "Invia messaggio vocale"],
