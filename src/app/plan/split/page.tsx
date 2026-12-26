@@ -6,11 +6,12 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ActionsSheet, NameSheet, ReorderButtons } from "@/components/RowActions";
 import { IconMore, IconPlus } from "@/components/LineIcons";
-import { Button, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
+import { Button, cx, EmptyState, ErrorState, LinkButton, PageHeader, Spinner, StaleBanner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { getExercises, getPlanTree, ownerId, type PlanTree } from "@/lib/data";
 import { saveSplitAsTemplate } from "@/lib/templates-api";
-import { createDay, deleteDay, duplicateDay, nextOrder, reorder, updateDay } from "@/lib/plans";
+import { createDay, deleteDay, duplicateDay, nextOrder, reorder, updateDay, updateSplit } from "@/lib/plans";
+import { assignWeekday, WEEKDAYS, weekdayName } from "@/lib/schedule";
 import { useLoad } from "@/lib/useLoad";
 
 type Day = PlanTree["splits"][number]["days"][number];
@@ -32,6 +33,9 @@ function SplitView() {
   const [renaming, setRenaming] = useState<Day | null>(null);
   const [opError, setOpError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  /** The weekday being saved, so its row shows the new choice until the fresh plan is in. */
+  const [picked, setPicked] = useState<{ weekday: number; dayId: string } | null>(null);
   const [savedTemplate, setSavedTemplate] = useState<string | null>(null);
 
   if (loading && !data) return <Spinner />;
@@ -41,6 +45,8 @@ function SplitView() {
   if (!split && loading) return <Spinner />;
   if (!split) return <EmptyState title={tr`Split not found`} action={<LinkButton href="/plan">{tr`Back to Plan`}</LinkButton>} />;
 
+  // A failed reload leaves the old plan on screen, with the schedule locked: say why.
+  const problem = opError ?? (error ? trText((error as Error).message) : null);
   const days = split.days.filter((d) => !d.archived_at);
   const archived = split.days.filter((d) => d.archived_at);
 
@@ -52,6 +58,28 @@ function SplitView() {
     } catch (e) {
       setOpError(trText((e as Error).message));
     }
+  };
+
+  const setMain = async (is_main: boolean) => {
+    setBusy(true);
+    await run(() => updateSplit(split.id, { is_main }));
+    setBusy(false);
+  };
+
+  const scheduled = days.some((d) => d.weekdays?.length);
+  const setWeekday = async (weekday: number, dayId: string) => {
+    setOpError(null);
+    setBusy(true);
+    setPicked({ weekday, dayId });
+    try {
+      for (const { id, weekdays } of assignWeekday(split.days, weekday, dayId || null)) await updateDay(id, { weekdays });
+    } catch (e) {
+      setOpError(trText((e as Error).message));
+      setPicked(null);
+    }
+    // Also after a failure: part of it may have been saved.
+    reload();
+    setBusy(false);
   };
 
   const move = (d: Day, dir: -1 | 1) =>
@@ -78,9 +106,9 @@ function SplitView() {
         }
       />
       <StaleBanner show={stale} />
-      {opError && (
+      {problem && (
         <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
-          {opError}
+          {problem}
         </p>
       )}
       {days.length === 0 ? (
@@ -103,6 +131,7 @@ function SplitView() {
                 <Link href={`/plan/day?id=${d.id}`} className="flex min-h-16 min-w-0 flex-1 flex-col justify-center pl-1">
                   <span className="truncate text-[17px] font-semibold tracking-[-0.01em]">{d.name}</span>
                   <span className="text-[13px] text-muted">
+                    {!!d.weekdays?.length && `${d.weekdays.map((w) => weekdayName(w, "short")).join(", ")} · `}
                     {d.planned.length === 1 ? trx`${<span className="num font-medium text-ink">{d.planned.length}</span>} exercise` : trx`${<span className="num font-medium text-ink">{d.planned.length}</span>} exercises`}
                   </span>
                 </Link>
@@ -113,6 +142,52 @@ function SplitView() {
             ))}
           </ul>
         </section>
+      )}
+      {!split.archived_at && days.length > 0 && (
+        <>
+          <section className="mt-5">
+            {split.is_main ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p role="status" className="font-semibold text-accent">{tr`Main split`}</p>
+                <Button size="sm" disabled={busy || loading} onClick={() => void setMain(false)}>{tr`Remove as main split`}</Button>
+              </div>
+            ) : (
+              <Button className="w-full" disabled={busy || loading} onClick={() => void setMain(true)}>{tr`Set as main split`}</Button>
+            )}
+            {!split.is_main && <p className="mt-2 text-[13px] text-muted">{tr`Today shows workouts from your main split.`}</p>}
+          </section>
+          <section className="mt-6">
+            <h2 className="label mb-1">{tr`Weekly schedule`}</h2>
+            <p className="mb-2 text-[13px] text-muted">
+              {scheduled ? tr`Pick the workout for each weekday. Days without one are rest days.` : tr`No weekdays picked yet, so your days follow each other in order.`}
+            </p>
+            <ul className="border-t border-line">
+              {WEEKDAYS.map((w) => {
+                const saved = days.find((d) => d.weekdays?.includes(w))?.id ?? "";
+                const value = picked?.weekday === w && (busy || loading) ? picked.dayId : saved;
+                return (
+                  <li key={w} className="flex min-h-14 items-center justify-between gap-3 border-b border-line">
+                    <span className="shrink-0 font-medium first-letter:uppercase">{weekdayName(w)}</span>
+                    <select
+                      aria-label={weekdayName(w)}
+                      value={value}
+                      disabled={busy || loading || stale || !!error}
+                      onChange={(e) => void setWeekday(w, e.target.value)}
+                      className={cx("min-h-11 min-w-0 max-w-[65%] truncate bg-transparent text-right font-semibold disabled:opacity-60", value ? "text-ink" : "text-muted")}
+                    >
+                      <option value="">{tr`Rest day`}</option>
+                      {days.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
       )}
       {profile?.is_trainer && profile.trainer_mode && days.length > 0 && (
         <div className="mt-5 flex flex-col gap-2">

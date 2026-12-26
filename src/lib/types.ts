@@ -67,6 +67,8 @@ export interface TrainingSplit {
   sort_order: number;
   created_at: string;
   archived_at: string | null;
+  /** The split Today follows; at most one per person. Missing on plans saved on the phone before this existed. */
+  is_main?: boolean;
 }
 
 export interface WorkoutDay {
@@ -76,6 +78,8 @@ export interface WorkoutDay {
   name: string;
   sort_order: number;
   archived_at: string | null;
+  /** Weekdays this day is planned on, 1 = Monday … 7 = Sunday. Missing on older saved plans: none. */
+  weekdays?: number[];
 }
 
 export interface Prescription {

@@ -10,6 +10,7 @@ import { TodayBody } from "@/components/tracking/TodayBody";
 import { useAuth } from "@/lib/auth";
 import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type LoadMode, type PlanTree } from "@/lib/data";
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
+import { isoWeekday, nextUp, weekdayName } from "@/lib/schedule";
 import { fmtWeight, fmtVolume } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { deloadAdvice } from "@/lib/deload";
@@ -84,18 +85,12 @@ export default function TodayPage() {
   const completed = sessions.filter((s) => s.status === "completed");
   const last = completed[0];
 
-  // Next scheduled day = the one after the last completed day in its split (wrapping). Any day can still be chosen.
-  let next: (Day & { splitName: string }) | undefined;
-  if (last?.workout_day_id) {
-    const split = splits.find((s) => s.days.some((d) => d.id === last.workout_day_id));
-    if (split) {
-      const days = split.days.filter((d) => !d.archived_at);
-      const i = days.findIndex((d) => d.id === last.workout_day_id);
-      const d = days[(i + 1) % days.length];
-      if (d) next = { ...d, splitName: split.name };
-    }
-  }
-  next ??= allDays[0];
+  // The day Today suggests (see schedule.ts). Any day can still be chosen.
+  const up = nextUp(plan.splits, completed);
+  const next: (Day & { splitName: string }) | undefined = up ? { ...up.day, splitName: up.split.name } : undefined;
+  const whenNext = !up?.inDays ? null : up.inDays === 1 ? tr`Tomorrow` : weekdayName(((isoWeekday(new Date()) - 1 + up.inDays) % 7) + 1);
+  // In the sheet, the split being followed comes first.
+  const pickDays = [...allDays].sort((a, b) => Number(b.split_id === up?.split.id) - Number(a.split_id === up?.split.id));
 
   async function start(day: (Day & { splitName: string }) | null, deload = false) {
     if (!user || !profile) return;
@@ -247,9 +242,16 @@ export default function TodayPage() {
                 </div>
               </div>
             )}
+            {up?.restDay && (
+              <div className="mb-6 border-b border-line pb-5">
+                <p className="label text-accent!">{tr`Rest day`}</p>
+                <p className="mt-1 text-[13.5px] text-muted">{tr`Nothing planned today. You can still start any workout.`}</p>
+              </div>
+            )}
             <div className="flex items-baseline justify-between gap-2">
               <p className="label truncate">
-                {last ? tr`Up next` : tr`Start here`} · {next.splitName}
+                {up?.inDays === 0 ? tr`Today` : last || whenNext ? tr`Up next` : tr`Start here`}
+                {whenNext && ` · ${whenNext}`} · {next.splitName}
               </p>
               {nextIndex >= 0 && nextSplitDays.length > 1 && (
                 <span className="num shrink-0 rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-muted">
@@ -404,7 +406,7 @@ export default function TodayPage() {
             {(pickDeload ?? inDeloadWeek) && <p className="mt-2 text-[12.5px] text-dim">{tr`1–2 sets per exercise at 75–80% weight, 4–5 reps in reserve. Doesn't count against your progress.`}</p>}
           </div>
           <ul className="border-t border-line">
-            {allDays.map((d) => (
+            {pickDays.map((d) => (
               <li key={d.id} className="border-b border-line">
                 <button
                   className="flex min-h-14 w-full items-center justify-between gap-3 py-2 text-left active:opacity-70"
@@ -418,6 +420,12 @@ export default function TodayPage() {
                     <span className="block truncate text-[15px] font-semibold">{d.name}</span>
                     <span className="num block text-[13px] text-muted">
                       {tr`${d.splitName} · ${d.planned.length} exercises`}
+                      {!!d.weekdays?.length && (
+                        <>
+                          {" · "}
+                          <span className="capitalize">{[...d.weekdays].sort((a, b) => a - b).map((w) => weekdayName(w, "short")).join(", ")}</span>
+                        </>
+                      )}
                     </span>
                   </span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-dim" aria-hidden>
