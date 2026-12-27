@@ -194,14 +194,14 @@ function TeQuiero() {
   };
   return (
     <section>
-      <h2 className="label mb-3 border-b border-line pb-2">Te quiero</h2>
+      <h2 className="label mb-3 border-b border-line pb-2">Te amo</h2>
       <button
         type="button"
         onClick={go}
         disabled={state === "busy"}
         className="min-h-12 w-full rounded-xl bg-accent px-4 text-[15px] font-semibold text-accent-ink active:opacity-80 disabled:opacity-60"
       >
-        {state === "busy" ? "Resetting…" : "Reset te quiero for scar"}
+        {state === "busy" ? "Resetting…" : "Reset te amo for scar"}
       </button>
       {msg && (
         <p role="status" className={`mt-2 text-xs ${state === "error" ? "text-danger" : "text-muted"}`}>
