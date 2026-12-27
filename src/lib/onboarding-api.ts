@@ -23,15 +23,58 @@ export async function revokeInvite(id: string) {
   must(await sb().from("client_invites").delete().eq("id", id).select("id"));
 }
 
-// ---------------------------------------------------------------- invites (joining)
-export async function inviteInfo(token: string): Promise<{ trainer_username: string | null; valid: boolean }> {
-  const rows = must<{ trainer_username: string | null; valid: boolean }[]>(await sb().rpc("invite_info", { p_token: token })) ?? [];
-  return rows[0] ?? { trainer_username: null, valid: false };
+/** My reusable link's code; made on first use. `fresh` replaces it, so the old link and QR code stop working. */
+export async function myJoinLink(fresh = false): Promise<string> {
+  return must<string>(await sb().rpc("my_join_link", { p_new: fresh }));
 }
 
-export async function acceptInvite(token: string): Promise<{ trainer_id: string; trainer_username: string }> {
-  const rows = must<{ trainer_id: string; trainer_username: string }[]>(await sb().rpc("accept_invite", { p_token: token })) ?? [];
-  return rows[0];
+export interface JoinRequest {
+  client_id: string;
+  username: string;
+  created_at: string;
+}
+/** People who used my reusable link and wait for my answer. */
+export async function listJoinRequests(): Promise<JoinRequest[]> {
+  return must<JoinRequest[]>(await sb().rpc("list_join_requests")) ?? [];
+}
+export async function answerJoinRequest(clientId: string, accept: boolean) {
+  must(await sb().rpc("answer_join_request", { p_client: clientId, p_accept: accept }));
+}
+
+// ---------------------------------------------------------------- invites (joining)
+export interface JoinInfo {
+  /** A link that keeps working: the trainer accepts each person who uses it. */
+  reusable: boolean;
+  trainer_username: string;
+  brand_name: string | null;
+  welcome: string | null;
+  logo: string | null;
+  avatar_url: string | null;
+}
+/** Who sent this link; null when it doesn't work (any more). */
+export async function joinInfo(token: string): Promise<JoinInfo | null> {
+  return (must<JoinInfo[]>(await sb().rpc("join_info", { p_token: token })) ?? [])[0] ?? null;
+}
+
+export async function joinTrainer(token: string): Promise<"joined" | "requested"> {
+  return must<"joined" | "requested">(await sb().rpc("join_trainer", { p_token: token }));
+}
+
+/** The trainer I'm waiting for, after using a reusable link. */
+export async function myJoinRequest(): Promise<{ trainer_username: string } | null> {
+  return (must<{ trainer_username: string }[]>(await sb().rpc("my_join_request")) ?? [])[0] ?? null;
+}
+export async function cancelJoinRequest(userId: string) {
+  must(await sb().from("join_requests").delete().eq("client_id", userId).select("client_id"));
+}
+
+// ---------------------------------------------------------------- becoming a trainer
+export type TrainerRequest = "none" | "waiting" | "paused" | "trainer";
+export async function myTrainerRequest(): Promise<TrainerRequest> {
+  return must<TrainerRequest>(await sb().rpc("my_trainer_request"));
+}
+export async function requestTrainer(on: boolean) {
+  must(await sb().rpc("request_trainer", { p_on: on }));
 }
 
 // ---------------------------------------------------------------- intake

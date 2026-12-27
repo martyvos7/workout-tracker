@@ -35,6 +35,16 @@ export function fmtSet(weightKg: number, reps: number, units: Units): string {
   return `${fmtWeight(weightKg, units)} × ${reps}`;
 }
 
+/** "62.5 kg × 6, 6, 5" for uniform weights, otherwise "60 × 6, 62.5 × 5". Reps only: "12, 10 reps". `w` is empty when there is no single weight to show. */
+export function fmtScheme(rows: { weight_kg: number; reps: number }[], units: Units, repsOnly: boolean) {
+  if (!rows.length) return null;
+  const reps = rows.map((r) => r.reps).join(", ");
+  if (repsOnly) return { w: "", rest: tr`${reps} reps` };
+  const same = rows.every((r) => r.weight_kg === rows[0].weight_kg);
+  if (same) return { w: rows[0].weight_kg === 0 ? tr`BW` : fmtWeight(rows[0].weight_kg, units), rest: ` × ${reps}` };
+  return { w: "", rest: rows.map((r) => `${fmtNumber(toDisplay(r.weight_kg, units))} × ${r.reps}`).join(", ") };
+}
+
 /** Sensible step for +/- buttons in the user's unit. */
 export function displayStep(incrementKg: number, units: Units): number {
   if (units === "kg") return incrementKg;

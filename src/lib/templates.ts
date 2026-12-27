@@ -5,7 +5,7 @@
  * the SQL in supabase/migrations/20261222000210_program_templates.sql.
  */
 import { tr } from "./i18n.ts";
-import type { ProgressionMode } from "./types";
+import type { Focus, ProgressionMode } from "./types";
 
 export const TEMPLATE_VERSION = 1;
 const MAX_DAYS = 14;
@@ -21,6 +21,8 @@ export interface TemplateExercise {
   increment_kg: number;
   rest_seconds: number;
   coach_cue: string | null;
+  /** Missing = hypertrophy. */
+  focus?: Focus;
 }
 
 export interface TemplateDay {
@@ -60,6 +62,7 @@ export interface SplitInput {
       increment_kg: number | string;
       rest_seconds: number;
       coach_cue?: string | null;
+      focus?: Focus;
     }[];
   }[];
 }
@@ -86,6 +89,7 @@ function normExercise(x: Partial<Record<keyof TemplateExercise, unknown>>): Temp
     increment_kg: Number.isFinite(inc) && inc > 0 && inc <= 50 ? inc : 2.5,
     rest_seconds: clampInt(x.rest_seconds, 0, 1800, 120),
     coach_cue: cue || null,
+    ...(x.focus === "strength" ? { focus: "strength" as const } : {}),
   };
 }
 

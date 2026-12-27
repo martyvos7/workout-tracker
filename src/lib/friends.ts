@@ -4,6 +4,10 @@ import { sb } from "./supabase";
 /** Messaging switch (martyn turned it off 2026-12-18): hides the Message button, unread badges and the chat page. Flip to true to bring it back. */
 export const MESSAGES_ENABLED = false;
 
+/** Adding friends switch (martyn paused it 2026-12-23): hides the add form and Accept, and stops counting requests in the badge.
+ *  Existing friends keep working and pending requests are kept. Flip to true to bring it back. */
+export const ADD_FRIENDS_ENABLED: boolean = false;
+
 export interface Friendship {
   id: string;
   friend_id: string;
@@ -70,6 +74,9 @@ export interface ChatMessage {
   ref_day_name?: string | null;
   ref_split_name?: string | null;
   ref_day_exercise_count?: number | null;
+  /** A voice message: its recording (see voice-data.ts) and length. Body is null. */
+  voice_path?: string | null;
+  voice_seconds?: number | null;
 }
 
 export interface ChatDay {
@@ -105,7 +112,7 @@ export async function sendChatMessage(friendId: string, body: string, ref?: { se
 }
 
 export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
-  return must(await sb().rpc("get_chat_v4", { p_friend: friendId, p_limit: limit })) ?? [];
+  return must(await sb().rpc("get_chat_v5", { p_friend: friendId, p_limit: limit })) ?? [];
 }
 
 export async function markChatRead(friendId: string): Promise<void> {

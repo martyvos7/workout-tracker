@@ -6,7 +6,7 @@ import { useState } from "react";
 import { IconChat, IconChevronRight } from "@/components/LineIcons";
 import { Button, ConfirmButton, cx, EmptyState, ErrorState, Field, inputCls, PageHeader, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
-import { type Friendship, friendsLastSeen, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts, MESSAGES_ENABLED } from "@/lib/friends";
+import { type Friendship, friendsLastSeen, friendsLive, useFriendAvatars, listFriendships, removeFriendship, respondFriendRequest, sendFriendRequest, unreadMessageCounts, ADD_FRIENDS_ENABLED, MESSAGES_ENABLED } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
 import { lastSeenText } from "@/lib/lastseen";
 
@@ -71,30 +71,36 @@ export default function FriendsPage() {
       <PageHeader title={tr`Friends`} subtitle={tr`See what your friends train`} back="/" />
       <div className="flex flex-col gap-7">
         <section>
-          <form onSubmit={send} className="flex flex-col gap-3">
-            <Field label={tr`Add a friend`}>
-              <input
-                className={inputCls}
-                placeholder={tr`Their username`}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoCapitalize="off"
-                autoCorrect="off"
-                autoComplete="off"
-                spellCheck={false}
-                enterKeyHint="send"
-              />
-            </Field>
-            <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
-              {tr`Send request`}
-            </Button>
+          <div className="flex flex-col gap-3">
+            {ADD_FRIENDS_ENABLED ? (
+              <form onSubmit={send} className="flex flex-col gap-3">
+                <Field label={tr`Add a friend`}>
+                  <input
+                    className={inputCls}
+                    placeholder={tr`Their username`}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    spellCheck={false}
+                    enterKeyHint="send"
+                  />
+                </Field>
+                <Button type="submit" variant="primary" disabled={busy || !name.trim()}>
+                  {tr`Send request`}
+                </Button>
+              </form>
+            ) : (
+              <p className="text-sm text-muted">{tr`Adding new friends is paused for now.`}</p>
+            )}
             {msg && (
               <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-accent" : "text-sm text-danger"}>
                 {msg.text}
               </p>
             )}
             <p className="text-xs text-dim">{tr`Friends see your exercises and reps. Your weights stay private.`}</p>
-          </form>
+          </div>
         </section>
 
         {loading && !data ? (
@@ -102,7 +108,7 @@ export default function FriendsPage() {
         ) : error && !data ? (
           <ErrorState error={error} onRetry={reload} />
         ) : list.length === 0 ? (
-          <EmptyState title={tr`No friends yet`} body={tr`Add someone by their username above.`} />
+          <EmptyState title={tr`No friends yet`} body={ADD_FRIENDS_ENABLED ? tr`Add someone by their username above.` : undefined} />
         ) : (
           <>
             {incoming.length > 0 && (
@@ -110,9 +116,11 @@ export default function FriendsPage() {
                 {incoming.map((f) => (
                   <li key={f.id} className="flex min-h-16 items-center gap-2 border-b border-line">
                     <span className="min-w-0 flex-1 truncate text-[16px] font-semibold">{label(f)}</span>
-                    <Button size="sm" variant="primary" disabled={busy} onClick={() => act(() => respondFriendRequest(f.id, true))}>
-                      {tr`Accept`}
-                    </Button>
+                    {ADD_FRIENDS_ENABLED && (
+                      <Button size="sm" variant="primary" disabled={busy} onClick={() => act(() => respondFriendRequest(f.id, true))}>
+                        {tr`Accept`}
+                      </Button>
+                    )}
                     <Button size="sm" disabled={busy} onClick={() => act(() => respondFriendRequest(f.id, false))}>
                       {tr`Decline`}
                     </Button>

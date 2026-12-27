@@ -125,3 +125,34 @@ input[type="number"] {
 html[data-brand="load"] .brand-load { display: inline; }
 html[data-brand="load"] .brand-scar { display: none; }
 
+
+/* Position bar in a voice message: thin line in the text colour, filled up to --at. */
+.voice-range {
+  appearance: none;
+  background: transparent;
+}
+.voice-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, currentColor var(--at), color-mix(in srgb, currentColor 30%, transparent) var(--at));
+}
+.voice-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, currentColor var(--at), color-mix(in srgb, currentColor 30%, transparent) var(--at));
+}
+.voice-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.voice-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: currentColor;
+}

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { LinkRow } from "@/components/settings/rows";
 import { ErrorState, PageHeader, Spinner } from "@/components/ui";
 import { adminAccounts, adminStats, resetTeQuiero, type AdminStats } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
@@ -28,6 +29,9 @@ function Stats({ s }: { s: AdminStats }) {
   const pct = (n: number) => (s.accounts ? `${Math.round((n / s.accounts) * 100)}%` : "0%");
   return (
     <div className="flex flex-col gap-8 pb-8">
+      <div className="border-y border-line">
+        <LinkRow href="/settings/admin/trainers" label="Trainers" hint="Approve, pause, client counts, new passwords" />
+      </div>
       <section>
         <h2 className="label mb-3 border-b border-line pb-2">Accounts</h2>
         <div className="grid grid-cols-3 gap-y-5">

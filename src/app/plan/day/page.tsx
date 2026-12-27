@@ -11,11 +11,12 @@ import { Button, ConfirmButton, EmptyState, ErrorState, Field, inputCls, LinkBut
 import { useAuth } from "@/lib/auth";
 import { getExercises, getPlanTree, ownerId, viewingClient } from "@/lib/data";
 import { addPlanned, deletePlanned, nextOrder, prescriptionSchema, reorder, replacePlanned, updatePlanned } from "@/lib/plans";
-import type { Exercise, PlannedExercise, ProgressionMode, Units } from "@/lib/types";
+import type { Exercise, Focus, PlannedExercise, ProgressionMode, Units } from "@/lib/types";
 import { displayStep, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { startSession } from "@/lib/workout";
 import { TrainerMediaEditor } from "@/components/CoachMedia";
+import { FOCUS_REPS, focusLabel, focusOf } from "@/lib/focus";
 import { cleanCue, CUE_MAX, type WithCue } from "@/lib/coaching";
 
 export default function DayPage() {
@@ -151,6 +152,7 @@ function DayView() {
                       <span className="font-semibold text-ink">
                         {p.target_sets} × {p.min_reps === p.max_reps ? p.min_reps : `${p.min_reps}–${p.max_reps}`}
                       </span>
+                      {focusOf(p) === "strength" && <span className="font-semibold text-accent"> · {focusLabel("strength")}</span>}
                       <span className="text-dim"> · {modeLabel(p.progression_mode)}</span>
                       {!ex?.reps_only && <span className="text-dim">{` · +${fmtWeight(p.increment_kg, units)}`}</span>}
                     </span>
@@ -278,10 +280,20 @@ function PrescriptionForm({
     progression_mode: p.progression_mode,
     increment: toDisplay(p.increment_kg, units),
     rest_seconds: p.rest_seconds,
+    focus: focusOf(p),
   });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((x) => ({ ...x, [k]: val }));
+
+  /** Picking a focus fills in its usual reps; going back to the saved one restores the saved reps. */
+  const pickFocus = (focus: Focus) =>
+    setV((x) => {
+      if (focus === x.focus) return x;
+      const r = FOCUS_REPS[focus];
+      const reps = focus === focusOf(p) ? { min_reps: p.min_reps, max_reps: p.max_reps } : x.progression_mode === "fixed" ? { min_reps: r.fixed, max_reps: r.fixed } : { min_reps: r.min, max_reps: r.max };
+      return { ...x, ...reps, focus };
+    });
 
   const save = async () => {
     setErr(null);
@@ -292,6 +304,7 @@ function PrescriptionForm({
       progression_mode: v.progression_mode,
       increment_kg: fromDisplay(v.increment, units),
       rest_seconds: v.rest_seconds,
+      focus: v.focus,
     };
     const parsed = prescriptionSchema.safeParse(candidate);
     if (!parsed.success) return setErr(parsed.error.issues[0].message);
@@ -352,6 +365,23 @@ function PrescriptionForm({
 
   return (
     <div className="flex flex-col gap-4">
+      {!repsOnly && (
+        <div>
+          <p className="label mb-2">{tr`Training focus`}</p>
+          <Segmented
+            label={tr`Training focus`}
+            value={v.focus}
+            onChange={pickFocus}
+            options={[
+              { value: "strength", label: focusLabel("strength") },
+              { value: "hypertrophy", label: focusLabel("hypertrophy") },
+            ]}
+          />
+          <p className="mt-2 text-xs text-dim">
+            {v.focus === "strength" ? tr`Heavier weight, fewer reps. Compared only with your last strength session of this exercise.` : tr`Lighter weight, more reps. Compared only with your last hypertrophy session of this exercise.`}
+          </p>
+        </div>
+      )}
       <div>
         <p className="label mb-2">{tr`Progression`}</p>
         <Segmented

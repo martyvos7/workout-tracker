@@ -9,7 +9,7 @@ import { Button, cx, EmptyState, ErrorState, inputCls, LinkButton, PageHeader, S
 import { answerText, checkinPeriod, dayStart, type Answer, type Checkin, type CheckinFeedback } from "@/lib/checkins";
 import { addFeedback, deleteFeedback, getCheckin, listCheckins, listFeedback, setReviewed } from "@/lib/checkins-data";
 import { loadCheckinWeek, readPhotos, type CheckinWeek, type WeekPhoto } from "@/lib/checkin-week";
-import { listClients } from "@/lib/trainer";
+import { getClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function CheckinReviewPage() {
@@ -31,8 +31,8 @@ function CheckinReview() {
     if (!id) return null;
     const c = await getCheckin(id);
     if (!c) return null;
-    const [clients, all, feedback, week] = await Promise.all([listClients(), listCheckins(c.client_id), listFeedback([c.id]), loadCheckinWeek(c.client_id, c.due_on)]);
-    return { c, username: clients.find((x) => x.client_id === c.client_id)?.username ?? tr`Client`, earlier: all.filter((x) => x.due_on < c.due_on), feedback, week };
+    const [client, all, feedback, week] = await Promise.all([getClient(c.client_id), listCheckins(c.client_id), listFeedback([c.id]), loadCheckinWeek(c.client_id, c.due_on)]);
+    return { c, username: client?.username ?? tr`Client`, earlier: all.filter((x) => x.due_on < c.due_on), feedback, week };
   }, [id]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

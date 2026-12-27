@@ -93,9 +93,11 @@ export function deloadAdvice(all: DeloadSession[], now = new Date()): DeloadAdvi
       // Cardio bouts log 0 reps, so they drop out here.
       const sets = ex.sets.filter((x) => x.is_completed && x.set_type === "working" && x.reps > 0);
       if (!sets.length) continue;
-      const list = byLift.get(ex.exercise_id) ?? [];
+      // Heavy and light days of the same lift each have their own trend.
+      const lift = `${ex.exercise_id}:${ex.focus ?? "hypertrophy"}`;
+      const list = byLift.get(lift) ?? [];
       list.push({ date: s.started_at, best: strengthOf(sets) });
-      byLift.set(ex.exercise_id, list);
+      byLift.set(lift, list);
     }
   }
   let lifts = 0;

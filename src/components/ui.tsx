@@ -46,7 +46,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
   );
 }
 
-export function PageHeader({ title, subtitle, action, back }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode; back?: string }) {
+export function PageHeader({ title, subtitle, action, back, children }: { title: string; subtitle?: React.ReactNode; action?: React.ReactNode; back?: string; /** Stays in view with the header, e.g. a search field. */ children?: React.ReactNode }) {
   // Other languages run longer than English: give the title the logo's space next to buttons, and long titles two lines.
   const translated = language() !== "en";
   return (
@@ -65,6 +65,7 @@ export function PageHeader({ title, subtitle, action, back }: { title: string; s
         {action}
         {!back && !(translated && action) && <Logo className="ml-1" />}
       </div>
+      {children}
     </header>
   );
 }
@@ -92,7 +93,7 @@ export function Logo({ className, size = "sm", align = "end" }: { className?: st
   const byline = login === "scar" ? "by martyn & scar" : "by martyn";
   const word = (login === "martyn" || login === "demo") && profile?.logo_load ? "LOAD" : "SCARSPLIT";
   return (
-    <div aria-label={`${word} ${byline}`} role="img" className={cx("flex shrink-0 select-none flex-col leading-none", align === "start" ? "items-start" : "items-end", className)}>
+    <div aria-label={`${word} ${byline}`} role="img" className={cx("app-logo flex shrink-0 select-none flex-col leading-none", align === "start" ? "items-start" : "items-end", className)}>
       <span
         aria-hidden
         className={cx(

@@ -1,3 +1,4 @@
+import { allRows } from "./clientlist-data";
 import { sb } from "./supabase";
 
 export interface AdminStats {
@@ -39,9 +40,41 @@ export async function resetTeQuiero(): Promise<string> {
   return r.data as string;
 }
 
-/** Every account's username and sign-up time (demo left out). Names only, no training data. */
+/** Every account's username and sign-up time (demo left out), newest first. Names only, no training data. */
 export async function adminAccounts(): Promise<{ username: string; created_at: string }[]> {
-  const r = await sb().rpc("admin_accounts");
+  return allRows((a, b) => sb().rpc("admin_accounts", {}, { count: "exact" }).order("created_at", { ascending: false }).order("username").range(a, b));
+}
+
+export interface TrainerRow {
+  username: string;
+  brand_name: string | null;
+  /** waiting = asked to become a trainer. */
+  status: "active" | "paused" | "waiting";
+  clients: number;
+  created_at: string;
+  last_seen_at: string | null;
+  requested_at: string | null;
+}
+
+/** Trainers and requests. Account facts only: nothing about their clients but how many there are. */
+export async function adminTrainers(): Promise<TrainerRow[]> {
+  return allRows((a, b) => sb().rpc("admin_trainers", {}, { count: "exact" }).order("username").range(a, b));
+}
+
+/** Make someone a trainer, approve a request or end a pause (on); pause a trainer or turn a request down (off). */
+export async function setTrainer(username: string, on: boolean) {
+  const r = await sb().rpc("admin_set_trainer", { p_username: username, p_on: on });
   if (r.error) throw new Error(r.error.message);
-  return (r.data ?? []) as { username: string; created_at: string }[];
+}
+
+export async function setTrainerPassword(username: string, password: string) {
+  const r = await sb().rpc("admin_set_trainer_password", { p_username: username, p_password: password });
+  if (r.error) throw new Error(r.error.message);
+}
+
+/** A password that is easy to read out: no letters or digits that look alike. */
+export function easyPassword(): string {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  const pick = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => chars[n % chars.length]).join("");
+  return `${pick.slice(0, 4)}-${pick.slice(4, 8)}-${pick.slice(8)}`;
 }

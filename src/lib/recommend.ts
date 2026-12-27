@@ -19,7 +19,7 @@
  */
 import { tr } from "./i18n.ts";
 import { freshEquivalent } from "./prefatigue.ts";
-import type { Prescription, RecommendationSnapshot, RecommendationState, SetTarget, SetType } from "./types";
+import type { Focus, Prescription, RecommendationSnapshot, RecommendationState, SetTarget, SetType } from "./types";
 
 export type ProgressionStyle = "conservative" | "standard" | "push";
 
@@ -44,6 +44,8 @@ export interface HistoryEntry {
   sets: HistorySet[];
   /** Extra fatigue that session from doing the exercise out of order (0–0.15). */
   fatigue_pct?: number | null;
+  /** Strength or hypertrophy that day (missing = hypertrophy). */
+  focus?: Focus;
 }
 
 export interface ExerciseTraits {

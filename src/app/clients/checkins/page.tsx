@@ -8,7 +8,7 @@ import { Button, cx, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHe
 import { useAuth } from "@/lib/auth";
 import { checkinStatus, dayStart, scheduleText, statusText, WEEKDAYS, type Checkin, type CheckinForm, type CheckinSchedule } from "@/lib/checkins";
 import { getSchedule, listCheckins, listFormsSeeded, saveSchedule } from "@/lib/checkins-data";
-import { listClients } from "@/lib/trainer";
+import { getClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientCheckinsPage() {
@@ -27,8 +27,8 @@ function ClientCheckins() {
   const { user } = useAuth();
   const { data, error, loading, reload, setData } = useLoad(async () => {
     if (!user || !id) return null;
-    const [clients, forms, schedule, checkins] = await Promise.all([listClients(), listFormsSeeded(user.id), getSchedule(id), listCheckins(id)]);
-    return { client: clients.find((c) => c.client_id === id) ?? null, forms, schedule, checkins };
+    const [client, forms, schedule, checkins] = await Promise.all([getClient(id), listFormsSeeded(user.id), getSchedule(id), listCheckins(id)]);
+    return { client, forms, schedule, checkins };
   }, [user?.id, id]);
 
   if (loading && !data) return <Spinner />;

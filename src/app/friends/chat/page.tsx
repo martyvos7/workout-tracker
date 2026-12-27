@@ -16,5 +16,5 @@ export default function ChatPage() {
 
 function Chat() {
   const params = useSearchParams();
-  return <ChatView id={params.get("id") ?? ""} username={params.get("u") || tr`Friend`} />;
+  return <ChatView id={params.get("id") ?? ""} username={params.get("u") || tr`Friend`} workoutId={params.get("workout")} />;
 }

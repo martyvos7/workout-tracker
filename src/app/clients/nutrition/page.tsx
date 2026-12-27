@@ -10,7 +10,7 @@ import { Button, EmptyState, ErrorState, Field, inputCls, LinkButton, PageHeader
 import { useAuth } from "@/lib/auth";
 import { dayLabel, groupByMeal, hasTargets, itemMacros, lastDays, localDay, optionTotals, parseGrams, planDayTotals, sumMacros, totalsByDay, type PlanItem, type PlanOption, type PlanSlot, type Targets } from "@/lib/nutrition";
 import * as nd from "@/lib/nutrition-data";
-import { listClients } from "@/lib/trainer";
+import { getClient } from "@/lib/trainer";
 import { useLoad } from "@/lib/useLoad";
 
 export default function ClientNutritionPage() {
@@ -26,13 +26,13 @@ type Tab = "plan" | "targets" | "log";
 function ClientNutrition() {
   const id = useSearchParams().get("id");
   const { user } = useAuth();
-  const clients = useLoad(() => listClients(), [user?.id]);
+  const found = useLoad((mode) => getClient(id, mode), [user?.id, id], { savedFirst: true });
   const targets = useLoad(() => (id ? nd.getTargets(id) : Promise.resolve(null)), [id]);
   const [tab, setTab] = useState<Tab>("plan");
-  const client = clients.data?.find((c) => c.client_id === id) ?? null;
+  const client = found.data;
 
-  if (clients.loading && !clients.data) return <Spinner />;
-  if (clients.error && !clients.data) return <ErrorState error={clients.error} onRetry={clients.reload} />;
+  if (found.loading && !client) return <Spinner />;
+  if (found.error && !client) return <ErrorState error={found.error} onRetry={found.reload} />;
   if (!client || !user || !id) return <EmptyState title={tr`Client not found`} action={<LinkButton href="/clients">{tr`Back to Clients`}</LinkButton>} />;
   const t = hasTargets(targets.data) ? targets.data : null;
 

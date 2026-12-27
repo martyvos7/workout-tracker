@@ -2,7 +2,7 @@
 import { tr } from "@/lib/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { listFriendships, MESSAGES_ENABLED, unreadMessageCounts } from "@/lib/friends";
+import { ADD_FRIENDS_ENABLED, listFriendships, MESSAGES_ENABLED, unreadMessageCounts } from "@/lib/friends";
 
 /** Friends shortcut for the Today header (martyn moved Friends out of the tab bar). Badge = incoming friend requests + unread messages. */
 export function FriendsButton() {
@@ -13,7 +13,7 @@ export function FriendsButton() {
     Promise.all([listFriendships(), (MESSAGES_ENABLED ? unreadMessageCounts() : Promise.resolve({} as Record<string, number>)).catch(() => ({}) as Record<string, number>)])
       .then(([rows, unread]) => {
         if (!live) return;
-        const requests = rows.filter((r) => r.status === "pending" && r.direction === "incoming").length;
+        const requests = !ADD_FRIENDS_ENABLED ? 0 : rows.filter((r) => r.status === "pending" && r.direction === "incoming").length;
         setIncoming(requests + Object.values(unread).reduce((a, n) => a + n, 0));
       })
       .catch(() => {});

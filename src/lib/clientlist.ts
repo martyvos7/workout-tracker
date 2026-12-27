@@ -5,9 +5,11 @@
 import { tr } from "./i18n.ts";
 import { checkinStatus, type CheckinSchedule, type CheckinState } from "./checkins.ts";
 
-export type ClientFilter = "all" | "review" | "overdue" | "quiet";
+export type StatusFilter = "all" | "review" | "overdue" | "quiet";
+/** A status, or one of the trainer's own labels. */
+export type ClientFilter = StatusFilter | `label:${string}`;
 
-export const CLIENT_FILTERS: { value: ClientFilter; label: string }[] = [
+export const CLIENT_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: tr`All` },
   { value: "review", label: tr`To review` },
   { value: "overdue", label: tr`Overdue` },
@@ -31,10 +33,11 @@ export interface FilterableClient {
 /** "Quiet" = no workout in the last 7 days and not training right now. */
 export const isQuiet = (c: FilterableClient) => !c.live_since && c.workouts_7d === 0;
 
-export function filterClients<T extends FilterableClient>(list: T[], query: string, filter: ClientFilter, flags: Record<string, CheckinFlags>): T[] {
+export function filterClients<T extends FilterableClient>(list: T[], query: string, filter: ClientFilter, flags: Record<string, CheckinFlags>, labels: Record<string, string[]> = {}): T[] {
   const q = query.trim().toLowerCase();
   return list.filter((c) => {
-    if (q && !c.username.toLowerCase().includes(q)) return false;
+    if (q && !c.username.toLowerCase().includes(q) && !labels[c.client_id]?.some((l) => l.toLowerCase().includes(q))) return false;
+    if (filter.startsWith("label:")) return !!labels[c.client_id]?.includes(filter.slice(6));
     const f = flags[c.client_id];
     if (filter === "review") return (f?.toReview ?? 0) > 0;
     if (filter === "overdue") return f?.state === "overdue";
@@ -43,7 +46,34 @@ export function filterClients<T extends FilterableClient>(list: T[], query: stri
   });
 }
 
-export function filterCounts<T extends FilterableClient>(list: T[], flags: Record<string, CheckinFlags>): Record<ClientFilter, number> {
+export type ClientSort = "name" | "recent" | "longest" | "newest";
+
+export const CLIENT_SORTS: { value: ClientSort; label: string }[] = [
+  { value: "name", label: tr`Name A–Z` },
+  { value: "recent", label: tr`Trained recently` },
+  { value: "longest", label: tr`Longest without training` },
+  { value: "newest", label: tr`Newest clients` },
+];
+
+/** "longest" starts with clients who never trained. Ties keep the order they came in (by name). */
+export function sortClients<T extends { username: string; last_workout_at: string | null; linked_at: string }>(list: T[], sort: ClientSort): T[] {
+  const trained = (c: T) => (c.last_workout_at ? Date.parse(c.last_workout_at) : 0);
+  const by: Record<ClientSort, (a: T, b: T) => number> = {
+    name: (a, b) => a.username.localeCompare(b.username),
+    recent: (a, b) => trained(b) - trained(a),
+    longest: (a, b) => trained(a) - trained(b),
+    newest: (a, b) => Date.parse(b.linked_at) - Date.parse(a.linked_at),
+  };
+  return [...list].sort(by[sort]);
+}
+
+/** Clients who are training right now come first, latest start on top; everyone else keeps their order. */
+export function trainingFirst<T extends FilterableClient>(list: T[]): T[] {
+  const start = (c: T) => (c.live_since ? Date.parse(c.live_since) : 0);
+  return [...list].sort((a, b) => start(b) - start(a));
+}
+
+export function filterCounts<T extends FilterableClient>(list: T[], flags: Record<string, CheckinFlags>): Record<StatusFilter, number> {
   return {
     all: list.length,
     review: filterClients(list, "", "review", flags).length,
@@ -60,11 +90,25 @@ export function buildFlags(
   now: Date,
 ): Record<string, CheckinFlags> {
   const out: Record<string, CheckinFlags> = {};
+  const byClient = new Map<string, typeof checkins>();
+  for (const c of checkins) {
+    const mine = byClient.get(c.client_id);
+    if (mine) mine.push(c);
+    else byClient.set(c.client_id, [c]);
+  }
+  const scheduleOf = new Map(schedules.map((s) => [s.client_id, s]));
   for (const id of ids) {
-    const mine = checkins.filter((c) => c.client_id === id);
+    const mine = byClient.get(id) ?? [];
     const done = Object.fromEntries(mine.map((c) => [c.due_on, c.status])) as Record<string, "submitted" | "reviewed">;
-    const s = schedules.find((x) => x.client_id === id) ?? null;
+    const s = scheduleOf.get(id) ?? null;
     out[id] = { toReview: mine.filter((c) => c.status === "submitted").length, state: checkinStatus(s, now, done).state };
   }
   return out;
+}
+
+/** Every label in use with how many clients have it, A to Z. */
+export function labelCounts(labels: Record<string, string[]>): { label: string; n: number }[] {
+  const n = new Map<string, number>();
+  for (const l of Object.values(labels).flat()) n.set(l, (n.get(l) ?? 0) + 1);
+  return [...n].map(([label, count]) => ({ label, n: count })).sort((a, b) => a.label.localeCompare(b.label));
 }

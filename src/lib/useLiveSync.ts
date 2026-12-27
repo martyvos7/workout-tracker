@@ -21,7 +21,8 @@ export function useLiveSync(opts: {
   /** The running workout, or null when there is nothing to sync. */
   sessionId: string | null;
   session: RefObject<LocalSession | null>;
-  onEdits: (edits: QueuedEdit[]) => void;
+  /** Finishes before the next round, so an edit is never handled twice; if it fails, the edits come again. */
+  onEdits: (edits: QueuedEdit[]) => Promise<void>;
   onDiscarded: () => void;
 }): () => Promise<void> {
   const { sessionId, session } = opts;
@@ -52,7 +53,7 @@ export function useLiveSync(opts: {
       return;
     }
     const fresh = r.edits.filter((e) => e.id > (session.current?.liveEditId ?? 0));
-    if (fresh.length) handlers.current.onEdits(fresh);
+    if (fresh.length) await handlers.current.onEdits(fresh);
   }, [sessionId, session]);
 
   /** One round at a time. */
