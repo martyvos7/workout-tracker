@@ -77,6 +77,13 @@ export interface ChatMessage {
   /** A voice message: its recording (see voice-data.ts) and length. Body is null. */
   voice_path?: string | null;
   voice_seconds?: number | null;
+  /** A photo (see chat-photos.ts), with the caption as body. View-once photos have no path. */
+  photo_path?: string | null;
+  photo_once?: boolean;
+  photo_w?: number | null;
+  photo_h?: number | null;
+  /** View-once photos only. Null on a client's photo to their trainer: clients aren't told what their trainer opened. */
+  photo_opened?: boolean | null;
 }
 
 export interface ChatDay {
@@ -112,7 +119,7 @@ export async function sendChatMessage(friendId: string, body: string, ref?: { se
 }
 
 export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
-  return must(await sb().rpc("get_chat_v5", { p_friend: friendId, p_limit: limit })) ?? [];
+  return must(await sb().rpc("get_chat_v6", { p_friend: friendId, p_limit: limit })) ?? [];
 }
 
 export async function markChatRead(friendId: string): Promise<void> {

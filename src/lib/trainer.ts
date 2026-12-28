@@ -171,6 +171,16 @@ export async function chatThreads(): Promise<ChatThread[]> {
   return must<unknown>(await sb().rpc("chat_threads").select("other_id, username, role, last_body, last_at, last_mine, unread")) as ChatThread[];
 }
 
+/** Chat previews for messages without text come from the server in English. */
+export function threadPreview(body: string | null): string | null {
+  if (body === "Voice message") return tr`Voice message`;
+  if (body === "Photo") return tr`Photo`;
+  if (body === "View-once photo") return tr`View-once photo`;
+  if (body === "Shared a workout") return tr`Shared a workout`;
+  if (body === "Shared a plan day") return tr`Shared a plan day`;
+  return body;
+}
+
 /** Chat link for a person (the chat screen lives at /friends/chat). */
 export const chatHref = (id: string, username: string) => `/friends/chat?id=${id}&u=${encodeURIComponent(username)}`;
 

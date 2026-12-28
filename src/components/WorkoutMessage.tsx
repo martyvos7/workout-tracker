@@ -2,7 +2,7 @@
 import { tr } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
-import { chatHref, useChatThreads } from "@/lib/trainer";
+import { chatHref, threadPreview, useChatThreads } from "@/lib/trainer";
 import { IconClose } from "./LineIcons";
 import { PersonAvatar } from "./PersonAvatar";
 
@@ -14,14 +14,6 @@ const closedBefore = () => {
     return null;
   }
 };
-
-/** Chat previews for messages without text come from the server in English. */
-function preview(body: string | null) {
-  if (body === "Voice message") return tr`Voice message`;
-  if (body === "Shared a workout") return tr`Shared a workout`;
-  if (body === "Shared a plan day") return tr`Shared a plan day`;
-  return body;
-}
 
 /**
  * "Your trainer messaged you" on the workout screen, which has no tab bar and so no unread badge.
@@ -45,7 +37,7 @@ export function WorkoutMessage({ sessionId }: { sessionId: string }) {
         <PersonAvatar id={thread.other_id} role="trainer" name={thread.username} size={38} />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-[14px] font-bold text-ink">{thread.username}</span>
-          <span className="mt-0.5 block truncate text-[13px] text-muted">{(!thread.last_mine && preview(thread.last_body)) || tr`Message`}</span>
+          <span className="mt-0.5 block truncate text-[13px] text-muted">{(!thread.last_mine && threadPreview(thread.last_body)) || tr`Message`}</span>
         </span>
         <span aria-label={tr`${thread.unread} unread`} className="num grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-ink">
           {thread.unread}
