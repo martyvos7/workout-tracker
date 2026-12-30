@@ -271,3 +271,8 @@ export function ago(iso: string | null): string {
   if (days < 14) return tr`Trained ${days}d ago`;
   return tr`Trained ${Math.floor(days / 7)}w ago`;
 }
+
+/** Replace the score of a client's finished workout; null goes back to the calculated one. */
+export async function setWorkoutScore(sessionId: string, score: number | null): Promise<void> {
+  must(await sb().rpc("trainer_set_workout_score", { p_session: sessionId, p_score: score }));
+}

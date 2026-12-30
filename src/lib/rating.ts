@@ -45,6 +45,8 @@ export interface RateSession {
   workout_day_id?: string | null;
   /** Deload days aren't rated and never become "last time". */
   is_deload?: boolean | null;
+  /** Set by the trainer; shown instead of the calculated score. */
+  trainer_score?: number | null;
   exercises: RateExercise[];
 }
 
@@ -183,6 +185,16 @@ export function rateSessions(sessions: RateSession[]): Map<string, Rating> {
     if (!rated.length || rated.every((r) => r.skipped)) continue;
     const score = Math.round(rated.reduce((a, r) => a + r.score, 0) / rated.length);
     out.set(s.id, { score, ...gradeFor(score), exercises: rated });
+  }
+  return out;
+}
+
+/** The scores people see: the calculated ones, with the trainer's own score where they set one. */
+export function shownRatings(sessions: RateSession[]): Map<string, Rating> {
+  const out = rateSessions(sessions);
+  for (const s of sessions) {
+    if (s.trainer_score == null || s.status !== "completed") continue;
+    out.set(s.id, { score: s.trainer_score, ...gradeFor(s.trainer_score), exercises: out.get(s.id)?.exercises ?? [] });
   }
   return out;
 }
