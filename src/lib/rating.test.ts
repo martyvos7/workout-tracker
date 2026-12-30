@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rateSessions, type RateSession } from "./rating.ts";
+import { rateSessions, shownRatings, type RateSession } from "./rating.ts";
 
 const set = (w: number, r: number, n: number) => ({ weight_kg: w, reps: r, set_type: "working", is_completed: true, set_number: n });
 const sess = (id: string, day: number, reps: number[], w = 60, targets: { weight_kg: number; reps: number }[] | null = null): RateSession => ({
@@ -66,4 +66,15 @@ test("a cardio-only session is not rated", () => {
     exercises: [{ exercise_id: "run", status: "done", target_sets: 1, min_reps: 0, targets: null, sets: [{ weight_kg: 0, reps: 0, set_type: "working", is_completed: true, set_number: 1, duration_sec: 600 }] }],
   };
   assert.equal(rateSessions([s]).size, 0);
+});
+
+test("a trainer's score replaces the calculated one, also on workouts that aren't rated", () => {
+  const list = [{ ...sess("a", 1, [8, 8, 8]), trainer_score: 90 }, sess("b", 3, [8, 8, 8]), { ...sess("c", 5, [8, 8, 8]), is_deload: true, trainer_score: 0 }];
+  const calc = rateSessions(list);
+  const r = shownRatings(list);
+  assert.equal(r.get("a")!.score, 90);
+  assert.equal(r.get("a")!.grade, "A");
+  assert.equal(r.get("a")!.exercises.length, 1);
+  assert.equal(r.get("b")!.score, calc.get("b")!.score);
+  assert.equal(r.get("c")!.score, 0);
 });

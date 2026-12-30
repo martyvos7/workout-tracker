@@ -9,7 +9,7 @@ import { fmtDate, weekStart } from "@/lib/dates";
 import { toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { useMemo } from "react";
-import { rateSessions, type Rating } from "@/lib/rating";
+import { shownRatings, type Rating } from "@/lib/rating";
 import { WorkoutScore } from "@/components/WorkoutScore";
 
 export default function HistoryPage() {
@@ -17,8 +17,8 @@ export default function HistoryPage() {
   const { data, error, loading, stale, reload } = useLoad((mode) => getSessions(200, mode), [user?.id], { savedFirst: true });
   const { data: prs } = useLoad(() => getMyPRs().catch(() => ({ data: {} as Record<string, string[]>, stale: true })), [user?.id]);
   const units = profile?.preferred_units ?? "kg";
-  const showRatings = !!profile?.show_ratings;
-  const ratings = useMemo(() => (showRatings ? rateSessions(data ?? []) : new Map<string, Rating>()), [data, showRatings]);
+  const showRatings = !!profile?.show_ratings || viewingClient();
+  const ratings = useMemo(() => (showRatings ? shownRatings(data ?? []) : new Map<string, Rating>()), [data, showRatings]);
 
   // Group sessions by Monday-start week, newest first (data is already sorted newest first).
   const groups = useMemo(() => {
