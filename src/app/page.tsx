@@ -2,7 +2,7 @@
 import { tr, trText, trExercise, locale } from "@/lib/i18n";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, cx, EmptyState, ErrorState, LinkButton, Logo, Segmented, Sheet, Spinner, StaleBanner } from "@/components/ui";
 import { FriendsButton } from "@/components/FriendsButton";
 import { CoachingTodo } from "@/components/CoachingTodo";
@@ -12,6 +12,7 @@ import { cached, fetchInProgress, getExercises, getPlanTree, getSessions, type L
 import { fmtDate, fmtDateLong, relativeDays, weekStart } from "@/lib/dates";
 import { isoWeekday, nextUp, weekdayName } from "@/lib/schedule";
 import { fmtWeight, fmtVolume } from "@/lib/units";
+import { shareScores } from "@/lib/share-scores";
 import { useLoad } from "@/lib/useLoad";
 import { deloadAdvice } from "@/lib/deload";
 import { autoFinishIfStale, closedHere, dropIfTrainerDiscarded, getActiveId, loadLocal, startSession } from "@/lib/workout";
@@ -61,6 +62,12 @@ export default function TodayPage() {
     [user?.id],
     { savedFirst: true },
   );
+
+  // Friends see my scores while Workout ratings is on.
+  const sharing = !!profile?.show_ratings;
+  useEffect(() => {
+    if (sharing && data && !loading && !stale && !error) void shareScores(data.sessions).catch(() => {});
+  }, [sharing, data, loading, stale, error]);
 
   const deloadUntil = profile?.deload_until ? Date.parse(profile.deload_until) : 0;
   const inDeloadWeek = deloadUntil > Date.now();
