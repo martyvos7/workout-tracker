@@ -9,9 +9,8 @@ import { fmtDate, weekStart } from "@/lib/dates";
 import { toDisplay } from "@/lib/units";
 import { useLoad } from "@/lib/useLoad";
 import { useMemo } from "react";
-import { RATING_TEXT, rateSessions, type Grade, type Rating } from "@/lib/rating";
-
-const BAR: Record<Grade, string> = { S: "bg-accent", A: "bg-accent", B: "bg-muted", C: "bg-muted", D: "bg-dim", F: "bg-dim" };
+import { rateSessions, type Rating } from "@/lib/rating";
+import { WorkoutScore } from "@/components/WorkoutScore";
 
 export default function HistoryPage() {
   const { profile, user } = useAuth();
@@ -110,13 +109,7 @@ export default function HistoryPage() {
                         {inProgress ? (
                           <span className="shrink-0 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink">{tr`Resume`}</span>
                         ) : rating ? (
-                          <div className="num min-w-[66px] shrink-0 text-right leading-none" aria-label={tr`Rated ${rating.score} out of 100, ${rating.label}`}>
-                            <span className={cx("text-2xl font-extrabold tracking-[-0.04em]", RATING_TEXT[rating.grade])}>{rating.score}</span>
-                            <span className="mt-1 block whitespace-nowrap text-[10.5px] font-bold uppercase tracking-[0.08em] text-muted">{rating.label}</span>
-                            <span className="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-line" aria-hidden>
-                              <span className={cx("block h-full rounded-full", BAR[rating.grade])} style={{ width: `${Math.max(0, Math.min(100, rating.score))}%` }} />
-                            </span>
-                          </div>
+                          <WorkoutScore score={rating.score} />
                         ) : (
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-dim" aria-hidden>
                             <path d="m9 6 6 6-6 6" />

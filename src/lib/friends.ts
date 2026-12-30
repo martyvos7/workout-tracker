@@ -54,6 +54,12 @@ export async function friendWorkouts(friendId: string, limit = 20): Promise<Frie
   return must(await sb().rpc("friend_workouts", { p_friend: friendId, p_limit: limit })) ?? [];
 }
 
+/** A friend's workout scores (0-100) by session id. Only workouts their app has posted a score for. */
+export async function friendWorkoutScores(friendId: string, limit = 30): Promise<Record<string, number>> {
+  const rows: { session_id: string; score: number }[] = must(await sb().rpc("friend_workout_scores", { p_friend: friendId, p_limit: limit })) ?? [];
+  return Object.fromEntries(rows.map((r) => [r.session_id, r.score]));
+}
+
 export interface ChatMessage {
   id: string;
   mine: boolean;
