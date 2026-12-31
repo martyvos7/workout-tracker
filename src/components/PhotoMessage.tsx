@@ -2,9 +2,11 @@
 import { tr, trText } from "@/lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconClose, IconEye, IconImage, IconOnce } from "@/components/LineIcons";
+import { IconClose, IconEye, IconImage, IconOnce, IconPlay } from "@/components/LineIcons";
 import { SwitchRow } from "@/components/settings/rows";
 import { Button, cx, Sheet } from "@/components/ui";
+import { clock } from "@/lib/voice";
+import { dropVideo, openOnceVideo, prepareVideo, sendVideo, type VideoDraft, videoUrl } from "@/lib/chat-videos";
 import { dropPhoto, loadPhotoUrl, openOncePhoto, type PhotoDraft, preparePhoto, readyPhotoUrl, sendPhoto } from "@/lib/chat-photos";
 import { isNetworkError } from "@/lib/supabase";
 import { uid } from "@/lib/uid";
@@ -13,10 +15,17 @@ const DOUBLE_TAP_MS = 350;
 
 // ---------------------------------------------------------------- sending
 
-/** Picks a photo, then asks for a caption and whether it's view once. `text`: what's typed in the chat already. */
+type Draft = { photo: PhotoDraft; video?: undefined } | { video: VideoDraft; photo?: undefined };
+const dropDraft = (d: Draft) => (d.video ? dropVideo(d.video) : dropPhoto(d.photo));
+
+/** Picks a photo or video, then asks for a caption and whether it's view once. `text`: what's typed in the chat already. */
 export function PhotoButton({ me, to, username, text, onSent, onError }: { me: string | undefined; to: string; username: string; text: string; onSent: () => Promise<void>; onError: (message: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState<PhotoDraft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  /** How far a picked video is with being made smaller (0 to 1), and the way to stop it. */
+  const [progress, setProgress] = useState<number | null>(null);
+  const preparing = useRef<AbortController | null>(null);
+  useEffect(() => () => preparing.current?.abort(), []);
   const [caption, setCaption] = useState("");
   const [once, setOnce] = useState(false);
   const [busy, setBusy] = useState<"reading" | "sending" | null>(null);
@@ -26,22 +35,30 @@ export function PhotoButton({ me, to, username, text, onSent, onError }: { me: s
     if (!file) return;
     onError(null);
     setBusy("reading");
+    const stop = (preparing.current = new AbortController());
     try {
-      const d = await preparePhoto(file);
+      let d: Draft;
+      if (file.type.startsWith("video/")) {
+        setProgress(0);
+        d = { video: await prepareVideo(file, setProgress, stop.signal) };
+      } else d = { photo: await preparePhoto(file) };
+      if (stop.signal.aborted) return dropDraft(d);
       setCaption(text.trim());
       setOnce(false);
       setError(null);
       setDraft(d);
     } catch (e) {
-      onError(trText((e as Error).message));
+      if (!stop.signal.aborted) onError(trText((e as Error).message));
     } finally {
+      setProgress(null);
       setBusy(null);
     }
   };
 
   const close = useCallback(() => {
+    if (busy === "reading") preparing.current?.abort();
     if (busy) return;
-    if (draft) dropPhoto(draft);
+    if (draft) dropDraft(draft);
     setDraft(null);
   }, [busy, draft]);
 
@@ -50,16 +67,16 @@ export function PhotoButton({ me, to, username, text, onSent, onError }: { me: s
     setBusy("sending");
     setError(null);
     try {
-      await sendPhoto(me, to, draft, caption.trim(), once);
+      if (draft.video) await sendVideo(me, to, draft.video, caption.trim(), once);
+      else await sendPhoto(me, to, draft.photo, caption.trim(), once);
     } catch (e) {
       // The photo stays here so it can be sent again.
       setError(trText((e as Error).message));
       setBusy(null);
       return;
     }
-    URL.revokeObjectURL(draft.url);
-    // Uploaded as a normal photo first, then sent as view once instead: the upload was never sent, so remove it.
-    if (once) dropPhoto(draft);
+    // Also removes what was uploaded for a normal message but then sent as view once. The server keeps sent files.
+    dropDraft(draft);
     setDraft(null);
     setBusy(null);
     await onSent();
@@ -70,7 +87,7 @@ export function PhotoButton({ me, to, username, text, onSent, onError }: { me: s
       <input
         ref={input}
         type="file"
-        accept="image/*"
+        accept="image/*,video/*"
         hidden
         data-testid="chat-photo-input"
         onChange={(e) => {
@@ -78,14 +95,27 @@ export function PhotoButton({ me, to, username, text, onSent, onError }: { me: s
           e.target.value = "";
         }}
       />
-      <button type="button" onClick={() => input.current?.click()} disabled={!!busy} aria-label={tr`Send a photo`} className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted disabled:opacity-40">
+      <button type="button" onClick={() => input.current?.click()} disabled={!!busy} aria-label={tr`Send a photo or video`} className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted disabled:opacity-40">
         {busy === "reading" ? <span aria-hidden className="size-5 animate-spin rounded-full border-2 border-line border-t-accent" /> : <IconImage className="size-5" />}
       </button>
-      <Sheet open={!!draft} onClose={close} title={tr`Send a photo`}>
+      <Sheet open={!!draft || progress !== null} onClose={close} title={progress !== null || draft?.video ? tr`Send a video` : tr`Send a photo`}>
+        {progress !== null && (
+          <div role="status" className="pb-6 pt-2">
+            <p className="num mb-3 text-[15px] text-muted">{tr`Getting your video ready… ${Math.round(progress * 100)}%`}</p>
+            <div className="h-1.5 overflow-hidden rounded-full bg-line">
+              <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress * 100}%` }} />
+            </div>
+            <p className="mt-3 text-[13px] text-muted">{tr`Keep the app open. Making it smaller helps it send faster.`}</p>
+          </div>
+        )}
         {draft && (
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a local preview, nothing to optimise */}
-            <img src={draft.url} alt={tr`Your photo`} className="mx-auto max-h-[32dvh] rounded-2xl object-contain" />
+            {draft.video ? (
+              <video src={draft.video.url} poster={draft.video.poster.url} controls playsInline preload="metadata" aria-label={tr`Your video`} className="mx-auto max-h-[32dvh] rounded-2xl object-contain" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- a local preview, nothing to optimise
+              <img src={draft.photo.url} alt={tr`Your photo`} className="mx-auto max-h-[32dvh] rounded-2xl object-contain" />
+            )}
             <input
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
@@ -142,13 +172,13 @@ function FullScreen({ label, onClose, children }: { label: string; onClose: () =
   );
 }
 
-/** A photo in a chat bubble. One tap opens it full screen; a double tap hearts the message (the bubble handles that). */
-export function PhotoBubble({ path, w, h, caption }: { path: string; w: number; h: number; caption: string | null }) {
+/** A photo in a chat bubble, or the first frame of a video. One tap opens it full screen; a double tap hearts the message (the bubble handles that). */
+export function PhotoBubble({ path, w, h, caption, video }: { path: string; w: number; h: number; caption: string | null; video?: { path: string; seconds: number } }) {
   const [url, setUrl] = useState(() => readyPhotoUrl(path));
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const tap = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const label = caption || tr`Photo`;
+  const label = caption || (video ? tr`Video` : tr`Photo`);
 
   const load = useCallback(async () => {
     try {
@@ -186,7 +216,7 @@ export function PhotoBubble({ path, w, h, caption }: { path: string; w: number; 
             void load().then(() => setOpen(true));
           }, DOUBLE_TAP_MS);
         }}
-        aria-label={tr`Open photo`}
+        aria-label={video ? tr`Play video` : tr`Open photo`}
         style={{ aspectRatio: `${w} / ${h}`, width: `min(16rem, 66vw, ${((20 * w) / h).toFixed(2)}rem)` }}
         className={cx("relative block min-w-24 overflow-hidden rounded-xl bg-black/20", caption && "mb-1.5")}
       >
@@ -198,22 +228,59 @@ export function PhotoBubble({ path, w, h, caption }: { path: string; w: number; 
             <img src={url} alt="" draggable={false} onError={() => setFailed(true)} className="size-full object-cover" />
           )
         )}
+        {video && !failed && (
+          <>
+            <span className="absolute inset-0 m-auto grid size-12 place-items-center rounded-full bg-black/60 text-white">
+              <IconPlay className="size-6" />
+            </span>
+            <span className="num absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11.5px] font-semibold text-white">{clock(video.seconds)}</span>
+          </>
+        )}
       </button>
-      {open && url && (
+      {open && (video || url) && (
         <FullScreen label={label} onClose={close}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt={label} className="size-full object-contain" />
+          {video ? (
+            <VideoPlayer path={video.path} poster={url} label={label} />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={url!} alt={label} className="size-full object-contain" />
+          )}
         </FullScreen>
       )}
     </>
   );
 }
 
-// ---------------------------------------------------------------- view-once photos
+function VideoPlayer({ path, poster, label }: { path: string; poster: string | null; label: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    videoUrl(path).then(
+      (u) => !gone && setUrl(u),
+      () => !gone && setFailed(true),
+    );
+    return () => void (gone = true);
+  }, [path]);
+  return (
+    <>
+      {/* Room at the top so the player's own buttons don't sit under the close button. */}
+      <video src={url ?? undefined} poster={poster ?? undefined} controls autoPlay playsInline onError={() => url && setFailed(true)} aria-label={label} className="absolute inset-x-0 bottom-0 top-[calc(4rem+env(safe-area-inset-top))] h-[calc(100%-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full object-contain" />
+      {failed && (
+        <p role="alert" className="absolute inset-x-8 top-1/2 rounded-xl bg-black/80 p-4 text-center text-[15px]">
+          {tr`Couldn't play this. Check your connection and try again.`}
+        </p>
+      )}
+    </>
+  );
+}
 
-/** View-once photo in a bubble: never a preview. `opened` is null when we may not say (a client's photo to their trainer). */
-export function OnceBubble({ id, mine, opened, caption, viewer, onOpened }: { id: string; mine: boolean; opened: boolean | null; caption: string | null; viewer: string; onOpened: () => void }) {
+// ---------------------------------------------------------------- view-once photos and videos
+
+/** View-once photo or video in a bubble: never a preview. `opened` is null when we may not say (a client's photo to their trainer). */
+export function OnceBubble({ id, mine, opened, caption, viewer, video, onOpened }: { id: string; video: boolean; mine: boolean; opened: boolean | null; caption: string | null; viewer: string; onOpened: () => void }) {
   const [open, setOpen] = useState(false);
+  const player = useRef<HTMLVideoElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const canOpen = !mine && !opened;
   const row = (
@@ -222,7 +289,7 @@ export function OnceBubble({ id, mine, opened, caption, viewer, onOpened }: { id
         <IconOnce className="size-5" />
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-[15px] font-bold">{tr`View-once photo`}</span>
+        <span className="block text-[15px] font-bold">{video ? tr`View-once video` : tr`View-once photo`}</span>
         {(canOpen || opened) && <span className={cx("block text-[12.5px]", mine ? "text-accent-ink/80" : "text-muted")}>{opened ? tr`Opened` : tr`Tap to open`}</span>}
       </span>
     </>
@@ -236,6 +303,7 @@ export function OnceBubble({ id, mine, opened, caption, viewer, onOpened }: { id
           className={cls}
           onClick={(e) => {
             e.stopPropagation();
+            if (video) player.current = makePlayer();
             setOpen(true);
           }}
         >
@@ -244,18 +312,34 @@ export function OnceBubble({ id, mine, opened, caption, viewer, onOpened }: { id
       ) : (
         <span className={cls}>{row}</span>
       )}
-      {open && <OnceViewer id={id} viewer={viewer} onClose={close} onOpened={onOpened} />}
+      {open && <OnceViewer id={id} viewer={viewer} video={video} playerRef={player} onClose={close} onOpened={onOpened} />}
     </>
   );
 }
 
-/** Draw the photo with the viewer's name repeated across it, so a screenshot shows who took it. */
-function paint(canvas: HTMLCanvasElement, bmp: ImageBitmap, name: string) {
+/**
+ * The element a view-once video plays in. Made during the tap that opens the viewer: phones only allow sound on a
+ * video that was started by a tap, and holding the screen doesn't count as one.
+ */
+function makePlayer(): HTMLVideoElement {
+  const v = document.createElement("video");
+  v.playsInline = true;
+  v.loop = true;
+  v.disablePictureInPicture = true;
+  v.disableRemotePlayback = true;
+  v.className = "pointer-events-none absolute inset-0 size-full object-contain";
+  v.style.visibility = "hidden";
+  v.play().catch(() => {});
+  return v;
+}
+
+/** Draw the viewer's name all over the canvas, on top of the photo if there is one, so a screenshot shows who took it. */
+function paint(canvas: HTMLCanvasElement, bmp: { width: number; height: number }, name: string, photo?: ImageBitmap) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   canvas.width = bmp.width;
   canvas.height = bmp.height;
-  ctx.drawImage(bmp, 0, 0);
+  if (photo) ctx.drawImage(photo, 0, 0);
   const size = Math.max(16, Math.round(Math.max(bmp.width, bmp.height) / 32));
   ctx.font = `700 ${size}px system-ui, sans-serif`;
   ctx.textAlign = "center";
@@ -277,12 +361,15 @@ function paint(canvas: HTMLCanvasElement, bmp: ImageBitmap, name: string) {
 
 /**
  * A web app can't block screenshots, and phones don't tell it when one is taken. So this makes them harder and
- * traceable: the photo is only on screen while it's held, a second finger or leaving the app hides it, it carries
+ * traceable: the photo or video is only on screen while it's held, a second finger or leaving the app hides it, it carries
  * the viewer's name, and there is no image or link to save. The photo is used up at the first hold, not before.
  */
-function OnceViewer({ id, viewer, onClose, onOpened }: { id: string; viewer: string; onClose: () => void; onOpened: () => void }) {
+function OnceViewer({ id, viewer, video, playerRef, onClose, onOpened }: { id: string; video: boolean; playerRef: React.RefObject<HTMLVideoElement | null>; viewer: string; onClose: () => void; onOpened: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const photo = useRef<ImageBitmap | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  /** What there is to look at, once it has arrived. The player has its video in it then. */
+  const media = useRef<ImageBitmap | HTMLVideoElement | null>(null);
+  const [part, setPart] = useState(0);
   const [key] = useState(uid);
   const alive = useRef(true);
   const fetching = useRef(false);
@@ -297,11 +384,26 @@ function OnceViewer({ id, viewer, onClose, onOpened }: { id: string; viewer: str
     holding.current = false;
     // Wipe the pixels right away instead of waiting for React, so the app switcher can't catch them.
     if (canvas.current) canvas.current.width = canvas.current.height = 0;
+    const player = playerRef.current;
+    if (player) {
+      player.style.visibility = "hidden";
+      player.pause();
+    }
     setShowing(false);
-  }, []);
+  }, [playerRef]);
   const show = useCallback(() => {
-    if (!photo.current || !canvas.current || !holding.current) return;
-    paint(canvas.current, photo.current, viewer);
+    const m = media.current;
+    if (!m || !canvas.current || !holding.current) return;
+    if (m instanceof HTMLVideoElement) {
+      paint(canvas.current, { width: m.videoWidth || 720, height: m.videoHeight || 1280 }, viewer);
+      m.style.visibility = "visible";
+      m.play().catch((e: Error) => {
+        if (e.name !== "NotAllowedError" || !holding.current) return;
+        // This phone wants a tap before it allows sound: play without for now, letting go counts as the tap.
+        m.muted = true;
+        m.play().catch(() => {});
+      });
+    } else paint(canvas.current, m, viewer, m);
     setShowing(true);
   }, [viewer]);
   const finish = useCallback(() => {
@@ -311,26 +413,40 @@ function OnceViewer({ id, viewer, onClose, onOpened }: { id: string; viewer: str
 
   const press = useCallback(async () => {
     holding.current = true;
-    if (photo.current) return show();
+    if (media.current) return show();
     if (fetching.current) return;
     fetching.current = true;
     setState("loading");
     setError(null);
     used.current = true;
+    const player = playerRef.current;
     try {
-      const bmp = await openOncePhoto(id, key);
-      if (!alive.current) return bmp.close();
-      photo.current = bmp;
+      if (player) {
+        const url = URL.createObjectURL(await openOnceVideo(id, key, setPart));
+        if (!alive.current) return URL.revokeObjectURL(url);
+        player.src = url;
+        await new Promise<void>((ok, fail) => {
+          player.onloadedmetadata = () => ok();
+          player.onerror = () => fail(new Error(tr`This phone can't play that video.`));
+          player.load();
+        });
+        if (!alive.current) return;
+        media.current = player;
+      } else {
+        const bmp = await openOncePhoto(id, key);
+        if (!alive.current) return bmp.close();
+        media.current = bmp;
+      }
       setState("ready");
       show();
     } catch (e) {
       if (!alive.current) return;
-      setError(isNetworkError(e) ? tr`Couldn't load the photo. Hold to try again.` : trText((e as Error).message));
+      setError(isNetworkError(e) ? (video ? tr`Couldn't load the video. Hold to try again.` : tr`Couldn't load the photo. Hold to try again.`) : trText((e as Error).message));
       setState("error");
     } finally {
       fetching.current = false;
     }
-  }, [id, key, show]);
+  }, [id, key, playerRef, show, video]);
 
   const opened = useRef(onOpened);
   useEffect(() => {
@@ -338,19 +454,27 @@ function OnceViewer({ id, viewer, onClose, onOpened }: { id: string; viewer: str
   }, [onOpened]);
   useEffect(() => {
     alive.current = true;
+    const player = playerRef.current;
+    if (player) stage.current?.prepend(player);
     return () => {
       alive.current = false;
-      photo.current?.close();
-      photo.current = null;
+      if (media.current instanceof ImageBitmap) media.current.close();
+      media.current = null;
+      if (player) {
+        player.pause();
+        URL.revokeObjectURL(player.src);
+        player.removeAttribute("src");
+        player.remove();
+      }
       if (used.current) opened.current();
     };
-  }, []);
+  }, [playerRef]);
 
   useEffect(() => {
     // Leaving the app ends the viewing once the photo has been opened.
     const onVisibility = () => {
       if (document.visibilityState === "visible") return;
-      if (photo.current) finish();
+      if (media.current) finish();
       else hide();
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -383,11 +507,17 @@ function OnceViewer({ id, viewer, onClose, onOpened }: { id: string; viewer: str
   const release = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
     hide();
+    const player = playerRef.current;
+    if (player?.muted && media.current) {
+      player.muted = false;
+      player.play().then(() => !holding.current && player.pause(), () => {});
+    }
   };
 
   return (
-    <FullScreen label={tr`View-once photo`} onClose={finish}>
+    <FullScreen label={video ? tr`View-once video` : tr`View-once photo`} onClose={finish}>
       <div
+        ref={stage}
         className="absolute inset-0 select-none"
         style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
         onContextMenu={(e) => e.preventDefault()}
@@ -402,17 +532,19 @@ function OnceViewer({ id, viewer, onClose, onOpened }: { id: string; viewer: str
         onPointerUp={release}
         onPointerCancel={release}
       >
-        <canvas ref={canvas} width={0} height={0} aria-hidden className={cx("pointer-events-none size-full object-contain", !showing && "invisible")} />
+        <canvas ref={canvas} width={0} height={0} aria-hidden className={cx("pointer-events-none absolute inset-0 size-full object-contain", !showing && "invisible")} />
         {!showing && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center p-8 text-center">
             <div className="max-w-72">
               {state === "loading" ? (
                 <span role="status" aria-label={tr`Loading…`} className="mx-auto block size-9 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+              ) : video ? (
+                <IconPlay className="mx-auto size-10" />
               ) : (
                 <IconEye className="mx-auto size-10" />
               )}
-              <p className="mt-4 text-xl font-bold">{error ?? tr`Hold to view`}</p>
-              {!error && <p className="mt-2 text-[15px] leading-snug text-white/70">{state === "ready" ? tr`It's gone for good when you close this or leave the app.` : tr`You can open this photo once. Your name is shown across it.`}</p>}
+              <p className="mt-4 text-xl font-bold">{error ?? (video ? (state === "loading" ? tr`Loading… ${Math.round(part * 100)}%` : tr`Hold to play`) : tr`Hold to view`)}</p>
+              {!error && <p className="mt-2 text-[15px] leading-snug text-white/70">{state === "ready" ? tr`It's gone for good when you close this or leave the app.` : video ? tr`You can open this video once. Your name is shown across it.` : tr`You can open this photo once. Your name is shown across it.`}</p>}
             </div>
           </div>
         )}

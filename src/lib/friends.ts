@@ -90,6 +90,9 @@ export interface ChatMessage {
   photo_h?: number | null;
   /** View-once photos only. Null on a client's photo to their trainer: clients aren't told what their trainer opened. */
   photo_opened?: boolean | null;
+  /** A video (see chat-videos.ts); photo_path is its first frame. View-once videos have only the length. */
+  video_path?: string | null;
+  video_seconds?: number | null;
 }
 
 export interface ChatDay {
@@ -125,7 +128,7 @@ export async function sendChatMessage(friendId: string, body: string, ref?: { se
 }
 
 export async function getChat(friendId: string, limit = 100): Promise<ChatMessage[]> {
-  return must(await sb().rpc("get_chat_v6", { p_friend: friendId, p_limit: limit })) ?? [];
+  return must(await sb().rpc("get_chat_v7", { p_friend: friendId, p_limit: limit })) ?? [];
 }
 
 export async function markChatRead(friendId: string): Promise<void> {

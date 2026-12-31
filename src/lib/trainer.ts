@@ -176,6 +176,8 @@ export function threadPreview(body: string | null): string | null {
   if (body === "Voice message") return tr`Voice message`;
   if (body === "Photo") return tr`Photo`;
   if (body === "View-once photo") return tr`View-once photo`;
+  if (body === "Video") return tr`Video`;
+  if (body === "View-once video") return tr`View-once video`;
   if (body === "Shared a workout") return tr`Shared a workout`;
   if (body === "Shared a plan day") return tr`Shared a plan day`;
   return body;
