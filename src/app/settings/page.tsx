@@ -242,7 +242,7 @@ export default function SettingsPage() {
           />
           <SwitchRow
             label={tr`Workout ratings`}
-            hint={tr`Scores each workout out of 100 in History`}
+            hint={tr`Scores each workout out of 100. Friends see your scores too`}
             on={!!profile.show_ratings}
             onChange={(on) => save({ show_ratings: on })}
           />

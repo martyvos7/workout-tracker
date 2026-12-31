@@ -5,7 +5,7 @@ import { IconChevronRight } from "@/components/LineIcons";
 import { MoreRows, SearchInput } from "@/components/LongList";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { cx, EmptyState, LinkButton, PageHeader, Segmented, Spinner } from "@/components/ui";
-import { chatHref, useChatThreads } from "@/lib/trainer";
+import { chatHref, threadPreview, useChatThreads } from "@/lib/trainer";
 import { useListView } from "@/lib/useListView";
 
 function when(iso: string): string {
@@ -68,7 +68,7 @@ export default function MessagesPage() {
                     {t.last_at && <span className="num shrink-0 text-[12px] text-dim">{when(t.last_at)}</span>}
                   </span>
                   <span className={cx("mt-0.5 block truncate text-[13px]", t.unread ? "font-semibold text-ink" : "text-muted")}>
-                    {t.last_body ? `${t.last_mine ? tr`You: ` : ""}${t.last_body === "Voice message" ? tr`Voice message` : t.last_body}` : tr`No messages yet`}
+                    {t.last_body ? `${t.last_mine ? tr`You: ` : ""}${threadPreview(t.last_body)}` : tr`No messages yet`}
                   </span>
                 </span>
                 {t.unread > 0 ? (

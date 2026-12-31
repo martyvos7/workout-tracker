@@ -171,6 +171,16 @@ export async function chatThreads(): Promise<ChatThread[]> {
   return must<unknown>(await sb().rpc("chat_threads").select("other_id, username, role, last_body, last_at, last_mine, unread")) as ChatThread[];
 }
 
+/** Chat previews for messages without text come from the server in English. */
+export function threadPreview(body: string | null): string | null {
+  if (body === "Voice message") return tr`Voice message`;
+  if (body === "Photo") return tr`Photo`;
+  if (body === "View-once photo") return tr`View-once photo`;
+  if (body === "Shared a workout") return tr`Shared a workout`;
+  if (body === "Shared a plan day") return tr`Shared a plan day`;
+  return body;
+}
+
 /** Chat link for a person (the chat screen lives at /friends/chat). */
 export const chatHref = (id: string, username: string) => `/friends/chat?id=${id}&u=${encodeURIComponent(username)}`;
 
@@ -260,4 +270,9 @@ export function ago(iso: string | null): string {
   if (days === 1) return tr`Trained yesterday`;
   if (days < 14) return tr`Trained ${days}d ago`;
   return tr`Trained ${Math.floor(days / 7)}w ago`;
+}
+
+/** Replace the score of a client's finished workout; null goes back to the calculated one. */
+export async function setWorkoutScore(sessionId: string, score: number | null): Promise<void> {
+  must(await sb().rpc("trainer_set_workout_score", { p_session: sessionId, p_score: score }));
 }

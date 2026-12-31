@@ -99,7 +99,7 @@ export default function FriendsPage() {
                 {msg.text}
               </p>
             )}
-            <p className="text-xs text-dim">{tr`Friends see your exercises and reps. Your weights stay private.`}</p>
+            <p className="text-xs text-dim">{tr`Friends see your exercises and reps, and your scores if Workout ratings is on. Your weights stay private.`}</p>
           </div>
         </section>
 

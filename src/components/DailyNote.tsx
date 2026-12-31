@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { displayLogin } from "@/lib/username";
 
-/** martyn's request: the "scar" account gets a "te quiero" popup the first time the app opens each day. */
+/** martyn's request: the "scar" account gets a "te amo" popup the first time the app opens each day. */
 const RECIPIENT = "scar";
 
 const SEEN_KEY = "wt-tequiero-seen";
@@ -47,12 +47,12 @@ export function DailyNote() {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="te quiero mi amor" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6 backdrop-blur-sm" onClick={close}>
+    <div role="dialog" aria-modal="true" aria-label="te amo mi amor" className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6 backdrop-blur-sm" onClick={close}>
       <div className="w-full max-w-xs animate-[pop_.35s_ease-out] rounded-2xl border border-line bg-surface p-8 text-center shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 animate-pulse text-6xl" aria-hidden>
           ❤️
         </div>
-        <p className="bg-gradient-to-br from-[#ff6b5e] via-[#ef233c] to-[#a4161a] bg-clip-text pr-[0.1em] text-5xl leading-[1.05] font-black italic tracking-tight text-transparent">te quiero mi amor</p>
+        <p className="bg-gradient-to-br from-[#ff6b5e] via-[#ef233c] to-[#a4161a] bg-clip-text pr-[0.1em] text-5xl leading-[1.05] font-black italic tracking-tight text-transparent">te amo mi amor</p>
         <button onClick={close} className="mt-8 min-h-12 w-full rounded-xl bg-gradient-to-br from-[#ff6b5e] to-[#c1121f] text-lg font-bold text-white active:scale-95">
           ❤️
         </button>

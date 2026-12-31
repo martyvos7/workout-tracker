@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { IconChevronLeft, IconChevronRight, IconClose, IconHeart, IconPlus, IconSend } from "@/components/LineIcons";
 import { PersonAvatar } from "@/components/PersonAvatar";
 import { cx, ErrorState, Segmented, Sheet, Spinner } from "@/components/ui";
+import { OnceBubble, PhotoBubble, PhotoButton } from "@/components/PhotoMessage";
 import { MicButton, RecordingBar, useVoiceRecorder, VoiceBubble } from "@/components/VoiceMessage";
 import { useAuth } from "@/lib/auth";
 import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
@@ -126,6 +127,14 @@ export function ChatView({ id, username, embedded = false, workoutId }: { id: st
     const paths = msgs?.flatMap((m) => m.voice_path ?? []) ?? [];
     if (paths.length) void loadVoiceUrls(paths).catch(() => {});
   }, [msgs]);
+  const onOnceOpened = useCallback(() => void load(), [load]);
+  // What was typed went along as the photo's caption.
+  const photoSent = useCallback(async () => {
+    setText("");
+    setSendErr(null);
+    void clearTyping(id).catch(() => {});
+    await load();
+  }, [id, load]);
   const voice = useVoiceRecorder(user?.id, id, load);
 
   const onType = (v: string) => {
@@ -202,14 +211,19 @@ export function ChatView({ id, username, embedded = false, workoutId }: { id: st
                   <p
                     onClick={() => onTap(m)}
                     style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
-                    aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : m.voice_path ? tr`Voice message` : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
+                    aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : m.voice_path ? tr`Voice message` : m.photo_once ? tr`View-once photo` : m.photo_path ? tr`Photo` : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
                     className={cx(
-                      "cursor-pointer whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-snug",
+                      "cursor-pointer whitespace-pre-wrap break-words rounded-2xl text-[15px] leading-snug",
+                      m.photo_path ? "p-1.5" : "px-4 py-2.5",
                       m.mine ? "rounded-br-md bg-accent text-accent-ink" : "rounded-bl-md border border-line bg-surface-2 text-ink",
                     )}
                   >
                     {m.voice_path ? (
                       <VoiceBubble path={m.voice_path} seconds={m.voice_seconds ?? 1} mine={m.mine} />
+                    ) : m.photo_once ? (
+                      <OnceBubble id={m.id} mine={m.mine} opened={m.photo_opened ?? null} caption={m.body} viewer={user?.email?.split("@")[0] ?? ""} onOpened={onOnceOpened} />
+                    ) : m.photo_path ? (
+                      <PhotoBubble path={m.photo_path} w={m.photo_w ?? 1} h={m.photo_h ?? 1} caption={m.body} />
                     ) : m.ref_session_id ? (
                       <button
                         type="button"
@@ -257,7 +271,7 @@ export function ChatView({ id, username, embedded = false, workoutId }: { id: st
                     ) : (
                       !m.body && <span className="italic opacity-70">{tr`No longer available`}</span>
                     )}
-                    {m.body}
+                    {m.photo_path && m.body ? <span className="block px-2 pb-1">{m.body}</span> : m.body}
                   </p>
                   {popId === m.id && (
                     <span aria-hidden className="pointer-events-none absolute inset-0 grid animate-[heartpop_.7s_ease-out_forwards] place-items-center text-accent">
@@ -328,6 +342,7 @@ export function ChatView({ id, username, embedded = false, workoutId }: { id: st
           <button type="button" onClick={openPicker} aria-label={tr`Share a workout or plan day`} className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-muted">
             <IconPlus className="size-5" />
           </button>
+          <PhotoButton me={user?.id} to={id} username={username} text={text} onSent={photoSent} onError={setSendErr} />
           <textarea
             value={text}
             onChange={(e) => onType(e.target.value)}

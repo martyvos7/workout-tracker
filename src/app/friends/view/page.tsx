@@ -7,8 +7,9 @@ import { Avatar } from "@/components/Avatar";
 import { EmptyState, ErrorState, PageHeader, PrBadge, Segmented, Spinner } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, relativeDays } from "@/lib/dates";
-import { friendLiveWorkout, friendPlans, friendWorkouts, type FriendPlan, type LiveWorkout, useFriendAvatars } from "@/lib/friends";
+import { friendLiveWorkout, friendPlans, friendWorkouts, friendWorkoutScores, type FriendPlan, type LiveWorkout, useFriendAvatars } from "@/lib/friends";
 import { useLoad } from "@/lib/useLoad";
+import { WorkoutScore } from "@/components/WorkoutScore";
 
 export default function FriendViewPage() {
   return (
@@ -25,8 +26,9 @@ function FriendView() {
   const { user } = useAuth();
   const avatars = useFriendAvatars();
   const [tab, setTab] = useState<"workouts" | "plan">(params.get("tab") === "plan" ? "plan" : "workouts");
-  // Friends only ever see exercises and reps; weights never leave the database.
+  // Friends only ever see exercises, reps and the 0-100 score; weights never leave the database.
   const { data, error, loading, reload } = useLoad(() => (id ? friendWorkouts(id, 30) : Promise.resolve([])), [id, user?.id]);
+  const { data: scores } = useLoad(() => (id ? friendWorkoutScores(id).catch(() => ({}) as Record<string, number>) : Promise.resolve({} as Record<string, number>)), [id, user?.id]);
 
   // Live workout: poll while the page is open and visible.
   const [live, setLive] = useState<LiveWorkout | null>(null);
@@ -74,14 +76,17 @@ function FriendView() {
         <ul className="flex flex-col gap-8">
           {data.map((w) => (
             <li key={w.session_id}>
-              <div className="flex min-w-0 items-baseline justify-between gap-3">
-                <p className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-[20px] font-bold tracking-[-0.02em]">{w.name}</span>
-                  {w.exercises.some((e) => e.pr) && <PrBadge count={w.exercises.filter((e) => e.pr).length} />}
-                </p>
-                <p className="shrink-0 text-[13px] text-dim">
-                  {fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })} · {relativeDays(w.started_at)}
-                </p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-[20px] font-bold tracking-[-0.02em]">{w.name}</span>
+                    {w.exercises.some((e) => e.pr) && <PrBadge count={w.exercises.filter((e) => e.pr).length} />}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-dim">
+                    {fmtDate(w.started_at, { weekday: "short", day: "numeric", month: "short" })} · {relativeDays(w.started_at)}
+                  </p>
+                </div>
+                {scores?.[w.session_id] !== undefined && <WorkoutScore score={scores[w.session_id]} />}
               </div>
               {w.exercises.length > 0 && (
                 <ul className="mt-3 border-t border-line">

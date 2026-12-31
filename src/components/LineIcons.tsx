@@ -161,3 +161,18 @@ export const IconHeart = ({ className, filled }: P & { filled?: boolean }) => (
     <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" />
   </svg>
 );
+export const IconImage = (p: P) => (
+  <Svg {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+    <circle cx="9" cy="10" r="1.5" />
+    <path d="m4 17 4.5-4 3 2.5L15.5 11l5 5" />
+  </Svg>
+);
+/** View once: a 1 in a ring that's half dashed. */
+export const IconOnce = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 3.5a8.5 8.5 0 0 0 0 17" />
+    <path d="M12 3.5a8.5 8.5 0 0 1 0 17" strokeDasharray="2.6 3" />
+    <path d="M10.4 9.6 12.4 8.4v7.2" />
+  </Svg>
+);

@@ -10,12 +10,13 @@ import { Button, ConfirmButton, cx, EmptyState, ErrorState, inputCls, LinkButton
 import { useAuth } from "@/lib/auth";
 import { ownerId, fetchHistory, fetchSessionDetail, getExercises, getMyPRs, getSessions, type SessionDetail, viewingClient } from "@/lib/data";
 import { focusLabel, focusOf } from "@/lib/focus";
-import { RATING_TEXT, rateSessions, type Rating } from "@/lib/rating";
+import { gradeFor, RATING_TEXT, rateSessions, shownRatings, type Rating } from "@/lib/rating";
 import { fmtDateLong } from "@/lib/dates";
 import { sb } from "@/lib/supabase";
 import { enqueue, enqueueAll, flush } from "@/lib/sync";
 import type { CardioMetric, Exercise, SetRow, SetType, Units } from "@/lib/types";
 import { displayStep, fmtCardio, fmtWeight, fromDisplay, toDisplay } from "@/lib/units";
+import { setWorkoutScore } from "@/lib/trainer";
 import { uid } from "@/lib/uid";
 import { buildPastItem } from "@/lib/workout-build";
 import { dropDiscarded } from "@/lib/workout";
@@ -68,6 +69,11 @@ function Detail() {
   const [notes, setNotes] = useState("");
   const [tick, setTick] = useState(0);
   const [rating, setRating] = useState<Rating | null>(null);
+  /** The calculated score, and the trainer's own when they set one. */
+  const [scores, setScores] = useState<{ auto: number | null; trainer: number | null } | null>(null);
+  const [scoring, setScoring] = useState(false);
+  // A trainer always sees a client's scores, whatever their own Workout ratings setting is.
+  const showRatings = !!profile?.show_ratings || viewingClient();
   const [prIds, setPrIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (!id || !user) return;
@@ -88,8 +94,13 @@ function Detail() {
     Promise.all([fetchSessionDetail(id), getExercises()])
       .then(([d, ex]) => {
         if (!alive) return;
-        if (profile?.show_ratings) getSessions(200)
-          .then((all) => alive && setRating(rateSessions(all.data).get(id) ?? null))
+        if (showRatings) getSessions(200)
+          .then((all) => {
+            if (!alive) return;
+            setRating(shownRatings(all.data).get(id) ?? null);
+            const mine = all.data.find((x) => x.id === id);
+            setScores(mine ? { auto: rateSessions(all.data).get(id)?.score ?? null, trainer: mine.trainer_score } : null);
+          })
           .catch(() => {});
         setDetail(d);
         setNotes(d?.session.notes ?? "");
@@ -100,7 +111,7 @@ function Detail() {
     return () => {
       alive = false;
     };
-  }, [id, user, tick, profile?.show_ratings]);
+  }, [id, user, tick, showRatings]);
 
   if (!id) return <EmptyState title={tr`No session selected`} action={<LinkButton href="/history">{tr`Back to History`}</LinkButton>} />;
   if (loading && detail?.session.id !== id) return <Spinner />;
@@ -253,7 +264,7 @@ function Detail() {
   const cardioMin = Math.round(
     detail.exercises.filter((e) => cardioIds.has(e.id)).flatMap((e) => e.sets).filter((x) => x.is_completed).reduce((a, x) => a + (x.duration_sec ?? 0), 0) / 60,
   );
-  const showScore = !!(rating && profile?.show_ratings);
+  const showScore = !!(rating && showRatings);
   const statCols = 2 + (cardioMin > 0 ? 1 : 0) + (showScore ? 1 : 0);
 
   return (
@@ -300,7 +311,7 @@ function Detail() {
             <p className="label mt-0.5 truncate">{tr`Cardio`}</p>
           </div>
         )}
-        {rating && profile?.show_ratings && (
+        {rating && showRatings && (
           <div className="min-w-0 px-4 py-3">
             <p className="num leading-tight">
               <span className={cx("text-[22px] font-extrabold tracking-[-0.03em]", RATING_TEXT[rating.grade])}>{rating.score}</span>
@@ -310,8 +321,21 @@ function Detail() {
           </div>
         )}
       </div>
-      {rating && profile?.show_ratings && (
-        <p className="mt-2 text-[12.5px] text-dim">{tr`Scored strictly on hitting your targets and beating last time on each exercise.`}</p>
+      {rating && showRatings && (
+        <p className="mt-2 text-[12.5px] text-dim">
+          {scores?.trainer == null
+            ? tr`Scored strictly on hitting your targets and beating last time on each exercise.`
+            : !viewingClient()
+              ? tr`Your trainer set this score.`
+              : scores.auto == null
+                ? tr`You set this score.`
+                : tr`You set this score. The automatic score is ${scores.auto}.`}
+        </p>
+      )}
+      {viewingClient() && s.status === "completed" && scores && (
+        <Button size="sm" className="mt-3 w-full" onClick={() => setScoring(true)}>
+          {rating ? tr`Change score` : tr`Set a score`}
+        </Button>
       )}
 
       <ul className="mt-2 flex flex-col">
@@ -319,7 +343,7 @@ function Detail() {
           const ex = exMap.get(e.exercise_id);
           const cardio = cardioIds.has(e.id);
           const metrics = ex?.cardio_metrics ?? [];
-          const er = profile?.show_ratings && !cardio ? rating?.exercises.find((r) => r.exercise_id === e.exercise_id) : undefined;
+          const er = showRatings && !cardio ? rating?.exercises.find((r) => r.exercise_id === e.exercise_id) : undefined;
           const rec = e.recommendation_snapshot;
           const visible = editing ? e.sets : e.sets.filter((x) => x.is_completed);
           return (
@@ -470,9 +494,53 @@ function Detail() {
         {editing && <ConfirmButton label={tr`Delete this session`} confirmLabel={tr`Tap again to delete permanently`} onConfirm={deleteSession} className="mt-4" />}
       </section>
 
+      <Sheet open={scoring} onClose={() => setScoring(false)} title={tr`Workout score`}>
+        {scores && (
+          <ScoreForm
+            sessionId={s.id}
+            auto={scores.auto}
+            trainer={scores.trainer}
+            onSaved={() => {
+              setScoring(false);
+              setTick((t) => t + 1);
+            }}
+          />
+        )}
+      </Sheet>
+
       <Sheet open={adding} onClose={() => setAdding(false)} title={tr`Add exercise`}>
         <ExercisePicker exercises={[...exMap.values()]} onPick={(ex) => void addExercise(ex)} excludeIds={detail.exercises.map((e) => e.exercise_id)} />
       </Sheet>
     </>
+  );
+}
+
+/** Trainer only: replaces the calculated score of a client's workout, or goes back to it. */
+function ScoreForm({ sessionId, auto, trainer, onSaved }: { sessionId: string; auto: number | null; trainer: number | null; onSaved: () => void }) {
+  const [score, setScore] = useState(trainer ?? auto ?? 70);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const save = async (v: number | null) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await setWorkoutScore(sessionId, v);
+      onSaved();
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <Stepper label={tr`Workout score`} value={score} step={1} min={0} max={100} decimals={0} suffix={gradeFor(score).label} disabled={busy} onChange={(v) => setScore(Math.round(v))} />
+      {error != null && <ErrorState error={error} />}
+      <Button variant="primary" disabled={busy} onClick={() => void save(score)}>{tr`Save`}</Button>
+      {trainer != null && (
+        <Button variant="ghost" disabled={busy} onClick={() => void save(null)}>
+          {auto == null ? tr`Remove this score` : tr`Back to the automatic score (${auto})`}
+        </Button>
+      )}
+    </div>
   );
 }
