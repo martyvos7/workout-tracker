@@ -24,6 +24,11 @@ export interface PhotoDraft {
 export async function preparePhoto(file: Blob): Promise<PhotoDraft> {
   let blob = await resizePhoto(file);
   if (blob.size > ONCE_MAX_BYTES) blob = await resizePhoto(blob, 1200, 0.7);
+  return photoDraft(blob);
+}
+
+/** Wrap a JPEG that already has the right size. */
+export async function photoDraft(blob: Blob): Promise<PhotoDraft> {
   const url = URL.createObjectURL(blob);
   const img = new Image();
   img.src = url;
@@ -50,14 +55,19 @@ export async function sendPhoto(me: string, to: string, p: PhotoDraft, body: str
     if (r.error) throw new Error(r.error.message);
     return;
   }
+  const r = await sb().rpc("send_photo_message", { ...shared, p_path: await uploadPhoto(me, to, p) });
+  if (r.error) throw new Error(r.error.message);
+}
+
+/** Upload once, however often it's called, and return the path. */
+export async function uploadPhoto(me: string, to: string, p: PhotoDraft): Promise<string> {
   if (!p.path) {
     const path = `${me}/${to}/${uid()}.jpg`;
     const up = await sb().storage.from(BUCKET).upload(path, p.blob, { contentType: "image/jpeg", upsert: false });
     if (up.error) throw up.error;
     p.path = path;
   }
-  const r = await sb().rpc("send_photo_message", { ...shared, p_path: p.path });
-  if (r.error) throw new Error(r.error.message);
+  return p.path;
 }
 
 const urls = new Map<string, { url: string; until: number }>();

@@ -10,6 +10,7 @@ import { OnceBubble, PhotoBubble, PhotoButton } from "@/components/PhotoMessage"
 import { MicButton, RecordingBar, useVoiceRecorder, VoiceBubble } from "@/components/VoiceMessage";
 import { useAuth } from "@/lib/auth";
 import { chatDays, chatWorkouts, clearTyping, type ChatDay, friendTyping, getChat, markChatRead, sendChatMessage, setTyping, toggleMessageHeart, type ChatMessage, type ChatWorkout } from "@/lib/friends";
+import { cleanUpOnceVideos } from "@/lib/chat-videos";
 import { loadVoiceUrls } from "@/lib/voice-data";
 import { getClient, refreshChatThreads, setActiveClient, useChatThreads } from "@/lib/trainer";
 
@@ -127,6 +128,7 @@ export function ChatView({ id, username, embedded = false, workoutId }: { id: st
     const paths = msgs?.flatMap((m) => m.voice_path ?? []) ?? [];
     if (paths.length) void loadVoiceUrls(paths).catch(() => {});
   }, [msgs]);
+  useEffect(() => void cleanUpOnceVideos().catch(() => {}), []);
   const onOnceOpened = useCallback(() => void load(), [load]);
   // What was typed went along as the photo's caption.
   const photoSent = useCallback(async () => {
@@ -211,7 +213,7 @@ export function ChatView({ id, username, embedded = false, workoutId }: { id: st
                   <p
                     onClick={() => onTap(m)}
                     style={{ touchAction: "manipulation", WebkitUserSelect: "none", userSelect: "none" }}
-                    aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : m.voice_path ? tr`Voice message` : m.photo_once ? tr`View-once photo` : m.photo_path ? tr`Photo` : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
+                    aria-label={`${m.body ?? (m.ref_name ? tr`Workout: ${m.ref_name}` : m.ref_day_name ? tr`Plan day: ${m.ref_day_name}` : m.voice_path ? tr`Voice message` : m.photo_once ? (m.video_seconds ? tr`View-once video` : tr`View-once photo`) : m.photo_path ? (m.video_path ? tr`Video` : tr`Photo`) : tr`Message`)}. ${m.hearted_by_me ? tr`Double-tap to remove heart.` : tr`Double-tap to heart.`}`}
                     className={cx(
                       "cursor-pointer whitespace-pre-wrap break-words rounded-2xl text-[15px] leading-snug",
                       m.photo_path ? "p-1.5" : "px-4 py-2.5",
@@ -221,9 +223,9 @@ export function ChatView({ id, username, embedded = false, workoutId }: { id: st
                     {m.voice_path ? (
                       <VoiceBubble path={m.voice_path} seconds={m.voice_seconds ?? 1} mine={m.mine} />
                     ) : m.photo_once ? (
-                      <OnceBubble id={m.id} mine={m.mine} opened={m.photo_opened ?? null} caption={m.body} viewer={user?.email?.split("@")[0] ?? ""} onOpened={onOnceOpened} />
+                      <OnceBubble id={m.id} mine={m.mine} opened={m.photo_opened ?? null} caption={m.body} viewer={user?.email?.split("@")[0] ?? ""} video={!!m.video_seconds} onOpened={onOnceOpened} />
                     ) : m.photo_path ? (
-                      <PhotoBubble path={m.photo_path} w={m.photo_w ?? 1} h={m.photo_h ?? 1} caption={m.body} />
+                      <PhotoBubble path={m.photo_path} w={m.photo_w ?? 1} h={m.photo_h ?? 1} caption={m.body} video={m.video_path ? { path: m.video_path, seconds: m.video_seconds ?? 1 } : undefined} />
                     ) : m.ref_session_id ? (
                       <button
                         type="button"
