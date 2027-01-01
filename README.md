@@ -67,6 +67,7 @@ All weights are stored in kilograms (`numeric`) and converted for display, so sw
 
 - `supabase/seed/simulated-clients-2.sql` adds 30 more (run after the first file)
 - `supabase/seed/simulated-clients-3.sql` adds 50 more (a record of what ran on 1 January 2027; its join dates are fixed)
+- `supabase/seed/simulated-clients-busy-hours.sql` sets how many train at once over the day for 95 people (run last)
 - Pause or resume: `update sim.people set active = false;` / `true`
 - Remove the accounts, their data and the job: `select sim.remove_all();`
 
