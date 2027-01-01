@@ -15,6 +15,8 @@ export interface LocalItem {
   history: HistoryEntry[];
   /** Past sessions with the other focus. */
   otherHistory?: HistoryEntry[];
+  /** The exercise this one stands in for today, as it was left (see swap.ts). Only kept on this phone. */
+  replaced?: LocalItem;
 }
 
 export interface LocalSession {

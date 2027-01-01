@@ -123,3 +123,15 @@ export function searchExercises<T extends Searchable>(items: T[], query: string)
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .map((x) => x.item);
 }
+
+/** Exercises with the same main muscle as `like`, closest first; ties keep the incoming order. */
+export function similarExercises<T extends Searchable & { movement_type: string }>(items: T[], like: Searchable & { movement_type: string }): T[] {
+  const main = like.muscle_groups[0];
+  const score = (e: T) =>
+    e.muscle_groups.filter((g) => like.muscle_groups.includes(g)).length / new Set([...e.muscle_groups, ...like.muscle_groups]).size + (e.movement_type === like.movement_type ? 1 : 0);
+  return items
+    .filter((e) => main !== undefined && e.muscle_groups[0] === main)
+    .map((item, i) => ({ item, i, s: score(item) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.item);
+}
