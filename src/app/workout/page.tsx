@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ExercisePicker } from "@/components/ExercisePicker";
+import { IconSwap } from "@/components/LineIcons";
 import { Stepper } from "@/components/Stepper";
 import { SyncBadge } from "@/components/SyncBadge";
 import { WorkoutMessage } from "@/components/WorkoutMessage";
@@ -22,6 +23,7 @@ import { uid } from "@/lib/uid";
 import { applyEdits, newSet, type QueuedEdit } from "@/lib/live-edit";
 import { useLiveSync } from "@/lib/useLiveSync";
 import { usePlanSync } from "@/lib/usePlanSync";
+import { canSwitchBack, type SwapChange, swapExercise, switchBack } from "@/lib/swap";
 import { PlateSheet } from "@/components/PlateSheet";
 import { CoachLine } from "@/components/CoachMedia";
 import { fetchWorkoutCoaching, type WorkoutCoaching } from "@/lib/coach";
@@ -40,6 +42,7 @@ import {
   persistItem,
   persistPlanChange,
   persistSet,
+  persistSwap,
   applyFatigue,
   fatigueFor,
   saveLocal,
@@ -70,7 +73,7 @@ function Workout() {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const [sheet, setSheet] = useState<null | "add" | "finish" | "menu" | "notes">(null);
+  const [sheet, setSheet] = useState<null | "add" | "swap" | "finish" | "menu" | "notes">(null);
   const [summary, setSummary] = useState<null | { prs: Record<string, PR[]> }>(null);
   const finishing = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -416,6 +419,27 @@ function Workout() {
     if (next && isNew) await persistItem(user.id, next, it.se);
   };
 
+  /** Another exercise instead of this one, for this workout only. */
+  const replaceExercise = async (old: LocalItem, ex: Exercise) => {
+    setSheet(null);
+    const hist = await historyFor(user.id, [ex.id], s.session.id);
+    // It may have been finished, discarded or closed while the history loaded.
+    if (!open.current || sRef.current?.session.id !== s.session.id || sRef.current.session.status !== "in_progress") return;
+    let change: SwapChange | null = null;
+    const next = mutate((d) => {
+      change = swapExercise(d, old.se.id, ex, { profile, history: hist[ex.id] ?? [] });
+    });
+    if (next && change) await persistSwap(user.id, next, change);
+  };
+
+  const undoReplace = (it: LocalItem) => {
+    let change: SwapChange | null = null;
+    const next = mutate((d) => {
+      change = switchBack(d, it.se.id);
+    });
+    if (next && change) void persistSwap(user.id, next, change);
+  };
+
   const removeExercise = () => {
     if (!item || item.sets.some((x) => x.completed_at)) return;
     const removed = item;
@@ -564,6 +588,8 @@ function Workout() {
           onAddWarmups={(ws) => addWarmups(item, ws)}
           onItem={(patch) => updateItem(item.se.id, patch)}
           onMenu={() => setSheet("menu")}
+          onReplace={() => setSheet("swap")}
+          onSwitchBack={canSwitchBack(s, item) ? () => undoReplace(item) : undefined}
           coaching={coachingFor({
             plannedCue: coaching?.cues[item.exercise.id],
             media: coaching?.media[item.exercise.id],
@@ -606,9 +632,25 @@ function Workout() {
         <ExercisePicker exercises={exercises} onPick={addExercise} excludeIds={s.items.map((i) => i.exercise.id)} />
       </Sheet>
 
+      <Sheet open={sheet === "swap" && !!item} onClose={() => setSheet(null)} title={item ? tr`Replace ${trExercise(item.exercise.name)}` : ""}>
+        {item && (
+          <>
+            <p className="mb-3 text-sm text-muted">
+              {tr`Just for this workout. Your plan stays the same.`}
+              {item.sets.some((x) => x.is_completed && x.set_type !== "warmup") && <> {tr`The sets you've done stay, and the new exercise gets the ones you have left.`}</>}
+            </p>
+            <ExercisePicker exercises={exercises.filter((e) => !s.items.some((i) => i.exercise.id === e.id))} like={item.exercise} onPick={(ex) => void replaceExercise(item, ex)} />
+          </>
+        )}
+      </Sheet>
+
       <Sheet open={sheet === "menu"} onClose={() => setSheet(null)} title={trExercise(item?.exercise.name) ?? tr`Exercise`}>
         {item && (
           <div className="flex flex-col gap-2">
+            <Button onClick={() => setSheet("swap")}>
+              <IconSwap className="size-4" />
+              {tr`Replace for this workout`}
+            </Button>
             <div className="grid grid-cols-2 gap-2">
               <Button onClick={() => (move(-1), setSheet(null))} disabled={idx === 0}>
                 {tr`Move earlier`}
@@ -773,6 +815,8 @@ function ExerciseCard({
   onAddWarmups,
   onItem,
   onMenu,
+  onReplace,
+  onSwitchBack,
   coaching,
   onToggleFatigue,
 }: {
@@ -788,6 +832,9 @@ function ExerciseCard({
   onRemoveSet: (st: SetRow) => void;
   onItem: (patch: Partial<LocalItem["se"]>) => void;
   onMenu: () => void;
+  onReplace: () => void;
+  /** Missing when the original exercise can't come back. */
+  onSwitchBack?: () => void;
 }) {
   const [why, setWhy] = useState(false);
   const [showNotes, setShowNotes] = useState(Boolean(it.se.notes));
@@ -821,8 +868,21 @@ function ExerciseCard({
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className={cx("text-[22px] font-bold leading-[1.15] tracking-[-0.025em]", it.se.status === "skipped" && "text-dim line-through")}>{trExercise(it.exercise.name)}</h2>
+          {it.replaced && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-dim">
+              <span>{tr`Instead of ${trExercise(it.replaced.exercise.name)}, just today`}</span>
+              {onSwitchBack && (
+                <button type="button" onClick={onSwitchBack} className="-my-2 min-h-11 font-semibold text-accent active:opacity-70">
+                  {tr`Switch back`}
+                </button>
+              )}
+            </p>
+          )}
           <CoachLine cue={coaching.cue} video={coaching.video} title={trExercise(it.exercise.name)} />
         </div>
+        <button onClick={onReplace} aria-label={tr`Replace ${trExercise(it.exercise.name)}`} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
+          <IconSwap className="size-5" />
+        </button>
         <button onClick={onMenu} aria-label={tr`Exercise options`} className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-dim active:bg-surface-2">
           <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden>
             <circle cx="5" cy="12" r="1.6" />

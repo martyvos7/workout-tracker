@@ -8,6 +8,7 @@ import { fetchHistory, fetchSessionDetail } from "./data";
 import { focusOf, splitHistory } from "./focus";
 import type { PlanChange } from "./plan-sync";
 import type { HistoryEntry } from "./recommend";
+import type { SwapChange } from "./swap";
 import { sb } from "./supabase";
 import { enqueue, enqueueAll, pendingIdsFor } from "./sync";
 import type { Exercise, PlannedExercise, Profile, SessionExercise, SetRow, WorkoutSession } from "./types";
@@ -165,6 +166,17 @@ export async function persistPlanChange(userId: string, local: LocalSession, cha
     ...(change.renamed ? [{ table: "workout_sessions" as const, kind: "upsert" as const, id: local.session.id, row: { ...local.session } }] : []),
     ...change.save.map((se) => ({ table: "session_exercises" as const, kind: "upsert" as const, id: se.id, row: { ...se } })),
     ...change.deleteSets.map((id) => ({ table: "sets" as const, kind: "delete" as const, id })),
+  ]);
+}
+
+/** Save what replacing an exercise changed. Sets go before their exercise when removed, after it when saved. */
+export async function persistSwap(userId: string, local: LocalSession, change: SwapChange) {
+  await saveLocal(userId, local);
+  await enqueueAll([
+    ...change.deleteSets.map((id) => ({ table: "sets" as const, kind: "delete" as const, id })),
+    ...change.deleteItems.map((id) => ({ table: "session_exercises" as const, kind: "delete" as const, id })),
+    ...change.save.map((se) => ({ table: "session_exercises" as const, kind: "upsert" as const, id: se.id, row: { ...se } })),
+    ...change.saveSets.map((x) => ({ table: "sets" as const, kind: "upsert" as const, id: x.id, row: setRowPayload(x) })),
   ]);
 }
 
